@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import AdminDashboard from './pages/AdminDashboard';
+import AdminServicesPage from './pages/AdminServicesPage';
 import CustomerDashboard from './pages/CustomerDashboard';
 
 function HomeRedirect() {
@@ -42,8 +43,16 @@ export default function App() {
         <Route
           path="/admin"
           element={
-            <ProtectedRoute allowedRoles="admin">
+            <ProtectedRoute allowedRoles={['admin']}>
               <AdminDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/services"
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <AdminServicesPage />
             </ProtectedRoute>
           }
         />

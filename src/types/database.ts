@@ -1,5 +1,7 @@
 // ============================================================================
 // Database Types — 100% synced with supabase/schema.sql
+// Uses `type` aliases so every table/view satisfies PostgREST's
+// `Record<string, unknown>` constraint in @supabase/supabase-js v2.
 // ============================================================================
 
 export type UserRole = 'admin' | 'customer';
@@ -26,58 +28,58 @@ export type PaymentMethod = 'cod' | 'gcash' | 'cash_walkin';
 export type PaymentStatus = 'unpaid' | 'paid';
 
 // ----------------------------------------------------------------------------
-// 7 Normalized 3NF Table Interfaces
+// 7 Normalized 3NF Table Types
 // ----------------------------------------------------------------------------
 
-export interface Profile {
+export type Profile = {
   id: string;
   full_name: string;
   phone: string | null;
   default_address: string | null;
   role: UserRole;
   created_at: string;
-}
+};
 
-export interface ProfileInsert {
+export type ProfileInsert = {
   id: string;
   full_name: string;
   phone?: string | null;
   default_address?: string | null;
   role?: UserRole;
   created_at?: string;
-}
+};
 
-export interface ProfileUpdate {
+export type ProfileUpdate = {
   id?: string;
   full_name?: string;
   phone?: string | null;
   default_address?: string | null;
   role?: UserRole;
   created_at?: string;
-}
+};
 
-export interface ServiceCategory {
+export type ServiceCategory = {
   id: string;
   name: string;
   description: string | null;
   created_at: string;
-}
+};
 
-export interface ServiceCategoryInsert {
+export type ServiceCategoryInsert = {
   id?: string;
   name: string;
   description?: string | null;
   created_at?: string;
-}
+};
 
-export interface ServiceCategoryUpdate {
+export type ServiceCategoryUpdate = {
   id?: string;
   name?: string;
   description?: string | null;
   created_at?: string;
-}
+};
 
-export interface Service {
+export type Service = {
   id: string;
   category_id: string;
   name: string;
@@ -85,9 +87,9 @@ export interface Service {
   price_per_unit: number;
   is_active: boolean;
   created_at: string;
-}
+};
 
-export interface ServiceInsert {
+export type ServiceInsert = {
   id?: string;
   category_id: string;
   name: string;
@@ -95,9 +97,9 @@ export interface ServiceInsert {
   price_per_unit: number;
   is_active?: boolean;
   created_at?: string;
-}
+};
 
-export interface ServiceUpdate {
+export type ServiceUpdate = {
   id?: string;
   category_id?: string;
   name?: string;
@@ -105,9 +107,9 @@ export interface ServiceUpdate {
   price_per_unit?: number;
   is_active?: boolean;
   created_at?: string;
-}
+};
 
-export interface Order {
+export type Order = {
   id: string;
   tracking_code: string;
   customer_id: string;
@@ -122,9 +124,9 @@ export interface Order {
   assigned_rider: string | null;
   special_instructions: string | null;
   created_at: string;
-}
+};
 
-export interface OrderInsert {
+export type OrderInsert = {
   id?: string;
   tracking_code?: string;
   customer_id: string;
@@ -139,9 +141,9 @@ export interface OrderInsert {
   assigned_rider?: string | null;
   special_instructions?: string | null;
   created_at?: string;
-}
+};
 
-export interface OrderUpdate {
+export type OrderUpdate = {
   id?: string;
   tracking_code?: string;
   customer_id?: string;
@@ -156,34 +158,34 @@ export interface OrderUpdate {
   assigned_rider?: string | null;
   special_instructions?: string | null;
   created_at?: string;
-}
+};
 
-export interface OrderItem {
+export type OrderItem = {
   id: string;
   order_id: string;
   service_id: string;
   quantity: number;
   unit_price: number;
   subtotal: number;
-}
+};
 
-export interface OrderItemInsert {
+export type OrderItemInsert = {
   id?: string;
   order_id: string;
   service_id: string;
   quantity: number;
   unit_price: number;
-}
+};
 
-export interface OrderItemUpdate {
+export type OrderItemUpdate = {
   id?: string;
   order_id?: string;
   service_id?: string;
   quantity?: number;
   unit_price?: number;
-}
+};
 
-export interface OrderStatusLog {
+export type OrderStatusLog = {
   id: string;
   order_id: string;
   status: OrderStatus;
@@ -191,9 +193,9 @@ export interface OrderStatusLog {
   location_note: string;
   notes: string | null;
   changed_at: string;
-}
+};
 
-export interface OrderStatusLogInsert {
+export type OrderStatusLogInsert = {
   id?: string;
   order_id: string;
   status: OrderStatus;
@@ -201,9 +203,9 @@ export interface OrderStatusLogInsert {
   location_note: string;
   notes?: string | null;
   changed_at?: string;
-}
+};
 
-export interface OrderStatusLogUpdate {
+export type OrderStatusLogUpdate = {
   id?: string;
   order_id?: string;
   status?: OrderStatus;
@@ -211,40 +213,40 @@ export interface OrderStatusLogUpdate {
   location_note?: string;
   notes?: string | null;
   changed_at?: string;
-}
+};
 
-export interface OrderReview {
+export type OrderReview = {
   id: string;
   order_id: string;
   customer_id: string;
   rating: number;
   comment: string | null;
   created_at: string;
-}
+};
 
-export interface OrderReviewInsert {
+export type OrderReviewInsert = {
   id?: string;
   order_id: string;
   customer_id: string;
   rating: number;
   comment?: string | null;
   created_at?: string;
-}
+};
 
-export interface OrderReviewUpdate {
+export type OrderReviewUpdate = {
   id?: string;
   order_id?: string;
   customer_id?: string;
   rating?: number;
   comment?: string | null;
   created_at?: string;
-}
+};
 
 // ----------------------------------------------------------------------------
-// SQL View Interface: public.laundry_dashboard_summary
+// SQL View Type: public.laundry_dashboard_summary
 // ----------------------------------------------------------------------------
 
-export interface LaundryDashboardSummary {
+export type LaundryDashboardSummary = {
   pending_pickups: number;
   active_loads: number;
   out_for_delivery: number;
@@ -253,13 +255,16 @@ export interface LaundryDashboardSummary {
   total_orders: number;
   total_completed_revenue: number;
   average_rating: number;
-}
+};
 
 // ----------------------------------------------------------------------------
 // Supabase Client Database Schema Definition
 // ----------------------------------------------------------------------------
 
-export interface Database {
+export type Database = {
+  __InternalSupabase: {
+    PostgrestVersion: '12';
+  };
   public: {
     Tables: {
       profiles: {
@@ -385,4 +390,4 @@ export interface Database {
       [_ in never]: never;
     };
   };
-}
+};
