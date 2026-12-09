@@ -1,0 +1,184 @@
+import type {
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+  ServiceMode,
+  UnitType,
+} from '../types/database';
+
+export function formatPHP(value: number): string {
+  return `₱${Number(value || 0).toLocaleString('en-PH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function roundCurrency(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+/**
+ * Returns today's date in YYYY-MM-DD using the user's local timezone
+ * (avoids UTC offset rollover issues in GMT+8).
+ */
+export function getTodayLocalISODate(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function formatShortDate(dateValue: string): string {
+  if (!dateValue) return '—';
+  // Handle YYYY-MM-DD DATE columns without timezone shift
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
+    const [y, m, d] = dateValue.split('-').map(Number);
+    const localDate = new Date(y, m - 1, d);
+    return localDate.toLocaleDateString('en-PH', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }
+  const parsed = new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) return dateValue;
+  return parsed.toLocaleDateString('en-PH', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function formatTime24To12(time24: string): string {
+  const trimmed = time24.trim();
+  if (!/^\d{2}:\d{2}$/.test(trimmed)) return trimmed;
+  const [hourStr, minuteStr] = trimmed.split(':');
+  const hour = Number(hourStr);
+  const period = hour >= 12 ? 'PM' : 'AM';
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${hour12}:${minuteStr} ${period}`;
+}
+
+const PREFERRED_TIME_PREFIX = /^\[Preferred Time:\s*(\d{2}:\d{2})\]\s*/i;
+
+/**
+ * Stores an optional preferred pick-up/drop-off HH:MM time cleanly alongside
+ * optional garment care notes inside `orders.special_instructions`, keeping
+ * `orders.pickup_date` strictly a valid PostgreSQL DATE (YYYY-MM-DD).
+ */
+export function encodeSpecialInstructions(
+  preferredTime: string,
+  careNotes: string,
+): string | null {
+  const cleanTime = preferredTime.trim();
+  const cleanNotes = careNotes.trim();
+
+  if (cleanTime && cleanNotes) {
+    return `[Preferred Time: ${cleanTime}] ${cleanNotes}`;
+  }
+  if (cleanTime) {
+    return `[Preferred Time: ${cleanTime}]`;
+  }
+  if (cleanNotes) {
+    return cleanNotes;
+  }
+  return null;
+}
+
+export function decodeSpecialInstructions(raw: string | null | undefined): {
+  preferredTime: string;
+  careNotes: string;
+} {
+  if (!raw) {
+    return { preferredTime: '', careNotes: '' };
+  }
+  const match = raw.match(PREFERRED_TIME_PREFIX);
+  if (!match) {
+    return { preferredTime: '', careNotes: raw };
+  }
+  return {
+    preferredTime: match[1],
+    careNotes: raw.slice(match[0].length).trim(),
+  };
+}
+
+export const UNIT_TYPE_LABELS: Record<
+  UnitType,
+  { short: string; perUnit: string; plural: string }
+> = {
+  kg: { short: 'kg', perUnit: 'per kg', plural: 'kg' },
+  piece: { short: 'pc', perUnit: 'per piece', plural: 'pcs' },
+  load: { short: 'load', perUnit: 'per load', plural: 'loads' },
+};
+
+export const SERVICE_MODE_LABELS: Record<ServiceMode, string> = {
+  pickup_delivery: 'Pick-Up & Delivery',
+  walk_in: 'Walk-In Drop-Off',
+};
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cod: 'Cash on Delivery (COD)',
+  gcash: 'GCash',
+  cash_walkin: 'Walk-In Cash',
+};
+
+export const PAYMENT_STATUS_META: Record<
+  PaymentStatus,
+  { label: string; badgeClass: string }
+> = {
+  unpaid: {
+    label: 'Unpaid',
+    badgeClass: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20',
+  },
+  paid: {
+    label: 'Paid',
+    badgeClass: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20',
+  },
+};
+
+export const ORDER_STATUS_META: Record<
+  OrderStatus,
+  { label: string; badgeClass: string; dotClass: string }
+> = {
+  pending: {
+    label: 'Pending',
+    badgeClass: 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20',
+    dotClass: 'bg-amber-500',
+  },
+  picked_up: {
+    label: 'Picked Up',
+    badgeClass: 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/20',
+    dotClass: 'bg-sky-500',
+  },
+  washing: {
+    label: 'Washing',
+    badgeClass: 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/20',
+    dotClass: 'bg-blue-500',
+  },
+  drying: {
+    label: 'Drying',
+    badgeClass: 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20',
+    dotClass: 'bg-indigo-500',
+  },
+  folding: {
+    label: 'Folding',
+    badgeClass: 'bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/20',
+    dotClass: 'bg-violet-500',
+  },
+  out_for_delivery: {
+    label: 'Out for Delivery',
+    badgeClass: 'bg-cyan-50 text-cyan-700 ring-1 ring-inset ring-cyan-600/20',
+    dotClass: 'bg-cyan-500',
+  },
+  completed: {
+    label: 'Completed',
+    badgeClass: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20',
+    dotClass: 'bg-emerald-500',
+  },
+  cancelled: {
+    label: 'Cancelled',
+    badgeClass: 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20',
+    dotClass: 'bg-rose-500',
+  },
+};

@@ -28,9 +28,8 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
 ];
 
 const CUSTOMER_NAV_ITEMS: NavItem[] = [
-  { label: 'Dashboard', to: '/customer', icon: LayoutDashboard },
-  { label: 'My Orders', to: '/customer#orders', icon: PackageSearch },
-  { label: 'Book Pickup', to: '/customer#pickup', icon: Shirt },
+  { label: 'My Orders', to: '/customer', icon: PackageSearch },
+  { label: 'Book Laundry', to: '/customer/book', icon: Shirt },
 ];
 
 export default function Navbar() {
