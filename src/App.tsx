@@ -10,6 +10,7 @@ import AdminServicesPage from './pages/AdminServicesPage';
 import CustomerDashboard from './pages/CustomerDashboard';
 import CustomerBookingPage from './pages/CustomerBookingPage';
 import OrderDetailPage from './pages/OrderDetailPage';
+import ProfilePage from './pages/ProfilePage';
 
 function HomeRedirect() {
   const { user, profile, loading } = useAuth();
@@ -88,6 +89,14 @@ export default function App() {
           element={
             <ProtectedRoute allowedRoles={['customer', 'admin']}>
               <OrderDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute allowedRoles={['customer', 'admin']}>
+              <ProfilePage />
             </ProtectedRoute>
           }
         />

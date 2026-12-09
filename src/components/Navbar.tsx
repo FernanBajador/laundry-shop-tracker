@@ -52,6 +52,8 @@ export default function Navbar() {
     return location.pathname === path && !location.hash;
   };
 
+  const isProfileActive = isActiveLink('/profile');
+
   const handleLogout = async () => {
     setSigningOut(true);
     await signOut();
@@ -106,7 +108,16 @@ export default function Navbar() {
 
           {/* Desktop User Profile + Role Badge + Logout */}
           <div className="hidden items-center gap-3 md:flex">
-            <div className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-2.5">
+            <Link
+              to="/profile"
+              aria-current={isProfileActive ? 'page' : undefined}
+              title="View and edit profile"
+              className={`flex items-center gap-2.5 rounded-full border py-1 pr-3 pl-2.5 transition focus:ring-2 focus:ring-sky-500/30 focus:outline-none ${
+                isProfileActive
+                  ? 'border-sky-300 bg-sky-50 ring-2 ring-sky-500/20'
+                  : 'border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-slate-100'
+              }`}
+            >
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-slate-600 shadow-xs">
                 {isAdmin ? (
                   <ShieldCheck className="h-4 w-4 text-indigo-600" />
@@ -114,7 +125,11 @@ export default function Navbar() {
                   <UserIcon className="h-4 w-4 text-sky-600" />
                 )}
               </div>
-              <span className="max-w-[150px] truncate text-sm font-semibold text-slate-800">
+              <span
+                className={`max-w-[150px] truncate text-sm font-semibold ${
+                  isProfileActive ? 'text-sky-800' : 'text-slate-800'
+                }`}
+              >
                 {displayName}
               </span>
               <span
@@ -126,7 +141,7 @@ export default function Navbar() {
               >
                 {isAdmin ? 'Admin' : 'Customer'}
               </span>
-            </div>
+            </Link>
 
             <button
               type="button"
@@ -159,7 +174,16 @@ export default function Navbar() {
       {/* Mobile Collapsible Menu */}
       {mobileMenuOpen && (
         <div className="border-t border-slate-200 bg-white px-4 pt-3 pb-4 shadow-sm md:hidden">
-          <div className="mb-3 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+          <Link
+            to="/profile"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-current={isProfileActive ? 'page' : undefined}
+            className={`mb-3 flex items-center justify-between rounded-xl border px-3 py-2.5 transition ${
+              isProfileActive
+                ? 'border-sky-300 bg-sky-50 ring-2 ring-sky-500/15'
+                : 'border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-slate-100'
+            }`}
+          >
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-slate-900">{displayName}</p>
               {user?.email && (
@@ -175,7 +199,7 @@ export default function Navbar() {
             >
               {isAdmin ? 'Admin' : 'Customer'}
             </span>
-          </div>
+          </Link>
 
           <div className="space-y-1">
             {navItems.map((item) => {
@@ -197,6 +221,19 @@ export default function Navbar() {
                 </Link>
               );
             })}
+            <Link
+              to="/profile"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-current={isProfileActive ? 'page' : undefined}
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                isProfileActive
+                  ? 'bg-sky-50 text-sky-700'
+                  : 'text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <UserIcon className="h-4 w-4" />
+              Profile
+            </Link>
           </div>
 
           <div className="mt-3 border-t border-slate-200 pt-3">

@@ -1013,7 +1013,7 @@ export default function CustomerBookingPage() {
                       <MapPin className="h-3.5 w-3.5 text-sky-600" />
                       Pick-Up Address <span className="text-rose-500">*</span>
                     </label>
-                    {profile?.default_address &&
+                    {profile?.default_address?.trim() ? (
                       pickupAddress.trim() !== profile.default_address.trim() && (
                         <button
                           type="button"
@@ -1026,7 +1026,16 @@ export default function CustomerBookingPage() {
                         >
                           Use saved default
                         </button>
-                      )}
+                      )
+                    ) : (
+                      <Link
+                        to="/profile"
+                        state={{ from: '/customer/book' }}
+                        className="text-xs font-semibold text-sky-600 transition hover:text-sky-700"
+                      >
+                        Edit Default Address &rarr;
+                      </Link>
+                    )}
                   </div>
                   <textarea
                     id="booking-pickup-address"
