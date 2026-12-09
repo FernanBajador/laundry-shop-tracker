@@ -7,8 +7,8 @@ import {
   Clock,
   Filter,
   Loader2,
-  Lock,
   MapPin,
+  Navigation,
   PackageSearch,
   Pencil,
   Plus,
@@ -578,12 +578,17 @@ export default function CustomerDashboard() {
                       return (
                         <tr
                           key={order.id}
-                          className="align-top transition hover:bg-slate-50/80"
+                          onClick={() => navigate(`/orders/${order.id}`)}
+                          className="cursor-pointer align-top transition hover:bg-sky-50/40"
                         >
                           <td className="px-4 py-4">
-                            <span className="inline-block rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-bold text-slate-900">
+                            <Link
+                              to={`/orders/${order.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-block rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-bold text-slate-900 transition hover:bg-sky-100 hover:text-sky-800"
+                            >
                               {order.tracking_code}
-                            </span>
+                            </Link>
                             <p className="mt-1 text-[11px] text-slate-500">
                               Placed {formatShortDate(order.created_at)}
                             </p>
@@ -675,32 +680,39 @@ export default function CustomerDashboard() {
                             {formatPHP(order.total_amount)}
                           </td>
 
-                          <td className="px-4 py-4 text-right whitespace-nowrap">
-                            {isPendingEditable ? (
-                              <div className="inline-flex items-center justify-end gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => openEditModal(order)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setCancellingOrder(order)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
-                                >
-                                  <XCircle className="h-3.5 w-3.5" />
-                                  Cancel
-                                </button>
-                              </div>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
-                                <Lock className="h-3.5 w-3.5" />
-                                Locked
-                              </span>
-                            )}
+                          <td
+                            className="px-4 py-4 text-right whitespace-nowrap"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <Link
+                                to={`/orders/${order.id}`}
+                                className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100"
+                              >
+                                <Navigation className="h-3.5 w-3.5" />
+                                Track Order
+                              </Link>
+                              {isPendingEditable && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditModal(order)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setCancellingOrder(order)}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
+                                  >
+                                    <XCircle className="h-3.5 w-3.5" />
+                                    Cancel
+                                  </button>
+                                </>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -724,7 +736,8 @@ export default function CustomerDashboard() {
                   return (
                     <article
                       key={order.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50/50 p-4"
+                      onClick={() => navigate(`/orders/${order.id}`)}
+                      className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 p-4 transition hover:border-sky-300 hover:bg-sky-50/30"
                     >
                       {/* Card Top Row: Order Code + Status Badge */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -832,31 +845,38 @@ export default function CustomerDashboard() {
                           </span>
                         </div>
 
-                        {isPendingEditable ? (
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => openEditModal(order)}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setCancellingOrder(order)}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
-                            >
-                              <XCircle className="h-3.5 w-3.5" />
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
-                            <Lock className="h-3.5 w-3.5" />
-                            Locked
-                          </span>
-                        )}
+                        <div
+                          className="flex flex-wrap items-center gap-2"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Link
+                            to={`/orders/${order.id}`}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-sky-700"
+                          >
+                            <Navigation className="h-3.5 w-3.5" />
+                            Track Order
+                          </Link>
+                          {isPendingEditable && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(order)}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setCancellingOrder(order)}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                Cancel
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </article>
                   );

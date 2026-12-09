@@ -50,6 +50,30 @@ export function formatShortDate(dateValue: string): string {
   });
 }
 
+export function formatDateTime(dateValue: string | null | undefined): string {
+  if (!dateValue) return '—';
+  const parsed = new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) return dateValue;
+  return parsed.toLocaleString('en-PH', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+export const ACTIVE_ORDER_STAGES: readonly Exclude<OrderStatus, 'cancelled'>[] = [
+  'pending',
+  'picked_up',
+  'washing',
+  'drying',
+  'folding',
+  'out_for_delivery',
+  'completed',
+] as const;
+
 export function formatTime24To12(time24: string): string {
   const trimmed = time24.trim();
   if (!/^\d{2}:\d{2}$/.test(trimmed)) return trimmed;
