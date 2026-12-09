@@ -1,17 +1,62 @@
-import { Shirt } from 'lucide-react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import ProtectedRoute from './components/ProtectedRoute';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import AdminDashboard from './pages/AdminDashboard';
+import CustomerDashboard from './pages/CustomerDashboard';
+
+function HomeRedirect() {
+  const { user, profile, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
+        <Loader2 className="h-9 w-9 animate-spin text-sky-600" />
+        <p className="mt-3 text-sm font-medium text-slate-600">
+          Loading FreshPress Laundry Tracker...
+        </p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!profile) {
+    return <Navigate to="/customer" replace />;
+  }
+
+  return <Navigate to={profile.role === 'admin' ? '/admin' : '/customer'} replace />;
+}
 
 export default function App() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-6 text-center">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-100 text-sky-600">
-        <Shirt className="h-7 w-7" />
-      </div>
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-        Laundry Shop Pick-Up &amp; Order Tracker
-      </h1>
-      <p className="mt-2 max-w-md text-sm text-slate-600">
-        Frontend scaffold initialized with React, Vite, TypeScript, Tailwind CSS, and Supabase.
-      </p>
-    </main>
+    <AuthProvider>
+      <Routes>
+        <Route path="/" element={<HomeRedirect />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute allowedRoles="admin">
+              <AdminDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/customer"
+          element={
+            <ProtectedRoute allowedRoles="customer">
+              <CustomerDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AuthProvider>
   );
 }

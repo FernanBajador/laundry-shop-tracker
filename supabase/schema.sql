@@ -768,3 +768,18 @@ VALUES
         TRUE
     )
 ON CONFLICT (category_id, name) DO NOTHING;
+
+-- ============================================================================
+-- 8. EXPLICIT DATA API GRANTS FOR AUTHENTICATED ROLE
+-- ============================================================================
+
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT SELECT, UPDATE ON public.profiles TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.service_categories TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.services TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.orders TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.order_items TO authenticated;
+GRANT SELECT, INSERT ON public.order_status_logs TO authenticated;
+GRANT SELECT, INSERT ON public.order_reviews TO authenticated;
+GRANT SELECT ON public.laundry_dashboard_summary TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
