@@ -108,7 +108,7 @@ export default function OrderDetailPage() {
   const [claimStubOpen, setClaimStubOpen] = useState(false);
 
   const isAdmin = profile?.role === 'admin';
-  const backRoute = isAdmin ? '/admin#queue' : '/customer';
+  const backRoute = isAdmin ? '/admin/orders' : '/customer';
   const backLabel = isAdmin ? 'Back to Order Queue' : 'Back to My Orders';
 
   const loadOrderDetails = useCallback(

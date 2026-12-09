@@ -74,6 +74,76 @@ export const ACTIVE_ORDER_STAGES: readonly Exclude<OrderStatus, 'cancelled'>[] =
   'completed',
 ] as const;
 
+export function getNextOrderStage(
+  currentStatus: OrderStatus,
+): Exclude<OrderStatus, 'cancelled'> | null {
+  if (currentStatus === 'cancelled' || currentStatus === 'completed') {
+    return null;
+  }
+  const idx = ACTIVE_ORDER_STAGES.indexOf(currentStatus);
+  if (idx === -1 || idx >= ACTIVE_ORDER_STAGES.length - 1) {
+    return null;
+  }
+  return ACTIVE_ORDER_STAGES[idx + 1];
+}
+
+/**
+ * Formats a PostgreSQL TIMESTAMPTZ ISO string into a local `YYYY-MM-DDTHH:mm`
+ * string suitable for `<input type="datetime-local" />`.
+ */
+export function toDateTimeLocalInputValue(isoValue: string | null | undefined): string {
+  if (!isoValue) return '';
+  const date = new Date(isoValue);
+  if (Number.isNaN(date.getTime())) return '';
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
+
+export function fromDateTimeLocalInputValue(localValue: string): string | null {
+  const trimmed = localValue.trim();
+  if (!trimmed) return null;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString();
+}
+
+/**
+ * Encodes Rider Name + optional Rider Contact into `public.orders.assigned_rider`
+ * (`TEXT` column) so the DB trigger prints natural messages like:
+ * "Rider Juan Dela Cruz (0917-123-4567) is out for delivery..."
+ */
+export function encodeAssignedRider(
+  riderName: string,
+  riderContact: string,
+): string | null {
+  const name = riderName.trim();
+  const contact = riderContact.trim();
+  if (name && contact) return `${name} (${contact})`;
+  if (name) return name;
+  if (contact) return contact;
+  return null;
+}
+
+export function decodeAssignedRider(raw: string | null | undefined): {
+  riderName: string;
+  riderContact: string;
+} {
+  const value = (raw ?? '').trim();
+  if (!value) return { riderName: '', riderContact: '' };
+  const match = value.match(/^(.+?)\s*\(([^()]+)\)$/);
+  if (match) {
+    return {
+      riderName: match[1].trim(),
+      riderContact: match[2].trim(),
+    };
+  }
+  return { riderName: value, riderContact: '' };
+}
+
 export function formatTime24To12(time24: string): string {
   const trimmed = time24.trim();
   if (!/^\d{2}:\d{2}$/.test(trimmed)) return trimmed;

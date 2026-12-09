@@ -23,7 +23,7 @@ interface NavItem {
 
 const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: 'Overview', to: '/admin', icon: LayoutDashboard },
-  { label: 'Order Queue', to: '/admin#queue', icon: ClipboardList },
+  { label: 'Order Queue', to: '/admin/orders', icon: ClipboardList },
   { label: 'Services', to: '/admin/services', icon: Sparkles },
 ];
 
