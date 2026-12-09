@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+out/
+
+# Environment variables
+.env
+.env.local
+.env*.local
+
+# Local agent / graph artifacts
+.agents/
+graphify-out/

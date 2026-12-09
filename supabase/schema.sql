@@ -1,0 +1,770 @@
+-- ============================================================================
+-- Laundry Shop Pick-Up & Order Tracker — Supabase (PostgreSQL) Backend Schema
+-- Normalized 3NF Schema, Indexes, Functions, Triggers, Dashboard View,
+-- Granular Row Level Security (RLS) Policies, and Starter Seed Data
+-- ============================================================================
+
+-- Ensure pgcrypto is available for gen_random_uuid() on older setups
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- ============================================================================
+-- 1. TABLES (7 Normalized 3NF Tables)
+-- ============================================================================
+
+-- 1) User Profiles (1:1 extension of auth.users)
+CREATE TABLE IF NOT EXISTS public.profiles (
+    id              UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    full_name       TEXT NOT NULL CHECK (char_length(trim(full_name)) > 0),
+    phone           TEXT,
+    default_address TEXT,
+    role            TEXT NOT NULL DEFAULT 'customer'
+                    CHECK (role IN ('admin', 'customer')),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 2) Service Categories
+CREATE TABLE IF NOT EXISTS public.service_categories (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name        TEXT NOT NULL UNIQUE CHECK (char_length(trim(name)) > 0),
+    description TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 3) Laundry Services
+CREATE TABLE IF NOT EXISTS public.services (
+    id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    category_id    UUID NOT NULL REFERENCES public.service_categories(id) ON DELETE RESTRICT,
+    name           TEXT NOT NULL CHECK (char_length(trim(name)) > 0),
+    unit_type      TEXT NOT NULL CHECK (unit_type IN ('kg', 'piece', 'load')),
+    price_per_unit NUMERIC(10, 2) NOT NULL CHECK (price_per_unit > 0),
+    is_active      BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (category_id, name)
+);
+
+-- 4) Laundry Orders
+CREATE TABLE IF NOT EXISTS public.orders (
+    id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tracking_code         TEXT NOT NULL UNIQUE DEFAULT (
+                              'LND-' || UPPER(SUBSTRING(REPLACE(gen_random_uuid()::TEXT, '-', '') FROM 1 FOR 8))
+                          ),
+    customer_id           UUID NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+    service_mode          TEXT NOT NULL DEFAULT 'pickup_delivery'
+                          CHECK (service_mode IN ('pickup_delivery', 'walk_in')),
+    pickup_address        TEXT,
+    pickup_date           DATE NOT NULL DEFAULT CURRENT_DATE,
+    status                TEXT NOT NULL DEFAULT 'pending'
+                          CHECK (status IN (
+                              'pending',
+                              'picked_up',
+                              'washing',
+                              'drying',
+                              'folding',
+                              'out_for_delivery',
+                              'completed',
+                              'cancelled'
+                          )),
+    payment_method        TEXT NOT NULL DEFAULT 'cod'
+                          CHECK (payment_method IN ('cod', 'gcash', 'cash_walkin')),
+    payment_status        TEXT NOT NULL DEFAULT 'unpaid'
+                          CHECK (payment_status IN ('unpaid', 'paid')),
+    total_amount          NUMERIC(10, 2) NOT NULL DEFAULT 0.00
+                          CHECK (total_amount >= 0),
+    estimated_delivery_at TIMESTAMPTZ,
+    assigned_rider        TEXT,
+    special_instructions  TEXT,
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 5) Order Items (M:N Junction between Orders and Services)
+CREATE TABLE IF NOT EXISTS public.order_items (
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id   UUID NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
+    service_id UUID NOT NULL REFERENCES public.services(id) ON DELETE RESTRICT,
+    quantity   NUMERIC(10, 2) NOT NULL CHECK (quantity > 0),
+    unit_price NUMERIC(10, 2) NOT NULL CHECK (unit_price > 0),
+    subtotal   NUMERIC(12, 2) GENERATED ALWAYS AS (ROUND(quantity * unit_price, 2)) STORED,
+    UNIQUE (order_id, service_id)
+);
+
+-- 6) Order Status Logs (Shopee-style Tracking Timeline)
+CREATE TABLE IF NOT EXISTS public.order_status_logs (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id      UUID NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
+    status        TEXT NOT NULL
+                  CHECK (status IN (
+                      'pending',
+                      'picked_up',
+                      'washing',
+                      'drying',
+                      'folding',
+                      'out_for_delivery',
+                      'completed',
+                      'cancelled'
+                  )),
+    updated_by    UUID NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+    location_note TEXT NOT NULL,
+    notes         TEXT,
+    changed_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 7) Order Reviews (1:1 per completed order)
+CREATE TABLE IF NOT EXISTS public.order_reviews (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id    UUID NOT NULL UNIQUE REFERENCES public.orders(id) ON DELETE CASCADE,
+    customer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    rating      INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment     TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ============================================================================
+-- 2. INDEXES (Foreign Keys & Search / Filter Columns)
+-- ============================================================================
+
+-- services
+CREATE INDEX IF NOT EXISTS idx_services_category_id
+    ON public.services (category_id);
+
+CREATE INDEX IF NOT EXISTS idx_services_is_active
+    ON public.services (is_active);
+
+-- orders
+CREATE INDEX IF NOT EXISTS idx_orders_customer_id
+    ON public.orders (customer_id);
+
+CREATE INDEX IF NOT EXISTS idx_orders_status
+    ON public.orders (status);
+
+CREATE INDEX IF NOT EXISTS idx_orders_pickup_date
+    ON public.orders (pickup_date);
+
+CREATE INDEX IF NOT EXISTS idx_orders_payment_status
+    ON public.orders (payment_status);
+
+CREATE INDEX IF NOT EXISTS idx_orders_created_at
+    ON public.orders (created_at DESC);
+
+-- order_items
+CREATE INDEX IF NOT EXISTS idx_order_items_order_id
+    ON public.order_items (order_id);
+
+CREATE INDEX IF NOT EXISTS idx_order_items_service_id
+    ON public.order_items (service_id);
+
+-- order_status_logs
+CREATE INDEX IF NOT EXISTS idx_order_status_logs_order_id
+    ON public.order_status_logs (order_id);
+
+CREATE INDEX IF NOT EXISTS idx_order_status_logs_updated_by
+    ON public.order_status_logs (updated_by);
+
+CREATE INDEX IF NOT EXISTS idx_order_status_logs_order_changed
+    ON public.order_status_logs (order_id, changed_at DESC);
+
+-- order_reviews
+CREATE INDEX IF NOT EXISTS idx_order_reviews_customer_id
+    ON public.order_reviews (customer_id);
+
+-- ============================================================================
+-- 3. HELPER FUNCTIONS
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.profiles
+        WHERE id = auth.uid()
+          AND role = 'admin'
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated;
+
+-- ============================================================================
+-- 4. TRIGGERS
+-- ============================================================================
+
+-- Trigger 1: Auto-create public.profiles row on auth.users signup (role = 'customer')
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    INSERT INTO public.profiles (id, full_name, phone, default_address, role)
+    VALUES (
+        NEW.id,
+        COALESCE(
+            NULLIF(TRIM(NEW.raw_user_meta_data ->> 'full_name'), ''),
+            NULLIF(SPLIT_PART(COALESCE(NEW.email, ''), '@', 1), ''),
+            'Customer'
+        ),
+        NULLIF(TRIM(NEW.raw_user_meta_data ->> 'phone'), ''),
+        NULLIF(TRIM(NEW.raw_user_meta_data ->> 'default_address'), ''),
+        'customer'
+    )
+    ON CONFLICT (id) DO NOTHING;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+    AFTER INSERT ON auth.users
+    FOR EACH ROW
+    EXECUTE FUNCTION public.handle_new_user();
+
+-- Trigger 2: Auto-insert Shopee-style tracking updates into order_status_logs
+CREATE OR REPLACE FUNCTION public.log_order_status_change()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_location_note TEXT;
+    v_notes         TEXT;
+    v_actor_id      UUID;
+    v_rider         TEXT;
+BEGIN
+    -- Skip duplicate log if status did not change on UPDATE
+    IF TG_OP = 'UPDATE' AND OLD.status IS NOT DISTINCT FROM NEW.status THEN
+        RETURN NEW;
+    END IF;
+
+    v_actor_id := COALESCE(auth.uid(), NEW.customer_id);
+    v_rider    := NULLIF(TRIM(COALESCE(NEW.assigned_rider, '')), '');
+
+    CASE NEW.status
+        WHEN 'pending' THEN
+            IF NEW.service_mode = 'walk_in' THEN
+                v_location_note := 'Laundry Shop Front Desk';
+                v_notes         := 'Walk-in order received and queued for garment inspection and weighing.';
+            ELSE
+                v_location_note := COALESCE(NULLIF(TRIM(NEW.pickup_address), ''), 'Dispatch Hub');
+                v_notes         := 'Order placed! Waiting for our rider to pick up your laundry at your scheduled pickup address.';
+            END IF;
+
+        WHEN 'picked_up' THEN
+            IF NEW.service_mode = 'walk_in' THEN
+                v_location_note := 'Laundry Shop Sorting Counter';
+                v_notes         := 'Garments have been checked in, tagged, and logged for processing.';
+            ELSE
+                v_location_note := 'In Transit to Laundry Hub';
+                v_notes         := CASE
+                    WHEN v_rider IS NOT NULL THEN
+                        'Rider ' || v_rider || ' has picked up your laundry and is on the way to the shop.'
+                    ELSE
+                        'Your laundry has been picked up and is on its way to the shop.'
+                END;
+            END IF;
+
+        WHEN 'washing' THEN
+            v_location_note := 'Wash Bay — Main Laundry Facility';
+            v_notes         := 'Garments have been sorted by fabric and color and are currently in the wash cycle.';
+
+        WHEN 'drying' THEN
+            v_location_note := 'Drying Station — Main Laundry Facility';
+            v_notes         := 'Wash cycle complete! Your garments are now gently tumbling in the dryer.';
+
+        WHEN 'folding' THEN
+            v_location_note := 'Folding & Quality Check Area';
+            v_notes         := 'Your laundry is freshly dried and is now being neatly folded, inspected, and packed.';
+
+        WHEN 'out_for_delivery' THEN
+            IF NEW.service_mode = 'walk_in' THEN
+                v_location_note := 'Laundry Shop Pickup Counter';
+                v_notes         := 'Your fresh, neatly packed laundry is ready for pickup at the shop counter.';
+            ELSE
+                v_location_note := 'Out for Delivery — Local Hub';
+                v_notes         := CASE
+                    WHEN v_rider IS NOT NULL THEN
+                        'Rider ' || v_rider || ' is out for delivery with your fresh laundry!'
+                    ELSE
+                        'Your fresh laundry is out for delivery to your address.'
+                END;
+            END IF;
+
+        WHEN 'completed' THEN
+            IF NEW.service_mode = 'walk_in' THEN
+                v_location_note := 'Laundry Shop Pickup Counter';
+                v_notes         := 'Order claimed at the shop. Thank you for trusting us with your laundry!';
+            ELSE
+                v_location_note := COALESCE(NULLIF(TRIM(NEW.pickup_address), ''), 'Customer Delivery Address');
+                v_notes         := 'Order delivered and completed. Thank you for trusting us with your laundry!';
+            END IF;
+
+        WHEN 'cancelled' THEN
+            v_location_note := 'Order Management System';
+            v_notes         := 'This laundry order has been cancelled. Please contact the shop if you need assistance.';
+    END CASE;
+
+    INSERT INTO public.order_status_logs (
+        order_id,
+        status,
+        updated_by,
+        location_note,
+        notes
+    )
+    VALUES (
+        NEW.id,
+        NEW.status,
+        v_actor_id,
+        v_location_note,
+        v_notes
+    );
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_log_order_status_change ON public.orders;
+CREATE TRIGGER trg_log_order_status_change
+    AFTER INSERT OR UPDATE OF status ON public.orders
+    FOR EACH ROW
+    EXECUTE FUNCTION public.log_order_status_change();
+
+-- ============================================================================
+-- 5. SQL VIEW: Dashboard Summary
+-- ============================================================================
+
+CREATE OR REPLACE VIEW public.laundry_dashboard_summary
+WITH (security_invoker = true)
+AS
+SELECT
+    COUNT(*) FILTER (WHERE o.status = 'pending')::BIGINT
+        AS pending_pickups,
+    COUNT(*) FILTER (WHERE o.status IN ('picked_up', 'washing', 'drying', 'folding'))::BIGINT
+        AS active_loads,
+    COUNT(*) FILTER (WHERE o.status = 'out_for_delivery')::BIGINT
+        AS out_for_delivery,
+    COUNT(*) FILTER (WHERE o.status = 'completed')::BIGINT
+        AS completed_orders,
+    COUNT(*) FILTER (WHERE o.payment_status = 'unpaid' AND o.status <> 'cancelled')::BIGINT
+        AS unpaid_orders,
+    COUNT(*)::BIGINT
+        AS total_orders,
+    COALESCE(SUM(o.total_amount) FILTER (WHERE o.status = 'completed'), 0.00)::NUMERIC(12, 2)
+        AS total_completed_revenue,
+    COALESCE(
+        ROUND((SELECT AVG(r.rating)::NUMERIC FROM public.order_reviews r), 2),
+        0.00
+    )::NUMERIC(3, 2)
+        AS average_rating
+FROM public.orders o;
+
+GRANT SELECT ON public.laundry_dashboard_summary TO authenticated;
+
+-- ============================================================================
+-- 6. ROW LEVEL SECURITY (RLS) — ENABLED ON ALL 7 TABLES
+-- ============================================================================
+
+ALTER TABLE public.profiles           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.service_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.services           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.orders             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.order_items        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.order_status_logs  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.order_reviews      ENABLE ROW LEVEL SECURITY;
+
+-- ----------------------------------------------------------------------------
+-- 6.1 profiles Policies
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "profiles_select_own_or_admin" ON public.profiles;
+CREATE POLICY "profiles_select_own_or_admin"
+    ON public.profiles
+    FOR SELECT
+    TO authenticated
+    USING (auth.uid() = id OR public.is_admin());
+
+DROP POLICY IF EXISTS "profiles_insert_own_or_admin" ON public.profiles;
+CREATE POLICY "profiles_insert_own_or_admin"
+    ON public.profiles
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        public.is_admin()
+        OR (auth.uid() = id AND role = 'customer')
+    );
+
+DROP POLICY IF EXISTS "profiles_update_own_or_admin" ON public.profiles;
+CREATE POLICY "profiles_update_own_or_admin"
+    ON public.profiles
+    FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = id OR public.is_admin())
+    WITH CHECK (
+        public.is_admin()
+        OR (auth.uid() = id AND role = 'customer')
+    );
+
+DROP POLICY IF EXISTS "profiles_delete_admin_only" ON public.profiles;
+CREATE POLICY "profiles_delete_admin_only"
+    ON public.profiles
+    FOR DELETE
+    TO authenticated
+    USING (public.is_admin());
+
+-- ----------------------------------------------------------------------------
+-- 6.2 service_categories Policies
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "service_categories_select_public" ON public.service_categories;
+CREATE POLICY "service_categories_select_public"
+    ON public.service_categories
+    FOR SELECT
+    TO anon, authenticated
+    USING (TRUE);
+
+DROP POLICY IF EXISTS "service_categories_insert_admin_only" ON public.service_categories;
+CREATE POLICY "service_categories_insert_admin_only"
+    ON public.service_categories
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "service_categories_update_admin_only" ON public.service_categories;
+CREATE POLICY "service_categories_update_admin_only"
+    ON public.service_categories
+    FOR UPDATE
+    TO authenticated
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "service_categories_delete_admin_only" ON public.service_categories;
+CREATE POLICY "service_categories_delete_admin_only"
+    ON public.service_categories
+    FOR DELETE
+    TO authenticated
+    USING (public.is_admin());
+
+-- ----------------------------------------------------------------------------
+-- 6.3 services Policies
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "services_select_active_or_admin" ON public.services;
+CREATE POLICY "services_select_active_or_admin"
+    ON public.services
+    FOR SELECT
+    TO anon, authenticated
+    USING (is_active = TRUE OR public.is_admin());
+
+DROP POLICY IF EXISTS "services_insert_admin_only" ON public.services;
+CREATE POLICY "services_insert_admin_only"
+    ON public.services
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "services_update_admin_only" ON public.services;
+CREATE POLICY "services_update_admin_only"
+    ON public.services
+    FOR UPDATE
+    TO authenticated
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "services_delete_admin_only" ON public.services;
+CREATE POLICY "services_delete_admin_only"
+    ON public.services
+    FOR DELETE
+    TO authenticated
+    USING (public.is_admin());
+
+-- ----------------------------------------------------------------------------
+-- 6.4 orders Policies
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "orders_select_own_or_admin" ON public.orders;
+CREATE POLICY "orders_select_own_or_admin"
+    ON public.orders
+    FOR SELECT
+    TO authenticated
+    USING (auth.uid() = customer_id OR public.is_admin());
+
+DROP POLICY IF EXISTS "orders_insert_own_or_admin" ON public.orders;
+CREATE POLICY "orders_insert_own_or_admin"
+    ON public.orders
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        public.is_admin()
+        OR (
+            auth.uid() = customer_id
+            AND status = 'pending'
+            AND payment_status = 'unpaid'
+        )
+    );
+
+DROP POLICY IF EXISTS "orders_update_own_pending_or_admin" ON public.orders;
+CREATE POLICY "orders_update_own_pending_or_admin"
+    ON public.orders
+    FOR UPDATE
+    TO authenticated
+    USING (
+        public.is_admin()
+        OR (auth.uid() = customer_id AND status = 'pending')
+    )
+    WITH CHECK (
+        public.is_admin()
+        OR (
+            auth.uid() = customer_id
+            AND status IN ('pending', 'cancelled')
+            AND payment_status = 'unpaid'
+        )
+    );
+
+DROP POLICY IF EXISTS "orders_delete_own_pending_or_admin" ON public.orders;
+CREATE POLICY "orders_delete_own_pending_or_admin"
+    ON public.orders
+    FOR DELETE
+    TO authenticated
+    USING (
+        public.is_admin()
+        OR (auth.uid() = customer_id AND status = 'pending')
+    );
+
+-- ----------------------------------------------------------------------------
+-- 6.5 order_items Policies
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "order_items_select_own_or_admin" ON public.order_items;
+CREATE POLICY "order_items_select_own_or_admin"
+    ON public.order_items
+    FOR SELECT
+    TO authenticated
+    USING (
+        public.is_admin()
+        OR EXISTS (
+            SELECT 1
+            FROM public.orders o
+            WHERE o.id = order_items.order_id
+              AND o.customer_id = auth.uid()
+        )
+    );
+
+DROP POLICY IF EXISTS "order_items_insert_own_pending_or_admin" ON public.order_items;
+CREATE POLICY "order_items_insert_own_pending_or_admin"
+    ON public.order_items
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        public.is_admin()
+        OR EXISTS (
+            SELECT 1
+            FROM public.orders o
+            WHERE o.id = order_items.order_id
+              AND o.customer_id = auth.uid()
+              AND o.status = 'pending'
+        )
+    );
+
+DROP POLICY IF EXISTS "order_items_update_own_pending_or_admin" ON public.order_items;
+CREATE POLICY "order_items_update_own_pending_or_admin"
+    ON public.order_items
+    FOR UPDATE
+    TO authenticated
+    USING (
+        public.is_admin()
+        OR EXISTS (
+            SELECT 1
+            FROM public.orders o
+            WHERE o.id = order_items.order_id
+              AND o.customer_id = auth.uid()
+              AND o.status = 'pending'
+        )
+    )
+    WITH CHECK (
+        public.is_admin()
+        OR EXISTS (
+            SELECT 1
+            FROM public.orders o
+            WHERE o.id = order_items.order_id
+              AND o.customer_id = auth.uid()
+              AND o.status = 'pending'
+        )
+    );
+
+DROP POLICY IF EXISTS "order_items_delete_own_pending_or_admin" ON public.order_items;
+CREATE POLICY "order_items_delete_own_pending_or_admin"
+    ON public.order_items
+    FOR DELETE
+    TO authenticated
+    USING (
+        public.is_admin()
+        OR EXISTS (
+            SELECT 1
+            FROM public.orders o
+            WHERE o.id = order_items.order_id
+              AND o.customer_id = auth.uid()
+              AND o.status = 'pending'
+        )
+    );
+
+-- ----------------------------------------------------------------------------
+-- 6.6 order_status_logs Policies
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "order_status_logs_select_own_or_admin" ON public.order_status_logs;
+CREATE POLICY "order_status_logs_select_own_or_admin"
+    ON public.order_status_logs
+    FOR SELECT
+    TO authenticated
+    USING (
+        public.is_admin()
+        OR EXISTS (
+            SELECT 1
+            FROM public.orders o
+            WHERE o.id = order_status_logs.order_id
+              AND o.customer_id = auth.uid()
+        )
+    );
+
+DROP POLICY IF EXISTS "order_status_logs_insert_admin_only" ON public.order_status_logs;
+CREATE POLICY "order_status_logs_insert_admin_only"
+    ON public.order_status_logs
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "order_status_logs_update_admin_only" ON public.order_status_logs;
+CREATE POLICY "order_status_logs_update_admin_only"
+    ON public.order_status_logs
+    FOR UPDATE
+    TO authenticated
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "order_status_logs_delete_admin_only" ON public.order_status_logs;
+CREATE POLICY "order_status_logs_delete_admin_only"
+    ON public.order_status_logs
+    FOR DELETE
+    TO authenticated
+    USING (public.is_admin());
+
+-- ----------------------------------------------------------------------------
+-- 6.7 order_reviews Policies
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "order_reviews_select_own_or_admin" ON public.order_reviews;
+CREATE POLICY "order_reviews_select_own_or_admin"
+    ON public.order_reviews
+    FOR SELECT
+    TO authenticated
+    USING (auth.uid() = customer_id OR public.is_admin());
+
+DROP POLICY IF EXISTS "order_reviews_insert_own_completed_or_admin" ON public.order_reviews;
+CREATE POLICY "order_reviews_insert_own_completed_or_admin"
+    ON public.order_reviews
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        public.is_admin()
+        OR (
+            auth.uid() = customer_id
+            AND EXISTS (
+                SELECT 1
+                FROM public.orders o
+                WHERE o.id = order_reviews.order_id
+                  AND o.customer_id = auth.uid()
+                  AND o.status = 'completed'
+            )
+        )
+    );
+
+DROP POLICY IF EXISTS "order_reviews_update_own_completed_or_admin" ON public.order_reviews;
+CREATE POLICY "order_reviews_update_own_completed_or_admin"
+    ON public.order_reviews
+    FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = customer_id OR public.is_admin())
+    WITH CHECK (
+        public.is_admin()
+        OR (
+            auth.uid() = customer_id
+            AND EXISTS (
+                SELECT 1
+                FROM public.orders o
+                WHERE o.id = order_reviews.order_id
+                  AND o.customer_id = auth.uid()
+                  AND o.status = 'completed'
+            )
+        )
+    );
+
+DROP POLICY IF EXISTS "order_reviews_delete_own_or_admin" ON public.order_reviews;
+CREATE POLICY "order_reviews_delete_own_or_admin"
+    ON public.order_reviews
+    FOR DELETE
+    TO authenticated
+    USING (auth.uid() = customer_id OR public.is_admin());
+
+-- ============================================================================
+-- 7. ANONYMIZED STARTER SEED DATA
+--    4 Service Categories & 7 Services (Idempotent)
+-- ============================================================================
+
+INSERT INTO public.service_categories (name, description)
+VALUES
+    ('Regular Laundry', 'Everyday wash, dry, fold, and pressing services for daily garments.'),
+    ('Dry Cleaning',    'Gentle solvent-based cleaning for delicate, structured, and formal wear.'),
+    ('Bulky Items',     'Heavy-duty wash and sanitize cycles for comforters, blankets, and linens.'),
+    ('Express Service', 'Priority same-day turnaround for urgent laundry loads.')
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO public.services (category_id, name, unit_type, price_per_unit, is_active)
+VALUES
+    (
+        (SELECT id FROM public.service_categories WHERE name = 'Regular Laundry'),
+        'Wash, Dry & Fold',
+        'kg',
+        45.00,
+        TRUE
+    ),
+    (
+        (SELECT id FROM public.service_categories WHERE name = 'Regular Laundry'),
+        'Wash, Dry & Press',
+        'kg',
+        75.00,
+        TRUE
+    ),
+    (
+        (SELECT id FROM public.service_categories WHERE name = 'Dry Cleaning'),
+        'Suit / Blazer Dry Clean',
+        'piece',
+        250.00,
+        TRUE
+    ),
+    (
+        (SELECT id FROM public.service_categories WHERE name = 'Dry Cleaning'),
+        'Delicate Dress / Gown Clean',
+        'piece',
+        320.00,
+        TRUE
+    ),
+    (
+        (SELECT id FROM public.service_categories WHERE name = 'Bulky Items'),
+        'Comforter / Duvet Wash',
+        'piece',
+        220.00,
+        TRUE
+    ),
+    (
+        (SELECT id FROM public.service_categories WHERE name = 'Bulky Items'),
+        'Bedsheet & Blanket Bundle',
+        'load',
+        180.00,
+        TRUE
+    ),
+    (
+        (SELECT id FROM public.service_categories WHERE name = 'Express Service'),
+        'Same-Day Express Wash & Fold',
+        'kg',
+        85.00,
+        TRUE
+    )
+ON CONFLICT (category_id, name) DO NOTHING;
