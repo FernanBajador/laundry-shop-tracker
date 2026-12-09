@@ -20,6 +20,9 @@ import {
   Wallet,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import RecentReviewsSection, {
+  type RecentCustomerReview,
+} from '../components/admin/RecentReviewsSection';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import {
@@ -98,6 +101,10 @@ export default function AdminDashboard() {
   const [recentActiveOrders, setRecentActiveOrders] = useState<
     RecentActiveOrder[]
   >([]);
+  const [recentReviews, setRecentReviews] = useState<RecentCustomerReview[]>(
+    [],
+  );
+  const [totalReviewCount, setTotalReviewCount] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -111,7 +118,7 @@ export default function AdminDashboard() {
     }
     setFetchError(null);
 
-    const [summaryRes, statusesRes, recentRes] = await Promise.all([
+    const [summaryRes, statusesRes, recentRes, reviewsRes] = await Promise.all([
       supabase.from('laundry_dashboard_summary').select('*').single(),
       supabase.from('orders').select('status'),
       supabase
@@ -136,10 +143,35 @@ export default function AdminDashboard() {
         .in('status', ACTIVE_PIPELINE_STATUSES)
         .order('created_at', { ascending: false })
         .limit(8),
+      supabase
+        .from('order_reviews')
+        .select(
+          `
+          id,
+          order_id,
+          rating,
+          comment,
+          created_at,
+          orders:order_id (
+            id,
+            tracking_code
+          ),
+          profiles:customer_id (
+            id,
+            full_name
+          )
+        `,
+          { count: 'exact' },
+        )
+        .order('created_at', { ascending: false })
+        .limit(8),
     ]);
 
     const firstError =
-      summaryRes.error ?? statusesRes.error ?? recentRes.error;
+      summaryRes.error ??
+      statusesRes.error ??
+      recentRes.error ??
+      reviewsRes.error;
     if (firstError) {
       setFetchError(`Failed to load dashboard metrics: ${firstError.message}`);
       setLoading(false);
@@ -205,6 +237,37 @@ export default function AdminDashboard() {
     );
 
     setRecentActiveOrders(mappedRecent);
+
+    const mappedReviews: RecentCustomerReview[] = (reviewsRes.data ?? []).map(
+      (row) => {
+        const orderRel = row.orders as unknown as
+          | { id: string; tracking_code: string }
+          | Array<{ id: string; tracking_code: string }>
+          | null;
+        const orderObj = Array.isArray(orderRel) ? orderRel[0] : orderRel;
+
+        const profileRel = row.profiles as unknown as
+          | { id: string; full_name: string }
+          | Array<{ id: string; full_name: string }>
+          | null;
+        const profileObj = Array.isArray(profileRel)
+          ? profileRel[0]
+          : profileRel;
+
+        return {
+          id: row.id,
+          order_id: row.order_id,
+          trackingCode: orderObj?.tracking_code ?? 'Unknown Order',
+          customerName: profileObj?.full_name ?? 'Unknown Customer',
+          rating: Number(row.rating),
+          comment: row.comment,
+          created_at: row.created_at,
+        };
+      },
+    );
+
+    setRecentReviews(mappedReviews);
+    setTotalReviewCount(reviewsRes.count ?? mappedReviews.length);
     setLoading(false);
     setRefreshing(false);
   }, []);
@@ -498,8 +561,8 @@ export default function AdminDashboard() {
                     : '—'}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  {summary.average_rating > 0
-                    ? 'Customer review average'
+                  {totalReviewCount > 0
+                    ? `Across ${totalReviewCount} customer ${totalReviewCount === 1 ? 'review' : 'reviews'}`
                     : 'No customer reviews yet'}
                 </p>
               </div>
@@ -710,6 +773,16 @@ export default function AdminDashboard() {
             )}
           </section>
         </div>
+
+        {/* ================================================================
+            SECTION 3: Recent Customer Reviews
+        ================================================================ */}
+        <RecentReviewsSection
+          averageRating={summary.average_rating}
+          totalReviewCount={totalReviewCount}
+          reviews={recentReviews}
+          loading={loading}
+        />
       </main>
     </div>
   );

@@ -33,10 +33,12 @@ import ClaimStubModal, {
   type ClaimStubCustomer,
   type ClaimStubLineItem,
 } from '../components/orders/ClaimStubModal';
+import OrderReviewCard from '../components/orders/OrderReviewCard';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import type {
   Order,
+  OrderReview,
   OrderStatus,
   OrderStatusLog,
   ServiceMode,
@@ -94,12 +96,13 @@ function getStageDisplay(
 
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
 
   const [order, setOrder] = useState<Order | null>(null);
   const [customer, setCustomer] = useState<ClaimStubCustomer | null>(null);
   const [items, setItems] = useState<ClaimStubLineItem[]>([]);
   const [statusLogs, setStatusLogs] = useState<OrderStatusLog[]>([]);
+  const [review, setReview] = useState<OrderReview | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -127,7 +130,7 @@ export default function OrderDetailPage() {
       setError(null);
       setNotFound(false);
 
-      const [orderRes, logsRes] = await Promise.all([
+      const [orderRes, logsRes, reviewRes] = await Promise.all([
         supabase
           .from('orders')
           .select(
@@ -172,10 +175,16 @@ export default function OrderDetailPage() {
           .select('id, order_id, status, updated_by, location_note, notes, changed_at')
           .eq('order_id', id)
           .order('changed_at', { ascending: false }),
+        supabase
+          .from('order_reviews')
+          .select('id, order_id, customer_id, rating, comment, created_at')
+          .eq('order_id', id)
+          .maybeSingle(),
       ]);
 
       if (orderRes.error) {
         setError(`Unable to load order details: ${orderRes.error.message}`);
+        setReview(null);
         setLoading(false);
         setRefreshing(false);
         return;
@@ -183,6 +192,7 @@ export default function OrderDetailPage() {
 
       if (!orderRes.data) {
         setOrder(null);
+        setReview(null);
         setNotFound(true);
         setLoading(false);
         setRefreshing(false);
@@ -191,6 +201,8 @@ export default function OrderDetailPage() {
 
       if (logsRes.error) {
         setError(`Loaded order, but failed to load status timeline: ${logsRes.error.message}`);
+      } else if (reviewRes.error) {
+        setError(`Loaded order, but failed to load order review: ${reviewRes.error.message}`);
       }
 
       const row = orderRes.data;
@@ -253,6 +265,7 @@ export default function OrderDetailPage() {
       );
       setItems(mappedItems);
       setStatusLogs(logsRes.data ?? []);
+      setReview(reviewRes.data ?? null);
       setLoading(false);
       setRefreshing(false);
     },
@@ -669,6 +682,18 @@ export default function OrderDetailPage() {
                   </>
                 )}
               </section>
+
+              {/* ================================================================
+                  SECTION 1.5: Order Review Card (Completed Orders / Submitted Reviews)
+              ================================================================ */}
+              <OrderReviewCard
+                order={order}
+                review={review}
+                currentUserId={user?.id ?? profile?.id ?? null}
+                isAdmin={isAdmin}
+                customerName={customer?.full_name ?? null}
+                onReviewSubmitted={(createdReview) => setReview(createdReview)}
+              />
 
               {/* ================================================================
                   SECTION 2: Live ETA / Fulfillment & Payment Banner
