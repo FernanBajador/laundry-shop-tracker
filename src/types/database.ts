@@ -142,6 +142,11 @@ export type Order = {
   estimated_delivery_at: string | null;
   assigned_rider: string | null;
   special_instructions: string | null;
+  delivery_confirmed_by_customer?: boolean;
+  delivery_confirmed_at?: string | null;
+  delivery_disputed?: boolean;
+  delivery_dispute_note?: string | null;
+  delivery_disputed_at?: string | null;
   created_at: string;
 };
 
@@ -165,6 +170,11 @@ export type OrderInsert = {
   estimated_delivery_at?: string | null;
   assigned_rider?: string | null;
   special_instructions?: string | null;
+  delivery_confirmed_by_customer?: boolean;
+  delivery_confirmed_at?: string | null;
+  delivery_disputed?: boolean;
+  delivery_dispute_note?: string | null;
+  delivery_disputed_at?: string | null;
   created_at?: string;
 };
 
@@ -188,6 +198,11 @@ export type OrderUpdate = {
   estimated_delivery_at?: string | null;
   assigned_rider?: string | null;
   special_instructions?: string | null;
+  delivery_confirmed_by_customer?: boolean;
+  delivery_confirmed_at?: string | null;
+  delivery_disputed?: boolean;
+  delivery_dispute_note?: string | null;
+  delivery_disputed_at?: string | null;
   created_at?: string;
 };
 
@@ -488,6 +503,14 @@ export type Database = {
       is_admin: {
         Args: Record<PropertyKey, never>;
         Returns: boolean;
+      };
+      customer_confirm_or_dispute_delivery: {
+        Args: {
+          p_order_id: string;
+          p_received: boolean;
+          p_note?: string | null;
+        };
+        Returns: Record<string, unknown>;
       };
     };
     Enums: {

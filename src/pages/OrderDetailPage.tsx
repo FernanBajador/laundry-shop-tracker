@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   Banknote,
   Calendar,
@@ -39,6 +40,7 @@ import ClaimStubModal, {
   type ClaimStubCustomer,
   type ClaimStubLineItem,
 } from '../components/orders/ClaimStubModal';
+import DeliveryConfirmationCard from '../components/orders/DeliveryConfirmationCard';
 import OrderPaymentsSection from '../components/orders/OrderPaymentsSection';
 import OrderReviewCard from '../components/orders/OrderReviewCard';
 import PageTransition from '../components/ui/PageTransition';
@@ -264,6 +266,11 @@ export default function OrderDetailPage() {
             estimated_delivery_at,
             assigned_rider,
             special_instructions,
+            delivery_confirmed_by_customer,
+            delivery_confirmed_at,
+            delivery_disputed,
+            delivery_dispute_note,
+            delivery_disputed_at,
             created_at,
             profiles:customer_id (
               id,
@@ -393,6 +400,13 @@ export default function OrderDetailPage() {
         estimated_delivery_at: row.estimated_delivery_at,
         assigned_rider: row.assigned_rider,
         special_instructions: row.special_instructions,
+        delivery_confirmed_by_customer: Boolean(
+          row.delivery_confirmed_by_customer,
+        ),
+        delivery_confirmed_at: row.delivery_confirmed_at ?? null,
+        delivery_disputed: Boolean(row.delivery_disputed),
+        delivery_dispute_note: row.delivery_dispute_note ?? null,
+        delivery_disputed_at: row.delivery_disputed_at ?? null,
         created_at: row.created_at,
       });
 
@@ -774,6 +788,30 @@ export default function OrderDetailPage() {
                             Weight Verified
                           </span>
                         )}
+                        {(order.status === 'out_for_delivery' ||
+                          order.status === 'completed' ||
+                          order.delivery_disputed) && (
+                          order.delivery_disputed ? (
+                            <span
+                              title={order.delivery_dispute_note ?? undefined}
+                              className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 ring-1 ring-inset ring-rose-600/25 print:border print:border-black print:bg-white print:text-black print:ring-0"
+                            >
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                              Disputed: Not Received
+                            </span>
+                          ) : order.delivery_confirmed_by_customer ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20 print:border print:border-black print:bg-white print:text-black print:ring-0">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              {isAdmin
+                                ? 'Customer Confirmed'
+                                : 'Delivery Confirmed by You'}
+                            </span>
+                          ) : isAdmin ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-900/[0.05] px-3 py-1 text-xs font-semibold text-[#6E6E73] ring-1 ring-inset ring-slate-300/60 print:hidden">
+                              Awaiting Receipt Confirm
+                            </span>
+                          ) : null
+                        )}
                       </div>
 
                       <h1 className="font-display mt-3 text-2xl font-extrabold tracking-[-0.03em] text-[#1D1D1F] sm:text-3xl print:text-black">
@@ -864,6 +902,16 @@ export default function OrderDetailPage() {
                     </div>
                   </div>
                 </section>
+
+                {/* ==============================================================
+                    CUSTOMER DELIVERY CONFIRMATION / NON-RECEIPT DISPUTE CARD
+                ============================================================== */}
+                <DeliveryConfirmationCard
+                  order={order}
+                  currentUserId={user?.id ?? profile?.id ?? null}
+                  isAdmin={isAdmin}
+                  onOrderUpdated={() => loadOrderDetails(true)}
+                />
 
                 {/* ==============================================================
                     ANIMATED LIVE PROGRESS STEPPER (Shopee-Style Apple Glass)

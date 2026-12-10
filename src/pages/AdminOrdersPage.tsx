@@ -18,6 +18,7 @@ import {
   Scale,
   Search,
   Settings2,
+  ShieldCheck,
   Store,
   Trash2,
   Truck,
@@ -116,6 +117,9 @@ export default function AdminOrdersPage() {
   const [updatingPaymentId, setUpdatingPaymentId] = useState<string | null>(
     null,
   );
+  const [resolvingDisputeId, setResolvingDisputeId] = useState<string | null>(
+    null,
+  );
 
   // Delete ConfirmDialog state
   const [deletingOrder, setDeletingOrder] = useState<AdminOrderRecord | null>(
@@ -176,6 +180,11 @@ export default function AdminOrdersPage() {
           estimated_delivery_at,
           assigned_rider,
           special_instructions,
+          delivery_confirmed_by_customer,
+          delivery_confirmed_at,
+          delivery_disputed,
+          delivery_dispute_note,
+          delivery_disputed_at,
           created_at,
           profiles:customer_id (
             id,
@@ -287,6 +296,13 @@ export default function AdminOrdersPage() {
           estimated_delivery_at: row.estimated_delivery_at,
           assigned_rider: row.assigned_rider,
           special_instructions: row.special_instructions,
+          delivery_confirmed_by_customer: Boolean(
+            row.delivery_confirmed_by_customer,
+          ),
+          delivery_confirmed_at: row.delivery_confirmed_at ?? null,
+          delivery_disputed: Boolean(row.delivery_disputed),
+          delivery_dispute_note: row.delivery_dispute_note ?? null,
+          delivery_disputed_at: row.delivery_disputed_at ?? null,
           created_at: row.created_at,
           customerName: profileObj?.full_name ?? 'Unknown Customer',
           customerPhone: profileObj?.phone ?? null,
@@ -418,6 +434,49 @@ export default function AdminOrdersPage() {
     toast.success(
       `Order ${order.tracking_code} Updated`,
       `Status changed to "${ORDER_STATUS_META[nextStatus].label}" and logged to timeline.`,
+    );
+  };
+
+  // Resolve & Clear Non-Receipt Dispute
+  const handleResolveDeliveryDispute = async (order: AdminOrderRecord) => {
+    if (!user) return;
+    setResolvingDisputeId(order.id);
+
+    const { error } = await supabase
+      .from('orders')
+      .update({ delivery_disputed: false })
+      .eq('id', order.id);
+
+    if (error) {
+      setResolvingDisputeId(null);
+      toast.error(
+        `Could Not Clear Dispute (${order.tracking_code})`,
+        error.message,
+      );
+      return;
+    }
+
+    await supabase.from('order_status_logs').insert({
+      order_id: order.id,
+      status: order.status,
+      updated_by: user.id,
+      location_note: 'Admin Dispute Resolution',
+      notes: `Admin resolved and cleared non-receipt dispute${
+        order.delivery_dispute_note?.trim()
+          ? ` (Original report: ${order.delivery_dispute_note.trim()})`
+          : '.'
+      }`,
+    });
+
+    setResolvingDisputeId(null);
+    setOrders((prev) =>
+      prev.map((item) =>
+        item.id === order.id ? { ...item, delivery_disputed: false } : item,
+      ),
+    );
+    toast.success(
+      'Dispute Resolved',
+      `Cleared delivery dispute flag for ${order.tracking_code}.`,
     );
   };
 
@@ -1361,6 +1420,56 @@ export default function AdminOrdersPage() {
                                     Collect {formatPHP(pendingCodBalance.amount)} COD
                                   </span>
                                 )}
+
+                                {(order.status === 'out_for_delivery' ||
+                                  order.status === 'completed' ||
+                                  order.delivery_disputed) && (
+                                  order.delivery_disputed ? (
+                                    <div className="flex flex-col items-start gap-1">
+                                      <span
+                                        title={
+                                          order.delivery_dispute_note ??
+                                          'Customer reported order not received'
+                                        }
+                                        className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 ring-1 ring-inset ring-rose-600/25"
+                                      >
+                                        <AlertTriangle className="h-2.5 w-2.5" />
+                                        Disputed: Not Received
+                                      </span>
+                                      {order.delivery_dispute_note?.trim() && (
+                                        <span className="max-w-[175px] truncate text-[10px] whitespace-normal text-rose-700/90">
+                                          {order.delivery_dispute_note.trim()}
+                                        </span>
+                                      )}
+                                      <button
+                                        type="button"
+                                        disabled={resolvingDisputeId === order.id}
+                                        onClick={() =>
+                                          void handleResolveDeliveryDispute(
+                                            order,
+                                          )
+                                        }
+                                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200/90 bg-white px-2 py-0.5 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-50 active:scale-[0.97] disabled:opacity-60"
+                                      >
+                                        {resolvingDisputeId === order.id ? (
+                                          <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                        ) : (
+                                          <ShieldCheck className="h-2.5 w-2.5" />
+                                        )}
+                                        Resolve &amp; Clear
+                                      </button>
+                                    </div>
+                                  ) : order.delivery_confirmed_by_customer ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                                      <CheckCircle2 className="h-2.5 w-2.5" />
+                                      Customer Confirmed
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center rounded-full bg-slate-900/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#6E6E73]">
+                                      Awaiting Receipt Confirm
+                                    </span>
+                                  )
+                                )}
                               </div>
                             </td>
 
@@ -1604,6 +1713,52 @@ export default function AdminOrdersPage() {
                               Balance on Delivery
                             </span>
                           </div>
+                        )}
+
+                        {(order.status === 'out_for_delivery' ||
+                          order.status === 'completed' ||
+                          order.delivery_disputed) && (
+                          order.delivery_disputed ? (
+                            <div className="mt-2.5 flex flex-col gap-2 rounded-xl border border-rose-300/80 bg-rose-50/85 px-3 py-2 text-[11px] text-rose-800">
+                              <div className="flex items-start gap-1.5">
+                                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
+                                <div className="min-w-0">
+                                  <span className="block font-bold">
+                                    Disputed: Not Received
+                                  </span>
+                                  {order.delivery_dispute_note?.trim() && (
+                                    <span className="block break-words text-[10.5px] opacity-90">
+                                      {order.delivery_dispute_note.trim()}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={resolvingDisputeId === order.id}
+                                onClick={() =>
+                                  void handleResolveDeliveryDispute(order)
+                                }
+                                className="inline-flex w-fit items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-50 active:scale-[0.97] disabled:opacity-60"
+                              >
+                                {resolvingDisputeId === order.id ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <ShieldCheck className="h-3 w-3" />
+                                )}
+                                Resolve &amp; Clear Dispute
+                              </button>
+                            </div>
+                          ) : order.delivery_confirmed_by_customer ? (
+                            <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Customer Confirmed Receipt
+                            </div>
+                          ) : (
+                            <div className="mt-2.5 inline-flex items-center rounded-full bg-slate-900/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#6E6E73]">
+                              Awaiting Receipt Confirm
+                            </div>
+                          )
                         )}
 
                         {/* Customer & Fulfillment */}

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
+  AlertTriangle,
   Calendar,
   CheckCircle2,
   Clock,
@@ -10,6 +11,7 @@ import {
   Loader2,
   MapPin,
   Navigation,
+  PackageCheck,
   PackageSearch,
   Pencil,
   Plus,
@@ -147,6 +149,11 @@ export default function CustomerDashboard() {
         estimated_delivery_at,
         assigned_rider,
         special_instructions,
+        delivery_confirmed_by_customer,
+        delivery_confirmed_at,
+        delivery_disputed,
+        delivery_dispute_note,
+        delivery_disputed_at,
         created_at,
         order_items (
           id,
@@ -223,6 +230,13 @@ export default function CustomerDashboard() {
         estimated_delivery_at: row.estimated_delivery_at,
         assigned_rider: row.assigned_rider,
         special_instructions: row.special_instructions,
+        delivery_confirmed_by_customer: Boolean(
+          row.delivery_confirmed_by_customer,
+        ),
+        delivery_confirmed_at: row.delivery_confirmed_at ?? null,
+        delivery_disputed: Boolean(row.delivery_disputed),
+        delivery_dispute_note: row.delivery_dispute_note ?? null,
+        delivery_disputed_at: row.delivery_disputed_at ?? null,
         created_at: row.created_at,
         items,
       };
@@ -684,6 +698,34 @@ export default function CustomerDashboard() {
                             <span className="truncate text-[#6E6E73]">
                               {PAYMENT_METHOD_LABELS[order.payment_method]}
                             </span>
+                            {(order.status === 'out_for_delivery' ||
+                              order.status === 'completed' ||
+                              order.delivery_disputed) && (
+                              order.delivery_disputed ? (
+                                <Link
+                                  to={`/orders/${order.id}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[10.5px] font-bold text-rose-700 ring-1 ring-inset ring-rose-600/25 transition hover:brightness-95"
+                                >
+                                  <AlertTriangle className="h-3 w-3" />
+                                  Disputed — Not Received
+                                </Link>
+                              ) : order.delivery_confirmed_by_customer ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  Receipt Confirmed
+                                </span>
+                              ) : (
+                                <Link
+                                  to={`/orders/${order.id}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 rounded-full bg-[#007AFF]/10 px-2.5 py-0.5 text-[10.5px] font-bold text-[#007AFF] ring-1 ring-inset ring-[#007AFF]/25 transition hover:bg-[#007AFF]/15"
+                                >
+                                  <PackageCheck className="h-3 w-3" />
+                                  Confirm Receipt
+                                </Link>
+                              )
+                            )}
                           </div>
 
                           <div className="flex items-center gap-1.5 text-[#6E6E73] tabular-nums">

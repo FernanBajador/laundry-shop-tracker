@@ -424,7 +424,8 @@
 
   .bg-emerald-50,
   .bg-emerald-50\/90,
-  .bg-emerald-50\/85 {
+  .bg-emerald-50\/85,
+  .bg-emerald-50\/75 {
     background-color: rgba(16, 185, 129, 0.16);
   }
   .text-emerald-800,
@@ -484,7 +485,9 @@
   .bg-rose-50,
   .bg-rose-50\/90,
   .bg-rose-50\/85,
+  .bg-rose-50\/80,
   .bg-rose-50\/75,
+  .bg-rose-50\/70,
   .bg-rose-50\/50 {
     background-color: rgba(244, 63, 94, 0.16);
   }
@@ -497,6 +500,8 @@
   .text-rose-600 {
     color: #FDA4AF;
   }
+  .border-rose-300\/85,
+  .border-rose-300\/80,
   .border-rose-200,
   .border-rose-200\/90,
   .border-rose-200\/85,
