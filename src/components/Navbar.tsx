@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import {
   ClipboardList,
   Compass,
+  HelpCircle,
   LayoutDashboard,
-  Layers,
   Loader2,
   LogIn,
   LogOut,
   Menu,
   MessageSquareQuote,
   PackageSearch,
+  Scale,
   ShieldCheck,
   Shirt,
   Sparkles,
@@ -20,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { SPRING_SNAPPY } from '../utils/motion';
 import ThemeSwitcher from './ui/ThemeSwitcher';
 
@@ -41,15 +43,20 @@ const CUSTOMER_NAV_ITEMS: NavItem[] = [
 ];
 
 const PUBLIC_NAV_ITEMS: NavItem[] = [
+  { label: 'Rates', to: '/#rates', icon: Scale },
   { label: 'How It Works', to: '/#how-it-works', icon: Compass },
-  { label: 'Features', to: '/#features', icon: Layers },
   { label: 'Testimonials', to: '/#testimonials', icon: MessageSquareQuote },
+  { label: 'FAQ', to: '/#faq', icon: HelpCircle },
 ];
 
 export default function Navbar() {
   const { profile, user, loading, signOut } = useAuth();
+  const { theme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [isVisible, setIsVisible] = useState(true);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const lastScrollYRef = useRef(0);
   const location = useLocation();
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
@@ -64,10 +71,47 @@ export default function Navbar() {
   const homeRoute = isLoggedIn ? (isAdmin ? '/admin' : '/customer') : '/';
   const displayName = profile?.full_name || user?.email || 'Account';
 
-  // Close drawer on route change
+  // Close drawer & reset navbar visibility on route change
   useEffect(() => {
     setMobileMenuOpen(false);
+    setIsVisible(true);
+    const y = window.scrollY;
+    lastScrollYRef.current = y;
+    setIsScrolled(y > 12);
   }, [location.pathname, location.hash]);
+
+  // Scroll-aware header visibility (fade out on scroll down, fade in on scroll up / near top)
+  useEffect(() => {
+    lastScrollYRef.current = window.scrollY;
+    setIsScrolled(window.scrollY > 12);
+
+    const handleScroll = () => {
+      const currentY = Math.max(0, window.scrollY);
+      setIsScrolled(currentY > 12);
+
+      if (mobileMenuOpen || currentY <= 40) {
+        setIsVisible(true);
+        lastScrollYRef.current = currentY;
+        return;
+      }
+
+      const delta = currentY - lastScrollYRef.current;
+      if (Math.abs(delta) < 10) {
+        return;
+      }
+
+      if (delta > 0 && currentY > 60) {
+        setIsVisible(false);
+      } else if (delta < 0) {
+        setIsVisible(true);
+      }
+
+      lastScrollYRef.current = currentY;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [mobileMenuOpen]);
 
   // Escape key & scroll lock while mobile drawer is open
   useEffect(() => {
@@ -120,12 +164,51 @@ export default function Navbar() {
     navigate('/login', { replace: true });
   };
 
+  const navShown = isVisible || mobileMenuOpen;
+
+  const topEdgeMaskStyle =
+    theme === 'dark'
+      ? {
+          background:
+            'linear-gradient(to bottom, rgba(11, 15, 23, 0.96) 0%, rgba(11, 15, 23, 0.82) 52%, rgba(11, 15, 23, 0) 100%)',
+        }
+      : theme === 'glass'
+        ? {
+            background:
+              'linear-gradient(to bottom, rgba(245, 245, 247, 0.94) 0%, rgba(245, 245, 247, 0.72) 55%, rgba(245, 245, 247, 0) 100%)',
+          }
+        : {
+            background:
+              'linear-gradient(to bottom, rgba(245, 245, 247, 0.98) 0%, rgba(245, 245, 247, 0.88) 55%, rgba(245, 245, 247, 0) 100%)',
+          };
+
   return (
     <>
-      <header className="sticky top-0 z-40 w-full print:hidden">
+      {/* In-flow height spacer preserving exact 92px header footprint (zero layout shift) */}
+      <div
+        aria-hidden="true"
+        className="h-[92px] w-full shrink-0 print:hidden"
+      />
+
+      <header
+        className={`fixed inset-x-0 top-0 z-40 w-full pt-5 print:hidden transition-all duration-300 ease-out ${
+          navShown
+            ? 'translate-y-0 opacity-100 pointer-events-auto'
+            : '-translate-y-4 opacity-0 pointer-events-none'
+        }`}
+      >
+        {/* Top-Edge Theme-Adaptive Gradient Mask: prevents scrolled headlines from peeking above the floating pill */}
+        <div
+          aria-hidden="true"
+          style={topEdgeMaskStyle}
+          className={`pointer-events-none absolute inset-x-0 top-0 h-16 transition-opacity duration-300 ${
+            theme === 'glass' ? 'backdrop-blur-md' : ''
+          } ${isScrolled && navShown ? 'opacity-100' : 'opacity-0'}`}
+        />
+
         <nav
           aria-label="Primary"
-          className="nav-glass mx-auto mt-5 flex h-[72px] w-[calc(100%-32px)] max-w-[1600px] items-center justify-between gap-3 rounded-3xl px-5 lg:w-[92%] lg:gap-4 lg:px-8"
+          className="nav-glass relative z-10 mx-auto flex h-[72px] w-[calc(100%-32px)] max-w-[1600px] items-center justify-between gap-3 rounded-3xl px-5 lg:w-[92%] lg:gap-4 lg:px-8"
         >
           {/* Left: Brand Logo */}
           <Link

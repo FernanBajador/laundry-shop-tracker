@@ -1,26 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
+  Activity,
   ArrowRight,
-  Banknote,
   CalendarCheck,
   ClipboardCheck,
+  Clock,
   Droplets,
   LayoutDashboard,
-  Layers,
   Plus,
-  Printer,
-  ShieldCheck,
+  Scale,
   Shirt,
   Smartphone,
-  Sparkles,
   Star,
   Truck,
   Wallet,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import InteractiveWasherHero from '../components/landing/InteractiveWasherHero';
+import LandingRatesSection from '../components/landing/LandingRatesSection';
+import WhyFreshPressSection from '../components/landing/WhyFreshPressSection';
+import LandingFaqSection from '../components/landing/LandingFaqSection';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
@@ -31,61 +32,41 @@ const TRUST_BADGES = [
   { label: 'COD (Cash on Delivery)', icon: Wallet },
 ] as const;
 
+const TRUST_RIBBON_HIGHLIGHTS = [
+  { label: 'Per-Kg Shop Scale Pricing', icon: Scale },
+  { label: '6-Stage Live Tracking', icon: Activity },
+  { label: 'Doorstep Pick-Up & Delivery', icon: Truck },
+  { label: 'GCash & COD Accepted', icon: Wallet },
+] as const;
+
 const HOW_IT_WORKS_STEPS = [
   {
     number: '01',
     title: 'Book Online',
     description:
-      'Select wash, dry-clean, or bulky services, specify weights or piece counts, and pick your preferred schedule.',
+      'Choose per-kg wash, express, or bulky services, enter your estimated weight, and select your preferred pick-up schedule.',
     icon: CalendarCheck,
   },
   {
     number: '02',
-    title: 'Rider Pick-Up or Drop-Off',
+    title: 'Rider Pick-Up & Shop Weigh-In',
     description:
-      'Let an assigned FreshPress rider collect from your saved address or drop your bag at the shop counter.',
+      'Our rider collects from your saved address and our shop verifies the exact load on our calibrated scale with instant updates.',
     icon: Truck,
   },
   {
     number: '03',
-    title: 'Live Wash & Dry Tracking',
+    title: 'Live 6-Stage Tracking',
     description:
-      'Track Picked Up, Washing, Drying, Folding, and Out for Delivery in real time with timestamped audit logs.',
+      'Track Picked Up, Washing, Drying, Folding, and Out for Delivery in real time with timestamped facility audit logs.',
     icon: Droplets,
   },
   {
     number: '04',
-    title: 'Doorstep Delivery & Claim Stub',
+    title: 'Doorstep Delivery & Confirmation',
     description:
-      'Receive crisp, folded garments at your door with a print-ready digital claim stub and verified review prompt.',
+      'Receive crisp, folded garments at your door with a digital claim stub and two-way delivery confirmation.',
     icon: ClipboardCheck,
-  },
-] as const;
-
-const CORE_FEATURES = [
-  {
-    title: 'Multi-Service Pricing in PHP (₱)',
-    description:
-      'Combine per-kilogram Wash-Dry-Fold, per-piece Dry Cleaning, per-load Bulky Items, and Same-Day Express in a single cart with live PHP (₱) subtotals.',
-    icon: Banknote,
-  },
-  {
-    title: 'Live Garment Stage Telemetry',
-    description:
-      'Automatic database triggers log every status change with facility bay notes, rider assignment, and estimated completion timestamps.',
-    icon: Layers,
-  },
-  {
-    title: 'Printable Digital Claim Stubs',
-    description:
-      'Instant digital claim stubs preserve locked unit-price snapshots, unique tracking codes, and payment settlement status.',
-    icon: Printer,
-  },
-  {
-    title: 'Role-Based Customer & Admin Portals',
-    description:
-      'Customers manage bookings, default pick-up addresses, and 5-star reviews while admins monitor live SQL KPIs, order queues, and services.',
-    icon: ShieldCheck,
   },
 ] as const;
 
@@ -131,7 +112,6 @@ const FALLBACK_TESTIMONIALS: readonly CustomerTestimonial[] = [
 export default function LandingPage() {
   const { user, profile, loading } = useAuth();
   const { theme } = useTheme();
-  const heroSectionRef = useRef<HTMLElement | null>(null);
   const [testimonials, setTestimonials] = useState<
     readonly CustomerTestimonial[]
   >(FALLBACK_TESTIMONIALS);
@@ -139,6 +119,16 @@ export default function LandingPage() {
   const isLoggedIn = !loading && Boolean(user);
   const isAdmin = profile?.role === 'admin';
   const dashboardRoute = isAdmin ? '/admin' : '/customer';
+  const ratesBookRoute = isLoggedIn
+    ? isAdmin
+      ? '/admin/services'
+      : '/customer/book'
+    : '/login';
+  const bottomCtaRoute = isLoggedIn
+    ? isAdmin
+      ? '/admin/orders'
+      : '/customer/book'
+    : '/register';
 
   // Fetch live top-rated reviews only when the authenticated user has admin read access
   // (order_reviews RLS is authenticated-only, avoiding 401/403 console errors for public visitors)
@@ -212,13 +202,10 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen overflow-x-clip bg-transparent text-[#1D1D1F]">
       {/* ====================================================================
-          FULL-VIEWPORT HERO LOCK (Navbar + Hero fill 100vh; zero fold peeking)
+          FULL-VIEWPORT HERO + ANCHORED HORIZONTAL TRUST RIBBON
       ==================================================================== */}
-      <section
-        ref={heroSectionRef}
-        className="relative flex min-h-screen flex-col justify-between overflow-x-clip bg-transparent"
-      >
-        {/* Subtle Studio Ambient Glow Behind Right Washer Stage (Glass & Dark only; hidden in Light Mode) */}
+      <section className="relative flex min-h-screen flex-col justify-between overflow-x-clip bg-transparent">
+        {/* Subtle Studio Ambient Glow Behind Right Hero Stage (Glass & Dark only; hidden in Light Mode) */}
         {theme !== 'light' && (
           <div
             aria-hidden="true"
@@ -236,47 +223,42 @@ export default function LandingPage() {
         <Navbar />
 
         {/* Wide Hero 12-Column Grid */}
-        <div className="relative mx-auto grid w-[calc(100%-32px)] max-w-[1600px] flex-1 grid-cols-1 items-center gap-6 px-2 py-2 lg:w-[92%] lg:grid-cols-12 lg:gap-4 lg:px-4">
+        <div className="relative mx-auto grid w-[calc(100%-32px)] max-w-[1600px] flex-1 grid-cols-1 items-center gap-6 px-2 py-6 lg:w-[92%] lg:grid-cols-12 lg:gap-8 lg:px-4 lg:py-4">
           {/* Left Hero Column */}
           <motion.div
             variants={STAGGER_CONTAINER}
             initial="hidden"
             animate="visible"
-            className="flex min-w-0 flex-col items-start justify-center lg:col-span-5 lg:pr-4"
+            className="flex min-w-0 max-w-2xl flex-col items-start justify-center pl-0 lg:col-span-6 lg:pl-10 xl:pl-16"
           >
-            {/* Top Pill */}
+            {/* Top Status Badge */}
             <motion.div variants={FADE_UP_ITEM}>
-              <span className="glass-pill inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[14px] font-medium text-[#1D1D1F]">
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
-                <span>3D Anatomy &amp; Disassembly View</span>
+              <span className="glass-pill inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13.5px] font-medium text-[#1D1D1F] sm:text-[14px]">
+                <Shirt className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
+                <span>Door-to-Door Pick-Up &bull; Wash, Dry &amp; Fold</span>
               </span>
             </motion.div>
 
             {/* Headline */}
             <motion.h1
               variants={FADE_UP_ITEM}
-              className="font-display mt-6 text-[44px] leading-[1.05] font-extrabold tracking-[-0.035em] text-[#1D1D1F] sm:text-[54px] lg:text-[58px] xl:text-[66px] 2xl:text-[72px]"
+              className="font-display mt-6 max-w-2xl text-balance text-[40px] leading-[1.08] font-extrabold tracking-[-0.03em] text-[#1D1D1F] sm:text-[50px] lg:text-[52px] xl:text-[60px]"
             >
-              FreshPress Laundry{' '}
-              <br className="hidden sm:inline" />
-              Shop —{' '}
-              <span className="bg-gradient-to-r from-[#1A8BFF] to-[#007AFF] bg-clip-text text-transparent">
-                Pick-Up &amp;
+              Fresh Clothes,{' '}
+              <span className="bg-gradient-to-r from-[#1A8BFF] to-[#007AFF] bg-clip-text text-transparent dark:from-[#389BFF] dark:to-[#0A84FF]">
+                Picked Up &amp; Delivered
               </span>{' '}
-              <br className="hidden sm:inline" />
-              <span className="bg-gradient-to-r from-[#1A8BFF] to-[#007AFF] bg-clip-text text-transparent">
-                Order Tracker
-              </span>
+              &mdash; Tracked&nbsp;Live.
             </motion.h1>
 
-            {/* Subtitle */}
+            {/* Subheadline */}
             <motion.p
               variants={FADE_UP_ITEM}
-              className="mt-6 max-w-[540px] text-[17px] leading-[1.58] font-normal text-[#2C2C2E] xl:text-[19px]"
+              className="mt-6 max-w-2xl text-[16.5px] leading-[1.6] font-normal text-[#2C2C2E] xl:text-[18.5px]"
             >
-              Schedule pick-ups, track every wash &amp; dry stage live, and get
-              doorstep delivery. Manage multi-service laundry loads with
-              transparent pricing and digital claim stubs.
+              Book a doorstep pick-up in seconds. We weigh on our shop scale,
+              wash, dry, and fold your garments, and return them fresh to your
+              door &mdash; all tracked live in real time.
             </motion.p>
 
             {/* CTA Buttons */}
@@ -343,22 +325,58 @@ export default function LandingPage() {
             </motion.div>
           </motion.div>
 
-          {/* Right Hero Column: Large Transparent Washer Stage & Clean Dock */}
-          <div className="relative flex w-full min-w-0 flex-col items-center justify-center lg:col-span-7">
-            <InteractiveWasherHero heroRef={heroSectionRef} />
+          {/* Right Hero Column: Clean Transparent 3D FreshPress Laundry Basket Artwork */}
+          <div className="relative flex w-full min-w-0 items-center justify-center lg:col-span-6 lg:justify-start">
+            <InteractiveWasherHero />
+          </div>
+        </div>
+
+        {/* 1. Horizontal Trust Ribbon (Anchoring the First Viewport) */}
+        <div
+          aria-label="Service highlights"
+          className="relative z-10 w-full border-y border-[var(--divider-color)] bg-[var(--surface-bg)] transition-colors duration-200"
+          style={{
+            backdropFilter: 'var(--surface-backdrop)',
+            WebkitBackdropFilter: 'var(--surface-backdrop)',
+          }}
+        >
+          <div className="mx-auto grid w-[calc(100%-32px)] max-w-[1600px] grid-cols-2 gap-x-4 gap-y-3.5 py-4 lg:w-[92%] lg:grid-cols-4 lg:gap-6 lg:py-4.5">
+            {TRUST_RIBBON_HIGHLIGHTS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.label}
+                  className="flex min-w-0 items-center gap-2.5 lg:justify-center"
+                >
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#007AFF]/10 text-[#007AFF] sm:h-9 sm:w-9">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <span className="text-[12.5px] leading-snug font-semibold text-[#1D1D1F] sm:text-[13.5px]">
+                    {item.label}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
 
       {/* ====================================================================
-          BELOW THE FOLD: HOW IT WORKS, FEATURES & CUSTOMER TESTIMONIALS
+          BELOW THE FOLD: RATES, WHY FRESHPRESS, HOW IT WORKS, TESTIMONIALS,
+          FAQ & BOTTOM APPLE-BLUE CTA BANNER
       ==================================================================== */}
       <main>
-        {/* 1. How It Works */}
+        {/* 2. Transparent Per-Kilo Rates (#rates, Live Supabase-Backed) */}
+        <LandingRatesSection bookRoute={ratesBookRoute} />
+
+        {/* 3. Why FreshPress Bento Grid */}
+        <WhyFreshPressSection />
+
+        {/* 4A. How It Works (#how-it-works) */}
         <section
           id="how-it-works"
           aria-labelledby="how-it-works-heading"
-          className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-12 py-20 lg:w-[92%] lg:py-24"
+          className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 py-16 lg:w-[92%] lg:py-22"
         >
           <motion.div
             variants={STAGGER_CONTAINER}
@@ -418,68 +436,11 @@ export default function LandingPage() {
           </motion.div>
         </section>
 
-        {/* 2. Core Features */}
-        <section
-          id="features"
-          aria-labelledby="features-heading"
-          className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-12 py-12 lg:w-[92%] lg:py-16"
-        >
-          <motion.div
-            variants={STAGGER_CONTAINER}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.15 }}
-          >
-            <motion.div
-              variants={FADE_UP_ITEM}
-              className="mx-auto max-w-2xl text-center"
-            >
-              <span className="glass-pill inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold text-[#007AFF]">
-                Core Features
-              </span>
-              <h2
-                id="features-heading"
-                className="font-display mt-3.5 text-3xl font-extrabold tracking-[-0.025em] text-[#1D1D1F] sm:text-4xl"
-              >
-                Built for Clarity at Every Cycle
-              </h2>
-              <p className="mt-3 text-base leading-relaxed text-[#3A3A3C]">
-                Designed for busy households and laundry operations teams alike.
-              </p>
-            </motion.div>
-
-            <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2">
-              {CORE_FEATURES.map((feature) => {
-                const Icon = feature.icon;
-                return (
-                  <motion.article
-                    key={feature.title}
-                    variants={FADE_UP_ITEM}
-                    className="glass-panel flex min-w-0 items-start gap-4 rounded-3xl p-6 transition duration-300 hover:bg-white/85 sm:p-7"
-                  >
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF]">
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="font-display text-base font-bold tracking-tight text-[#1D1D1F] sm:text-lg">
-                        {feature.title}
-                      </h3>
-                      <p className="mt-1.5 text-sm leading-relaxed text-[#3A3A3C]">
-                        {feature.description}
-                      </p>
-                    </div>
-                  </motion.article>
-                );
-              })}
-            </div>
-          </motion.div>
-        </section>
-
-        {/* 3. Customer Testimonials (#testimonials) */}
+        {/* 4B. Customer Testimonials (#testimonials) */}
         <section
           id="testimonials"
           aria-labelledby="testimonials-heading"
-          className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-12 py-20 lg:w-[92%] lg:py-24"
+          className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 py-16 lg:w-[92%] lg:py-22"
         >
           <motion.div
             variants={STAGGER_CONTAINER}
@@ -554,111 +515,231 @@ export default function LandingPage() {
                 </motion.article>
               ))}
             </div>
+          </motion.div>
+        </section>
 
-            {/* Frosted-Glass Bottom Call-To-Action Panel */}
-            <motion.div
-              variants={FADE_UP_ITEM}
-              className="glass-panel relative mt-14 overflow-hidden rounded-3xl px-6 py-10 text-center sm:px-12 sm:py-12"
-            >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-20 left-1/2 -z-10 h-56 w-96 -translate-x-1/2 rounded-full bg-[#007AFF]/12 blur-3xl"
-              />
-              <h2 className="font-display text-2xl font-extrabold tracking-[-0.025em] text-[#1D1D1F] sm:text-3xl">
-                Experience Smarter Laundry Pick-Up &amp; Tracking
+        {/* 5. Frequently Asked Questions Accordion (#faq) */}
+        <LandingFaqSection />
+
+        {/* 6. Bottom Apple-Blue Call-to-Action Banner */}
+        <section
+          aria-labelledby="bottom-cta-heading"
+          className="mx-auto w-[calc(100%-32px)] max-w-[1600px] pt-6 pb-20 lg:w-[92%] lg:pb-24"
+        >
+          <motion.div
+            variants={FADE_UP_ITEM}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.25 }}
+            className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#007AFF] via-[#0A84FF] to-[#38BDF8] px-6 py-12 text-center shadow-[0_24px_60px_rgba(0,122,255,0.28)] ring-1 ring-inset ring-white/25 sm:px-12 sm:py-16"
+          >
+            {/* Subtle Floating Translucent Bubble Accents (Right Side, CSS-only) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-14 -right-12 h-56 w-56 rounded-full bg-white/15 blur-xs"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-10 right-14 h-24 w-24 rounded-full border border-white/25 bg-white/12"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-6 -bottom-16 h-44 w-44 rounded-full border border-white/20 bg-white/10"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute right-36 bottom-8 hidden h-12 w-12 rounded-full border border-white/30 bg-white/14 sm:block"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-20 -left-16 h-52 w-52 rounded-full bg-sky-300/20 blur-2xl"
+            />
+
+            <div className="relative z-10 mx-auto max-w-2xl">
+              <h2
+                id="bottom-cta-heading"
+                className="font-display text-balance text-2xl font-extrabold tracking-[-0.025em] text-white sm:text-4xl"
+              >
+                Ready for Fresh, Neatly Folded Clothes?
               </h2>
-              <p className="mx-auto mt-2.5 max-w-xl text-sm leading-relaxed text-[#3A3A3C] sm:text-base">
-                {isLoggedIn
-                  ? 'Your FreshPress session is active. Head straight to your dashboard to manage orders and live wash progress.'
-                  : 'Create your FreshPress account in under a minute or sign in to schedule your next pick-up.'}
+              <p className="mx-auto mt-3.5 max-w-xl text-sm leading-relaxed text-white/90 sm:text-base">
+                Schedule your doorstep pick-up today and experience seamless,
+                live-tracked laundry care.
               </p>
 
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
-                {isLoggedIn ? (
-                  <Link
-                    to={dashboardRoute}
-                    className="btn-apple-blue inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-[15px] font-semibold active:scale-[0.97]"
-                  >
-                    <LayoutDashboard className="h-4 w-4" />
-                    <span>Go to Dashboard</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                ) : (
-                  <>
-                    <Link
-                      to="/login"
-                      className="btn-apple-blue inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-[15px] font-semibold active:scale-[0.97]"
-                    >
-                      <span>Sign In</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
-                    <Link
-                      to="/register"
-                      className="glass-pill inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-[15px] font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97]"
-                    >
-                      <Plus className="h-4 w-4 text-[#1D1D1F]" />
-                      <span>Create Account</span>
-                    </Link>
-                  </>
-                )}
+              <div className="mt-8 flex justify-center">
+                <Link
+                  to={bottomCtaRoute}
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-[#FFFFFF] px-7 py-3.5 text-[15px] font-semibold text-[#0062CC] shadow-[0_12px_28px_rgba(15,23,42,0.18)] transition-all hover:bg-[#F2F7FF] hover:shadow-[0_16px_34px_rgba(15,23,42,0.22)] active:scale-[0.97]"
+                >
+                  <span>Book Pick-Up Now</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </div>
-            </motion.div>
+            </div>
           </motion.div>
         </section>
       </main>
 
       {/* ====================================================================
-          CLEAN MINIMAL FOOTER
+          7. CLEAN 3-COLUMN FOOTER
       ==================================================================== */}
-      <footer className="border-t border-slate-200/75 bg-white/65 backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-[#161B26]/85">
-        <div className="mx-auto flex w-[calc(100%-32px)] max-w-[1600px] flex-col items-center justify-between gap-4 py-8 text-center sm:flex-row sm:text-left lg:w-[92%]">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white">
-              <Shirt className="h-4 w-4" />
+      <footer
+        className="border-t border-[var(--divider-color)] bg-[var(--surface-bg)] transition-colors duration-200"
+        style={{
+          backdropFilter: 'var(--nav-backdrop)',
+          WebkitBackdropFilter: 'var(--nav-backdrop)',
+        }}
+      >
+        <div className="mx-auto w-[calc(100%-32px)] max-w-[1600px] lg:w-[92%]">
+          <div className="grid grid-cols-1 gap-10 py-12 md:grid-cols-12 lg:py-14">
+            {/* Column 1: Brand, Hours & Payment Badges */}
+            <div className="md:col-span-5">
+              <Link
+                to="/"
+                className="inline-flex items-center gap-3 focus:outline-none"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white shadow-[0_6px_16px_rgba(0,122,255,0.25)]">
+                  <Shirt className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="font-display text-base font-bold tracking-tight text-[#1D1D1F]">
+                    FreshPress Laundry Tracker
+                  </p>
+                  <p className="text-xs font-medium text-[#6E6E73]">
+                    Door-to-Door Pick-Up &amp; Live Tracking
+                  </p>
+                </div>
+              </Link>
+
+              <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#3A3A3C]">
+                Full-service laundry pick-up and delivery with calibrated shop
+                scale per-kilogram billing, live 6-stage tracking, and two-way
+                delivery verification.
+              </p>
+
+              <div className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[#2C2C2E]">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
+                <span>Mon &ndash; Sun: 8:00 AM &ndash; 8:00 PM</span>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <span className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#1D1D1F]">
+                  <Smartphone className="h-3.5 w-3.5 text-[#007AFF]" />
+                  <span>GCash</span>
+                </span>
+                <span className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#1D1D1F]">
+                  <Wallet className="h-3.5 w-3.5 text-[#007AFF]" />
+                  <span>COD</span>
+                </span>
+              </div>
             </div>
-            <div>
-              <p className="font-display text-sm font-bold tracking-tight text-[#1D1D1F]">
-                FreshPress Laundry Tracker
-              </p>
-              <p className="text-xs text-[#6E6E73]">
-                Pick-Up, Live Wash Telemetry &amp; Doorstep Delivery
-              </p>
+
+            {/* Column 2: Services */}
+            <div className="md:col-span-3">
+              <h3 className="font-display text-xs font-bold uppercase tracking-wider text-[#6E6E73]">
+                Services
+              </h3>
+              <ul className="mt-4 space-y-2.5 text-sm font-medium text-[#3A3A3C]">
+                <li>
+                  <a
+                    href="#rates"
+                    className="transition-colors hover:text-[#007AFF]"
+                  >
+                    Wash, Dry &amp; Fold
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#rates"
+                    className="transition-colors hover:text-[#007AFF]"
+                  >
+                    Express Same-Day
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#rates"
+                    className="transition-colors hover:text-[#007AFF]"
+                  >
+                    Comforters &amp; Bedding
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#how-it-works"
+                    className="transition-colors hover:text-[#007AFF]"
+                  >
+                    How It Works
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#rates"
+                    className="transition-colors hover:text-[#007AFF]"
+                  >
+                    Rates
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            {/* Column 3: Support & Quick Access */}
+            <div className="md:col-span-4">
+              <h3 className="font-display text-xs font-bold uppercase tracking-wider text-[#6E6E73]">
+                Support &amp; Quick Access
+              </h3>
+              <ul className="mt-4 space-y-2.5 text-sm font-medium text-[#3A3A3C]">
+                <li>
+                  <Link
+                    to={isAdmin ? '/admin/orders' : '/customer'}
+                    className="transition-colors hover:text-[#007AFF]"
+                  >
+                    Track My Order
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to={isAdmin ? '/admin/services' : '/customer/book'}
+                    className="transition-colors hover:text-[#007AFF]"
+                  >
+                    Book Laundry
+                  </Link>
+                </li>
+                <li>
+                  <a
+                    href="#faq"
+                    className="transition-colors hover:text-[#007AFF]"
+                  >
+                    FAQ
+                  </a>
+                </li>
+                <li>
+                  {isLoggedIn ? (
+                    <Link
+                      to={dashboardRoute}
+                      className="font-semibold text-[#007AFF] transition-colors hover:underline"
+                    >
+                      Go to Dashboard
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/login"
+                      className="transition-colors hover:text-[#007AFF]"
+                    >
+                      Sign In
+                    </Link>
+                  )}
+                </li>
+              </ul>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium text-[#3A3A3C]">
-            <a href="#how-it-works" className="transition hover:text-[#007AFF]">
-              How It Works
-            </a>
-            <a href="#features" className="transition hover:text-[#007AFF]">
-              Features
-            </a>
-            <a href="#testimonials" className="transition hover:text-[#007AFF]">
-              Testimonials
-            </a>
-            {isLoggedIn ? (
-              <Link
-                to={dashboardRoute}
-                className="font-semibold text-[#007AFF] hover:underline"
-              >
-                Dashboard
-              </Link>
-            ) : (
-              <>
-                <Link to="/login" className="transition hover:text-[#007AFF]">
-                  Sign In
-                </Link>
-                <Link
-                  to="/register"
-                  className="transition hover:text-[#007AFF]"
-                >
-                  Create Account
-                </Link>
-              </>
-            )}
-            <span className="text-slate-400">
-              &copy; {new Date().getFullYear()} FreshPress
-            </span>
+          {/* Bottom Copyright Line */}
+          <div className="border-t border-[var(--divider-color)] py-6 text-center">
+            <p className="text-xs font-medium text-[#6E6E73]">
+              &copy; 2026 FreshPress Laundry Tracker. All rights reserved.
+            </p>
           </div>
         </div>
       </footer>
