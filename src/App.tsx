@@ -1,7 +1,8 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './components/ui/ToastProvider';
 import ProtectedRoute from './components/ProtectedRoute';
+import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import AdminDashboard from './pages/AdminDashboard';
@@ -11,39 +12,18 @@ import CustomerDashboard from './pages/CustomerDashboard';
 import CustomerBookingPage from './pages/CustomerBookingPage';
 import OrderDetailPage from './pages/OrderDetailPage';
 import ProfilePage from './pages/ProfilePage';
-
-function HomeRedirect() {
-  const { user, profile, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
-        <Loader2 className="h-9 w-9 animate-spin text-sky-600" />
-        <p className="mt-3 text-sm font-medium text-slate-600">
-          Loading FreshPress Laundry Tracker...
-        </p>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (!profile) {
-    return <Navigate to="/customer" replace />;
-  }
-
-  return <Navigate to={profile.role === 'admin' ? '/admin' : '/customer'} replace />;
-}
+import UnauthorizedPage from './pages/UnauthorizedPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 export default function App() {
   return (
-    <AuthProvider>
-      <Routes>
-        <Route path="/" element={<HomeRedirect />} />
+    <ToastProvider>
+      <AuthProvider>
+        <Routes>
+        <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/unauthorized" element={<UnauthorizedPage />} />
         <Route
           path="/admin"
           element={
@@ -100,8 +80,9 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AuthProvider>
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </AuthProvider>
+    </ToastProvider>
   );
 }

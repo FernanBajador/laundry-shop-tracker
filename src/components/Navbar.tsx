@@ -1,19 +1,26 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ClipboardList,
+  Compass,
   LayoutDashboard,
+  Layers,
   Loader2,
+  LogIn,
   LogOut,
   Menu,
+  MessageSquareQuote,
   PackageSearch,
   ShieldCheck,
   Shirt,
   Sparkles,
   User as UserIcon,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { SPRING_SNAPPY } from '../utils/motion';
 
 interface NavItem {
   label: string;
@@ -32,27 +39,77 @@ const CUSTOMER_NAV_ITEMS: NavItem[] = [
   { label: 'Book Laundry', to: '/customer/book', icon: Shirt },
 ];
 
+const PUBLIC_NAV_ITEMS: NavItem[] = [
+  { label: 'How It Works', to: '/#how-it-works', icon: Compass },
+  { label: 'Features', to: '/#features', icon: Layers },
+  { label: 'Testimonials', to: '/#testimonials', icon: MessageSquareQuote },
+];
+
 export default function Navbar() {
-  const { profile, user, signOut } = useAuth();
+  const { profile, user, loading, signOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const prefersReducedMotion = useReducedMotion();
 
+  const isLoggedIn = !loading && Boolean(user);
   const isAdmin = profile?.role === 'admin';
-  const navItems = isAdmin ? ADMIN_NAV_ITEMS : CUSTOMER_NAV_ITEMS;
-  const homeRoute = isAdmin ? '/admin' : '/customer';
+  const navItems = isLoggedIn
+    ? isAdmin
+      ? ADMIN_NAV_ITEMS
+      : CUSTOMER_NAV_ITEMS
+    : PUBLIC_NAV_ITEMS;
+  const homeRoute = isLoggedIn ? (isAdmin ? '/admin' : '/customer') : '/';
   const displayName = profile?.full_name || user?.email || 'Account';
+
+  // Close drawer on route change
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname, location.hash]);
+
+  // Escape key & scroll lock while mobile drawer is open
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileMenuOpen]);
 
   const isActiveLink = (to: string) => {
     const [path, hash] = to.split('#');
     if (hash) {
-      return location.pathname === path && location.hash === `#${hash}`;
+      return location.pathname === (path || '/') && location.hash === `#${hash}`;
     }
     return location.pathname === path && !location.hash;
   };
 
   const isProfileActive = isActiveLink('/profile');
+
+  const handleNavClick = (to: string) => {
+    setMobileMenuOpen(false);
+    const [path, hash] = to.split('#');
+    if (hash && location.pathname === (path || '/')) {
+      const targetEl = document.getElementById(hash);
+      if (targetEl) {
+        targetEl.scrollIntoView({
+          behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        });
+      }
+    }
+  };
 
   const handleLogout = async () => {
     setSigningOut(true);
@@ -63,196 +120,328 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
-      <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" aria-label="Primary">
-        <div className="flex h-16 items-center justify-between gap-4">
-          {/* Brand */}
+    <>
+      <header className="sticky top-0 z-40 w-full print:hidden">
+        <nav
+          aria-label="Primary"
+          className="mx-auto mt-5 flex h-[72px] w-[calc(100%-32px)] max-w-[1600px] items-center justify-between gap-4 rounded-[20px] border border-white/95 bg-white/85 px-6 shadow-[0_8px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl lg:w-[92%] lg:px-8"
+        >
+          {/* Left: Brand Logo */}
           <Link
             to={homeRoute}
-            className="flex min-w-0 items-center gap-2.5 focus:outline-none"
+            className="group flex min-w-0 items-center gap-3 focus:outline-none"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-white shadow-sm">
-              <Shirt className="h-5 w-5" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-gradient-to-b from-[#1B8DFF] to-[#0066E3] text-white shadow-[0_6px_16px_rgba(0,113,227,0.28),inset_0_1px_0_rgba(255,255,255,0.35)]">
+              <Shirt className="h-5 w-5 transition-transform duration-200 group-hover:scale-105" />
             </div>
             <div className="min-w-0">
-              <span className="block truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">
+              <span className="font-display block truncate text-[15px] font-bold tracking-tight text-[#1D1D1F] sm:hidden">
+                FreshPress
+              </span>
+              <span className="font-display hidden truncate text-[16px] font-bold tracking-tight text-[#1D1D1F] sm:block">
                 FreshPress Laundry Tracker
               </span>
-              <span className="hidden text-[11px] font-medium text-slate-500 sm:block">
+              <span className="hidden text-[11.5px] font-medium text-[#6E6E73] sm:block">
                 Pick-Up &amp; Order Management
               </span>
             </div>
           </Link>
 
-          {/* Desktop Navigation Links */}
-          <div className="hidden items-center gap-1 md:flex">
+          {/* Center: Cleanly Spaced Desktop Navigation Links */}
+          <div className="hidden items-center gap-2 lg:gap-5 md:flex">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = isActiveLink(item.to);
+
               return (
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                  onClick={() => handleNavClick(item.to)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative inline-flex items-center gap-2 rounded-xl px-4 py-2 text-[14px] font-medium transition-colors ${
                     active
-                      ? 'bg-sky-50 text-sky-700'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'text-[#0066CC] font-semibold'
+                      : 'text-[#3A3A3C] hover:text-[#1D1D1F]'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
-                  {item.label}
+                  {active && (
+                    <motion.span
+                      layoutId="active-nav-pill"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-0 rounded-xl bg-[#0071E3]/[0.08] ring-1 ring-[#0071E3]/20"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center gap-1.5">
+                    {isLoggedIn && <Icon className="h-4 w-4" />}
+                    <span>{item.label}</span>
+                  </span>
                 </Link>
               );
             })}
           </div>
 
-          {/* Desktop User Profile + Role Badge + Logout */}
+          {/* Right: Desktop User Profile + Logout OR Public Auth CTAs */}
           <div className="hidden items-center gap-3 md:flex">
-            <Link
-              to="/profile"
-              aria-current={isProfileActive ? 'page' : undefined}
-              title="View and edit profile"
-              className={`flex items-center gap-2.5 rounded-full border py-1 pr-3 pl-2.5 transition focus:ring-2 focus:ring-sky-500/30 focus:outline-none ${
-                isProfileActive
-                  ? 'border-sky-300 bg-sky-50 ring-2 ring-sky-500/20'
-                  : 'border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-slate-100'
-              }`}
+            {isLoggedIn ? (
+              <>
+                <Link
+                  to="/profile"
+                  aria-current={isProfileActive ? 'page' : undefined}
+                  title="View and edit profile"
+                  className={`flex items-center gap-2.5 rounded-full border py-1.5 pr-3.5 pl-2 transition focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none ${
+                    isProfileActive
+                      ? 'border-[#0071E3]/35 bg-[#0071E3]/10 ring-2 ring-[#0071E3]/15'
+                      : 'border-slate-200/80 bg-white/90 shadow-[0_4px_12px_rgba(15,23,42,0.04)] hover:bg-white'
+                  }`}
+                >
+                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-700">
+                    {isAdmin ? (
+                      <ShieldCheck className="h-4 w-4 text-indigo-600" />
+                    ) : (
+                      <UserIcon className="h-4 w-4 text-[#0071E3]" />
+                    )}
+                  </div>
+                  <span
+                    className={`max-w-[145px] truncate text-[13.5px] font-semibold ${
+                      isProfileActive ? 'text-[#0071E3]' : 'text-[#1D1D1F]'
+                    }`}
+                  >
+                    {displayName}
+                  </span>
+                  <span
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      isAdmin
+                        ? 'bg-indigo-500/12 text-indigo-700'
+                        : 'bg-[#0071E3]/12 text-[#0071E3]'
+                    }`}
+                  >
+                    {isAdmin ? 'Admin' : 'Customer'}
+                  </span>
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  disabled={signingOut}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/90 px-3.5 py-2 text-[13.5px] font-semibold text-[#1D1D1F] shadow-[0_4px_12px_rgba(15,23,42,0.04)] transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {signingOut ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <LogOut className="h-4 w-4" />
+                  )}
+                  <span>Logout</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="inline-flex items-center justify-center rounded-xl border border-slate-200/80 bg-white/90 px-4 py-2 text-[14px] font-semibold text-[#1D1D1F] shadow-[0_4px_12px_rgba(15,23,42,0.04)] transition hover:bg-white"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/register"
+                  className="inline-flex items-center justify-center rounded-xl bg-gradient-to-b from-[#1B8DFF] to-[#0066E3] px-4 py-2 text-[14px] font-semibold text-white shadow-[0_6px_18px_rgba(0,113,227,0.28),inset_0_1px_0_rgba(255,255,255,0.35)] transition hover:brightness-105 active:scale-[0.98]"
+                >
+                  Create Account
+                </Link>
+              </>
+            )}
+          </div>
+
+          {/* Mobile Hamburger Controls (< md) */}
+          <div className="flex items-center gap-2 md:hidden">
+            {!isLoggedIn && location.pathname !== '/login' && (
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center rounded-xl bg-gradient-to-b from-[#1B8DFF] to-[#0066E3] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_4px_12px_rgba(0,113,227,0.25)]"
+              >
+                Sign In
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-expanded={mobileMenuOpen}
+              aria-label="Toggle navigation drawer"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-white/90 text-[#1D1D1F] shadow-2xs transition hover:bg-white"
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-slate-600 shadow-xs">
-                {isAdmin ? (
-                  <ShieldCheck className="h-4 w-4 text-indigo-600" />
+              {mobileMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </button>
+          </div>
+        </nav>
+      </header>
+
+      {/* Spring-Animated Slide-Over Mobile Frosted-Glass Drawer (< md) */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <>
+            <motion.div
+              key="mobile-drawer-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
+              onClick={() => setMobileMenuOpen(false)}
+              aria-hidden="true"
+              className="fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-xs md:hidden print:hidden"
+            />
+
+            <motion.aside
+              key="mobile-drawer-sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigation menu"
+              initial={
+                prefersReducedMotion ? { opacity: 0 } : { x: '104%', opacity: 0.9 }
+              }
+              animate={{ x: 0, opacity: 1 }}
+              exit={
+                prefersReducedMotion ? { opacity: 0 } : { x: '104%', opacity: 0.9 }
+              }
+              transition={SPRING_SNAPPY}
+              className="fixed inset-y-2.5 right-2.5 z-50 flex w-[min(320px,calc(100vw-20px))] flex-col justify-between overflow-y-auto rounded-3xl border border-white/85 bg-white/90 p-5 shadow-[0_24px_64px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl md:hidden print:hidden"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#1B8DFF] to-[#0066E3] text-white">
+                      <Shirt className="h-4 w-4" />
+                    </div>
+                    <span className="font-display truncate text-sm font-bold tracking-tight text-[#1D1D1F]">
+                      FreshPress
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-label="Close navigation menu"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 transition hover:text-[#1D1D1F]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {isLoggedIn && (
+                  <Link
+                    to="/profile"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-current={isProfileActive ? 'page' : undefined}
+                    className={`mt-4 flex items-center justify-between gap-2 rounded-2xl border p-3 transition ${
+                      isProfileActive
+                        ? 'border-[#0071E3]/35 bg-[#0071E3]/10 ring-2 ring-[#0071E3]/15'
+                        : 'border-slate-200/80 bg-white/80 hover:bg-white'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#1D1D1F]">
+                        {displayName}
+                      </p>
+                      {user?.email && (
+                        <p className="truncate text-xs text-slate-500">
+                          {user.email}
+                        </p>
+                      )}
+                    </div>
+                    <span
+                      className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        isAdmin
+                          ? 'bg-indigo-500/12 text-indigo-700'
+                          : 'bg-[#0071E3]/12 text-[#0071E3]'
+                      }`}
+                    >
+                      {isAdmin ? 'Admin' : 'Customer'}
+                    </span>
+                  </Link>
+                )}
+
+                <div className="mt-4 space-y-1.5">
+                  {navItems.map((item) => {
+                    const Icon = item.icon;
+                    const active = isActiveLink(item.to);
+                    return (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        onClick={() => handleNavClick(item.to)}
+                        aria-current={active ? 'page' : undefined}
+                        className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                          active
+                            ? 'bg-[#0071E3]/12 text-[#0071E3]'
+                            : 'text-slate-700 hover:bg-slate-900/[0.04] hover:text-[#1D1D1F]'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    );
+                  })}
+
+                  {isLoggedIn && (
+                    <Link
+                      to="/profile"
+                      onClick={() => setMobileMenuOpen(false)}
+                      aria-current={isProfileActive ? 'page' : undefined}
+                      className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                        isProfileActive
+                          ? 'bg-[#0071E3]/12 text-[#0071E3]'
+                          : 'text-slate-700 hover:bg-slate-900/[0.04] hover:text-[#1D1D1F]'
+                      }`}
+                    >
+                      <UserIcon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">Profile</span>
+                    </Link>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-6 border-t border-slate-200/70 pt-4">
+                {isLoggedIn ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout()}
+                    disabled={signingOut}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200/90 bg-rose-50/90 px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {signingOut ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <LogOut className="h-4 w-4" />
+                    )}
+                    <span>Logout</span>
+                  </button>
                 ) : (
-                  <UserIcon className="h-4 w-4 text-sky-600" />
+                  <div className="space-y-2.5">
+                    <Link
+                      to="/login"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#1B8DFF] to-[#0066E3] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(0,113,227,0.28)]"
+                    >
+                      <LogIn className="h-4 w-4" />
+                      <span>Sign In</span>
+                    </Link>
+                    <Link
+                      to="/register"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-[#1D1D1F]"
+                    >
+                      <UserPlus className="h-4 w-4 text-[#0071E3]" />
+                      <span>Create Account</span>
+                    </Link>
+                  </div>
                 )}
               </div>
-              <span
-                className={`max-w-[150px] truncate text-sm font-semibold ${
-                  isProfileActive ? 'text-sky-800' : 'text-slate-800'
-                }`}
-              >
-                {displayName}
-              </span>
-              <span
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
-                  isAdmin
-                    ? 'bg-indigo-100 text-indigo-700'
-                    : 'bg-sky-100 text-sky-700'
-                }`}
-              >
-                {isAdmin ? 'Admin' : 'Customer'}
-              </span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              disabled={signingOut}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {signingOut ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <LogOut className="h-4 w-4" />
-              )}
-              Logout
-            </button>
-          </div>
-
-          {/* Mobile Hamburger Button */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-expanded={mobileMenuOpen}
-            aria-label="Toggle navigation menu"
-            className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 md:hidden"
-          >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-        </div>
-      </nav>
-
-      {/* Mobile Collapsible Menu */}
-      {mobileMenuOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 pt-3 pb-4 shadow-sm md:hidden">
-          <Link
-            to="/profile"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-current={isProfileActive ? 'page' : undefined}
-            className={`mb-3 flex items-center justify-between rounded-xl border px-3 py-2.5 transition ${
-              isProfileActive
-                ? 'border-sky-300 bg-sky-50 ring-2 ring-sky-500/15'
-                : 'border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-slate-100'
-            }`}
-          >
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-900">{displayName}</p>
-              {user?.email && (
-                <p className="truncate text-xs text-slate-500">{user.email}</p>
-              )}
-            </div>
-            <span
-              className={`ml-2 shrink-0 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                isAdmin
-                  ? 'bg-indigo-100 text-indigo-700'
-                  : 'bg-sky-100 text-sky-700'
-              }`}
-            >
-              {isAdmin ? 'Admin' : 'Customer'}
-            </span>
-          </Link>
-
-          <div className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = isActiveLink(item.to);
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-                    active
-                      ? 'bg-sky-50 text-sky-700'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {item.label}
-                </Link>
-              );
-            })}
-            <Link
-              to="/profile"
-              onClick={() => setMobileMenuOpen(false)}
-              aria-current={isProfileActive ? 'page' : undefined}
-              className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-                isProfileActive
-                  ? 'bg-sky-50 text-sky-700'
-                  : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <UserIcon className="h-4 w-4" />
-              Profile
-            </Link>
-          </div>
-
-          <div className="mt-3 border-t border-slate-200 pt-3">
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              disabled={signingOut}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {signingOut ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <LogOut className="h-4 w-4" />
-              )}
-              Logout
-            </button>
-          </div>
-        </div>
-      )}
-    </header>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

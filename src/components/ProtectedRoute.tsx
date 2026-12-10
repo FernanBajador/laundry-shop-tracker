@@ -68,8 +68,13 @@ export default function ProtectedRoute({ allowedRoles, children }: ProtectedRout
   if (allowedRoles) {
     const roles = Array.isArray(allowedRoles) ? allowedRoles : [allowedRoles];
     if (!roles.includes(profile.role)) {
-      const targetPath = profile.role === 'admin' ? '/admin' : '/customer';
-      return <Navigate to={targetPath} replace />;
+      return (
+        <Navigate
+          to="/unauthorized"
+          state={{ from: location.pathname }}
+          replace
+        />
+      );
     }
   }
 

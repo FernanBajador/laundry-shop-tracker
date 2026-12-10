@@ -1,0 +1,432 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AnimatePresence,
+  animate,
+  motion,
+  useReducedMotion,
+  type AnimationPlaybackControls,
+} from 'framer-motion';
+import { Layers, RotateCcw } from 'lucide-react';
+import { APPLE_EASE } from '../../utils/motion';
+
+type CalloutId = 'control' | 'door' | 'motor' | 'suspension';
+
+interface CalloutSpec {
+  id: CalloutId;
+  label: string;
+  tag: string;
+  detail: string;
+  /** Pill positioning inside the aspect-[16/10] stage */
+  pillPosClass: string;
+  /** Popover anchor relative to the pill */
+  popoverPosClass: string;
+  /** Hairline origin near the pill edge in 1000x625 viewBox */
+  fromX: number;
+  fromY: number;
+  /** Exact target part coordinate on washer-exploded.png in 1000x625 viewBox */
+  targetX: number;
+  targetY: number;
+}
+
+const CALLOUT_SPECS: readonly CalloutSpec[] = [
+  {
+    id: 'control',
+    label: 'Smart Control Module',
+    tag: 'PCB & OLED',
+    detail:
+      'Conformal-coated inverter logic board with optical load sensing and live cycle telemetry.',
+    pillPosClass: 'top-[7%] left-[8%]',
+    popoverPosClass: 'top-full left-0 mt-2',
+    fromX: 240,
+    fromY: 74,
+    targetX: 348,
+    targetY: 180,
+  },
+  {
+    id: 'door',
+    label: 'Tempered Glass Door',
+    tag: 'Borosilicate + EPDM',
+    detail:
+      'Dual-curved thermal glass dome framed in anodized alloy with a watertight antimicrobial seal.',
+    pillPosClass: 'top-[34%] left-[1%]',
+    popoverPosClass: 'top-full left-0 mt-2',
+    fromX: 165,
+    fromY: 238,
+    targetX: 220,
+    targetY: 305,
+  },
+  {
+    id: 'motor',
+    label: 'Direct Motion Motor',
+    tag: '36-Pole Inverter DD',
+    detail:
+      'Beltless direct-drive stator coupled straight to the stainless shaft for 46 dB whisper cycles.',
+    pillPosClass: 'top-[10%] right-[3%]',
+    popoverPosClass: 'top-full right-0 mt-2',
+    fromX: 810,
+    fromY: 96,
+    targetX: 692,
+    targetY: 240,
+  },
+  {
+    id: 'suspension',
+    label: 'Shock Absorption Suspension',
+    tag: 'Dual Piston Dampers',
+    detail:
+      'Tuned helical steel springs and hydraulic dampers isolate 1,200 RPM high-spin vibration.',
+    pillPosClass: 'bottom-[13%] right-[2%]',
+    popoverPosClass: 'bottom-full right-0 mb-2',
+    fromX: 770,
+    fromY: 518,
+    targetX: 616,
+    targetY: 425,
+  },
+] as const;
+
+export default function InteractiveWasherHero() {
+  const prefersReducedMotion = useReducedMotion();
+
+  // Exploded progress 0..100 (animates smoothly 0 -> 100 over 1.2s on mount)
+  const [explodeProgress, setExplodeProgress] = useState<number>(
+    prefersReducedMotion ? 100 : 0,
+  );
+  const progressRef = useRef<number>(prefersReducedMotion ? 100 : 0);
+  const progressAnimRef = useRef<AnimationPlaybackControls | null>(null);
+
+  const [activeCallout, setActiveCallout] = useState<CalloutId | null>(null);
+
+  const animateProgressTo = useCallback(
+    (target: number, durationSec = 0.85) => {
+      const clamped = Math.max(0, Math.min(100, target));
+      progressAnimRef.current?.stop();
+
+      if (prefersReducedMotion) {
+        progressRef.current = clamped;
+        setExplodeProgress(clamped);
+        return;
+      }
+
+      const from = progressRef.current;
+      if (Math.abs(from - clamped) < 0.4) {
+        progressRef.current = clamped;
+        setExplodeProgress(clamped);
+        return;
+      }
+
+      progressAnimRef.current = animate(from, clamped, {
+        duration: durationSec,
+        ease: APPLE_EASE,
+        onUpdate: (latest) => {
+          progressRef.current = latest;
+          setExplodeProgress(latest);
+        },
+        onComplete: () => {
+          progressRef.current = clamped;
+          setExplodeProgress(clamped);
+        },
+      });
+    },
+    [prefersReducedMotion],
+  );
+
+  // Smooth initial mount reveal 0% -> 100% over 1.2s with APPLE_EASE
+  useEffect(() => {
+    if (prefersReducedMotion) {
+      progressRef.current = 100;
+      setExplodeProgress(100);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      animateProgressTo(100, 1.2);
+    }, 120);
+
+    return () => {
+      window.clearTimeout(timer);
+      progressAnimRef.current?.stop();
+    };
+  }, [animateProgressTo, prefersReducedMotion]);
+
+  const handleSliderChange = (value: number) => {
+    progressAnimRef.current?.stop();
+    progressRef.current = value;
+    setExplodeProgress(value);
+  };
+
+  const handleToggleReassemble = () => {
+    if (explodeProgress > 0) {
+      setActiveCallout(null);
+      animateProgressTo(0, 0.95);
+    } else {
+      animateProgressTo(100, 1.05);
+    }
+  };
+
+  // Exact PNG morph interpolations
+  const clampedProgress = Math.max(0, Math.min(100, explodeProgress));
+  const roundedProgress = Math.round(clampedProgress);
+
+  // washer-assembled.png: opacity 1 (at 0%) -> 0 (at 65%), scale 0.98 -> 1.03
+  const assembledOpacity = Math.max(0, Math.min(1, 1 - clampedProgress / 65));
+  const assembledScale = 0.98 + (clampedProgress / 100) * 0.05;
+
+  // washer-exploded.png: opacity 0 (at 20%) -> 1 (at 100%), scale 0.94 -> 1.00
+  const explodedOpacity = Math.max(
+    0,
+    Math.min(1, (clampedProgress - 20) / 80),
+  );
+  const explodedScale = 0.94 + (clampedProgress / 100) * 0.06;
+
+  // Desktop callouts & leader lines fade in smoothly at >= 50%
+  const showCallouts = clampedProgress >= 50;
+
+  const activeMobileSpec =
+    CALLOUT_SPECS.find((spot) => spot.id === activeCallout) ?? null;
+
+  return (
+    <div className="relative flex w-full min-w-0 flex-col items-center justify-center">
+      {/* ====================================================================
+          LARGE TRANSPARENT WASHER STAGE (max-w-[860px] xl:max-w-[960px] aspect-[16/10])
+      ==================================================================== */}
+      <div className="relative flex aspect-[16/10] w-full max-w-[860px] select-none items-center justify-center xl:max-w-[960px]">
+        {/* Transparent PNG 1: Assembled Washer (floats directly on #F5F5F7) */}
+        <motion.img
+          src="/images/washer-assembled.png"
+          alt="FreshPress flagship front-load washing machine assembled"
+          draggable={false}
+          animate={{
+            opacity: assembledOpacity,
+            scale: assembledScale,
+          }}
+          transition={{ duration: 0.08, ease: 'linear' }}
+          className="pointer-events-none absolute h-[96%] w-[96%] object-contain"
+        />
+
+        {/* Transparent PNG 2: Exploded Anatomy Washer */}
+        <motion.img
+          src="/images/washer-exploded.png"
+          alt="FreshPress flagship front-load washing machine exploded 3D anatomy"
+          draggable={false}
+          animate={{
+            opacity: explodedOpacity,
+            scale: explodedScale,
+          }}
+          transition={{ duration: 0.08, ease: 'linear' }}
+          className="pointer-events-none absolute h-[96%] w-[96%] object-contain"
+        />
+
+        {/* ==================================================================
+            DESKTOP HAIRLINE LEADER LINES + CLEAN FROSTED PILLS (hidden lg:block)
+        ================================================================== */}
+        <motion.div
+          aria-hidden={!showCallouts}
+          animate={{ opacity: showCallouts ? 1 : 0 }}
+          transition={{ duration: 0.32, ease: APPLE_EASE }}
+          className={`hidden lg:block absolute inset-0 z-20 ${
+            showCallouts ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
+        >
+          {/* Crisp SVG Hairline Leader Overlay (16:10 -> 1000x625) */}
+          <svg
+            viewBox="0 0 1000 625"
+            className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+            aria-hidden="true"
+          >
+            {CALLOUT_SPECS.map((spot) => {
+              const isSelected = activeCallout === spot.id;
+              return (
+                <g key={spot.id}>
+                  <line
+                    x1={spot.fromX}
+                    y1={spot.fromY}
+                    x2={spot.targetX}
+                    y2={spot.targetY}
+                    stroke={isSelected ? '#0071E3' : '#94A3B8'}
+                    strokeWidth={isSelected ? 1.5 : 1.2}
+                    strokeOpacity={isSelected ? 0.95 : 0.8}
+                  />
+                  <circle
+                    cx={spot.targetX}
+                    cy={spot.targetY}
+                    r={isSelected ? 8 : 5.5}
+                    fill="#0071E3"
+                    fillOpacity={isSelected ? 0.22 : 0.14}
+                  />
+                  <circle
+                    cx={spot.targetX}
+                    cy={spot.targetY}
+                    r={3.5}
+                    fill="#0071E3"
+                    stroke="#FFFFFF"
+                    strokeWidth={1.3}
+                  />
+                </g>
+              );
+            })}
+          </svg>
+
+          {/* 4 Clean Frosted White Callout Pills + Floating Popover Tooltips */}
+          {CALLOUT_SPECS.map((spot) => {
+            const isSelected = activeCallout === spot.id;
+
+            return (
+              <div
+                key={spot.id}
+                onMouseEnter={() => setActiveCallout(spot.id)}
+                onMouseLeave={() =>
+                  setActiveCallout((prev) => (prev === spot.id ? null : prev))
+                }
+                className={`absolute flex flex-col ${spot.pillPosClass}`}
+              >
+                <button
+                  type="button"
+                  tabIndex={showCallouts ? 0 : -1}
+                  onClick={() =>
+                    setActiveCallout((prev) =>
+                      prev === spot.id ? null : spot.id,
+                    )
+                  }
+                  aria-expanded={isSelected}
+                  className={`inline-flex items-center rounded-xl border px-4 py-2 text-[13.5px] font-medium whitespace-nowrap backdrop-blur-md transition-all ${
+                    isSelected
+                      ? 'border-[#0071E3]/45 bg-white text-[#0071E3] shadow-[0_10px_24px_rgba(0,113,227,0.16)] ring-2 ring-[#0071E3]/15'
+                      : 'border-slate-200/80 bg-white/92 text-[#1D1D1F] shadow-[0_6px_20px_rgba(15,23,42,0.07)] hover:bg-white'
+                  }`}
+                >
+                  <span>{spot.label}</span>
+                </button>
+
+                {/* Absolutely Positioned Floating Glass Spec Popover (Zero Height Shift) */}
+                <AnimatePresence>
+                  {isSelected && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 4, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 3, scale: 0.97 }}
+                      transition={{ duration: 0.16, ease: APPLE_EASE }}
+                      className={`pointer-events-none absolute z-30 w-64 rounded-2xl border border-white/95 bg-white/94 p-3 text-left shadow-[0_14px_34px_rgba(15,23,42,0.12)] backdrop-blur-xl ${spot.popoverPosClass}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11.5px] font-bold text-[#1D1D1F]">
+                          {spot.label}
+                        </span>
+                        <span className="rounded-full bg-[#0071E3]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#0071E3]">
+                          {spot.tag}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[12px] leading-snug text-[#3A3A3C]">
+                        {spot.detail}
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            );
+          })}
+        </motion.div>
+      </div>
+
+      {/* ====================================================================
+          MOBILE / TABLET TAP PILLS (< lg, clean flex-wrap row below stage)
+      ==================================================================== */}
+      <div className="mt-2 flex w-full flex-col items-center lg:hidden">
+        <div
+          role="group"
+          aria-label="Inspect washer components"
+          className="flex flex-wrap items-center justify-center gap-1.5"
+        >
+          {CALLOUT_SPECS.map((spot) => {
+            const isSelected = activeCallout === spot.id;
+            return (
+              <button
+                key={spot.id}
+                type="button"
+                onClick={() =>
+                  setActiveCallout((prev) =>
+                    prev === spot.id ? null : spot.id,
+                  )
+                }
+                aria-pressed={isSelected}
+                className={`inline-flex items-center rounded-xl border px-3 py-1.5 text-[12px] font-medium backdrop-blur-md transition ${
+                  isSelected
+                    ? 'border-[#0071E3]/45 bg-white text-[#0071E3] shadow-xs ring-2 ring-[#0071E3]/15'
+                    : 'border-slate-200/80 bg-white/90 text-[#1D1D1F] shadow-2xs'
+                }`}
+              >
+                <span>{spot.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <AnimatePresence>
+          {activeMobileSpec && (
+            <motion.div
+              key={activeMobileSpec.id}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -3 }}
+              transition={{ duration: 0.16, ease: APPLE_EASE }}
+              className="mt-2 w-full max-w-[460px] rounded-2xl border border-white/90 bg-white/92 px-3.5 py-2.5 text-left shadow-[0_8px_24px_rgba(15,23,42,0.07)] backdrop-blur-xl"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#1D1D1F]">
+                  {activeMobileSpec.label}
+                </span>
+                <span className="rounded-full bg-[#0071E3]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#0071E3]">
+                  {activeMobileSpec.tag}
+                </span>
+              </div>
+              <p className="mt-1 text-xs leading-snug text-[#3A3A3C]">
+                {activeMobileSpec.detail}
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* ====================================================================
+          CLEAN SINGLE-ROW CONTROL DOCK (Exploded View Slider + Reassemble/Explode)
+      ==================================================================== */}
+      <div className="z-20 mt-3 mb-4 inline-flex max-w-full flex-wrap items-center justify-center gap-4 rounded-2xl border border-white bg-white/90 px-6 py-3 shadow-[0_12px_32px_rgba(15,23,42,0.08)] backdrop-blur-xl sm:flex-nowrap sm:gap-6 lg:-mt-4">
+        {/* 1) Icon + "Exploded View" + smooth #0071E3 range slider */}
+        <div className="flex items-center gap-2.5">
+          <Layers className="h-4 w-4 shrink-0 text-[#0071E3]" />
+          <label
+            htmlFor="washer-explode-slider"
+            className="text-[13.5px] font-semibold whitespace-nowrap text-[#1D1D1F]"
+          >
+            Exploded View
+          </label>
+          <input
+            id="washer-explode-slider"
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={roundedProgress}
+            onChange={(e) => handleSliderChange(Number(e.target.value))}
+            aria-label="Exploded view percentage"
+            className="h-1.5 w-36 cursor-pointer accent-[#0071E3] sm:w-48"
+          />
+        </div>
+
+        {/* 2) Vertical Hairline Divider */}
+        <span
+          aria-hidden="true"
+          className="hidden h-5 w-px bg-slate-200 sm:block"
+        />
+
+        {/* 3) "Reassemble" / "Explode" Toggle Button */}
+        <button
+          type="button"
+          onClick={handleToggleReassemble}
+          className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold whitespace-nowrap text-[#1D1D1F] transition-colors hover:text-[#0071E3]"
+        >
+          <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
+          <span>{roundedProgress === 0 ? 'Explode' : 'Reassemble'}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
