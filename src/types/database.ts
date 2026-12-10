@@ -119,6 +119,8 @@ export type Order = {
   status: OrderStatus;
   payment_method: PaymentMethod;
   payment_status: PaymentStatus;
+  payment_receipt_url?: string | null;
+  payment_reference?: string | null;
   total_amount: number;
   estimated_delivery_at: string | null;
   assigned_rider: string | null;
@@ -136,6 +138,8 @@ export type OrderInsert = {
   status?: OrderStatus;
   payment_method?: PaymentMethod;
   payment_status?: PaymentStatus;
+  payment_receipt_url?: string | null;
+  payment_reference?: string | null;
   total_amount?: number;
   estimated_delivery_at?: string | null;
   assigned_rider?: string | null;
@@ -153,6 +157,8 @@ export type OrderUpdate = {
   status?: OrderStatus;
   payment_method?: PaymentMethod;
   payment_status?: PaymentStatus;
+  payment_receipt_url?: string | null;
+  payment_reference?: string | null;
   total_amount?: number;
   estimated_delivery_at?: string | null;
   assigned_rider?: string | null;

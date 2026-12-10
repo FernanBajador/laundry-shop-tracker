@@ -37,15 +37,16 @@ import {
   ORDER_STATUSES,
   type LaundryDashboardSummary,
   type OrderStatus,
+  type PaymentMethod,
   type PaymentStatus,
   type ServiceMode,
 } from '../types/database';
 import {
   ORDER_STATUS_META,
-  PAYMENT_STATUS_META,
   SERVICE_MODE_LABELS,
   formatPHP,
   formatShortDate,
+  getPaymentDisplayMeta,
 } from '../utils/orders';
 import {
   APPLE_EASE,
@@ -69,7 +70,9 @@ interface RecentActiveOrder {
   service_mode: ServiceMode;
   pickup_date: string;
   status: OrderStatus;
+  payment_method: PaymentMethod;
   payment_status: PaymentStatus;
+  payment_receipt_url: string | null;
   total_amount: number;
   assigned_rider: string | null;
   created_at: string;
@@ -137,7 +140,9 @@ export default function AdminDashboard() {
               service_mode,
               pickup_date,
               status,
+              payment_method,
               payment_status,
+              payment_receipt_url,
               total_amount,
               assigned_rider,
               created_at,
@@ -235,7 +240,9 @@ export default function AdminDashboard() {
             service_mode: row.service_mode,
             pickup_date: row.pickup_date,
             status: row.status,
+            payment_method: row.payment_method,
             payment_status: row.payment_status,
+            payment_receipt_url: row.payment_receipt_url ?? null,
             total_amount: Number(row.total_amount),
             assigned_rider: row.assigned_rider,
             created_at: row.created_at,
@@ -781,8 +788,7 @@ export default function AdminDashboard() {
                 <div className="mt-4 divide-y divide-slate-200/65">
                   {recentActiveOrders.map((order) => {
                     const statusMeta = ORDER_STATUS_META[order.status];
-                    const paymentMeta =
-                      PAYMENT_STATUS_META[order.payment_status];
+                    const paymentMeta = getPaymentDisplayMeta(order);
 
                     return (
                       <div

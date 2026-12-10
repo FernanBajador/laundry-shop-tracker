@@ -41,13 +41,13 @@ import {
 import {
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
-  PAYMENT_STATUS_META,
   SERVICE_MODE_LABELS,
   UNIT_TYPE_LABELS,
   decodeSpecialInstructions,
   formatPHP,
   formatShortDate,
   formatTime24To12,
+  getPaymentDisplayMeta,
 } from '../utils/orders';
 import {
   APPLE_EASE,
@@ -134,6 +134,8 @@ export default function CustomerDashboard() {
         status,
         payment_method,
         payment_status,
+        payment_receipt_url,
+        payment_reference,
         total_amount,
         estimated_delivery_at,
         assigned_rider,
@@ -204,6 +206,8 @@ export default function CustomerDashboard() {
         status: row.status,
         payment_method: row.payment_method,
         payment_status: row.payment_status,
+        payment_receipt_url: row.payment_receipt_url ?? null,
+        payment_reference: row.payment_reference ?? null,
         total_amount: Number(row.total_amount),
         estimated_delivery_at: row.estimated_delivery_at,
         assigned_rider: row.assigned_rider,
@@ -586,7 +590,7 @@ export default function CustomerDashboard() {
               >
                 {filteredOrders.map((order) => {
                   const statusMeta = ORDER_STATUS_META[order.status];
-                  const paymentMeta = PAYMENT_STATUS_META[order.payment_status];
+                  const paymentMeta = getPaymentDisplayMeta(order);
                   const decodedNotes = decodeSpecialInstructions(
                     order.special_instructions,
                   );

@@ -231,6 +231,39 @@ export const PAYMENT_STATUS_META: Record<
   },
 };
 
+export function isPendingGcashVerification(order: {
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  payment_receipt_url?: string | null;
+}): boolean {
+  return (
+    order.payment_method === 'gcash' &&
+    order.payment_status === 'unpaid' &&
+    Boolean(order.payment_receipt_url?.trim())
+  );
+}
+
+export function getPaymentDisplayMeta(order: {
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  payment_receipt_url?: string | null;
+}): { label: string; badgeClass: string; pendingVerification: boolean } {
+  if (isPendingGcashVerification(order)) {
+    return {
+      label: 'Pending Verification',
+      badgeClass:
+        'bg-[#007AFF]/10 text-[#007AFF] ring-1 ring-inset ring-[#007AFF]/25',
+      pendingVerification: true,
+    };
+  }
+  const base = PAYMENT_STATUS_META[order.payment_status];
+  return {
+    label: base.label,
+    badgeClass: base.badgeClass,
+    pendingVerification: false,
+  };
+}
+
 export const ORDER_STATUS_META: Record<
   OrderStatus,
   { label: string; badgeClass: string; dotClass: string }

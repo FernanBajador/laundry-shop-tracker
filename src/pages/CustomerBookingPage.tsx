@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+} from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
@@ -10,10 +19,12 @@ import {
   CheckCircle2,
   Clock,
   FileText,
+  Hash,
   Loader2,
   MapPin,
   Minus,
   Plus,
+  QrCode,
   Search,
   ShoppingBag,
   Smartphone,
@@ -21,6 +32,7 @@ import {
   Store,
   Trash2,
   Truck,
+  UploadCloud,
   X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
@@ -63,6 +75,31 @@ interface CartItem {
 }
 
 type CheckoutPaymentMethod = Extract<PaymentMethod, 'cod' | 'gcash'>;
+
+const MAX_RECEIPT_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_RECEIPT_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+const ALLOWED_RECEIPT_EXTENSIONS = /\.(jpe?g|png|webp)$/i;
+const GCASH_QR_SRC = `${import.meta.env.BASE_URL}images/gcash-qr.png`;
+
+function sanitizeReceiptFileName(fileName: string): string {
+  const base = fileName.split(/[\\/]/).pop() ?? 'receipt.png';
+  const cleaned = base
+    .replace(/[^a-zA-Z0-9._-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase();
+  return cleaned || 'receipt.png';
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 function getStepForUnit(unitType: UnitType): number {
   return unitType === 'kg' ? 0.5 : 1;
@@ -134,12 +171,29 @@ export default function CustomerBookingPage() {
   const [pickupDate, setPickupDate] = useState(() => getTodayLocalISODate());
   const [preferredTime, setPreferredTime] = useState('09:00');
   const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cod');
+  const [gcashReference, setGcashReference] = useState('');
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [isDraggingReceipt, setIsDraggingReceipt] = useState(false);
+  const [qrImageError, setQrImageError] = useState(false);
+  const receiptInputRef = useRef<HTMLInputElement | null>(null);
   const [careNotes, setCareNotes] = useState('');
 
   // Submission state
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingReceipt, setUploadingReceipt] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
+
+  // Clean up object URL when preview changes or component unmounts
+  useEffect(() => {
+    return () => {
+      if (receiptPreviewUrl) {
+        URL.revokeObjectURL(receiptPreviewUrl);
+      }
+    };
+  }, [receiptPreviewUrl]);
 
   // Auto-fill pick-up address from profiles.default_address when profile finishes loading
   useEffect(() => {
@@ -393,6 +447,71 @@ export default function CustomerBookingPage() {
     }
   };
 
+  const handlePaymentMethodChange = (nextMethod: CheckoutPaymentMethod) => {
+    setPaymentMethod(nextMethod);
+    setSubmitError(null);
+    setReceiptError(null);
+  };
+
+  const handleSelectReceiptFile = (file: File | null) => {
+    setSubmitError(null);
+    setReceiptError(null);
+
+    if (!file) return;
+
+    const hasValidType =
+      (file.type && ALLOWED_RECEIPT_MIME_TYPES.has(file.type.toLowerCase())) ||
+      ALLOWED_RECEIPT_EXTENSIONS.test(file.name);
+
+    if (!hasValidType) {
+      const msg =
+        'Unsupported file type. Please upload a JPG, JPEG, PNG, or WEBP receipt image.';
+      setReceiptError(msg);
+      toast.error('Invalid Receipt Format', msg);
+      if (receiptInputRef.current) {
+        receiptInputRef.current.value = '';
+      }
+      return;
+    }
+
+    if (file.size > MAX_RECEIPT_SIZE_BYTES) {
+      const msg = `Receipt image is too large (${formatFileSize(file.size)}). Maximum allowed size is 5 MB.`;
+      setReceiptError(msg);
+      toast.error('File Too Large', msg);
+      if (receiptInputRef.current) {
+        receiptInputRef.current.value = '';
+      }
+      return;
+    }
+
+    const nextUrl = URL.createObjectURL(file);
+    setReceiptFile(file);
+    setReceiptPreviewUrl(nextUrl);
+  };
+
+  const handleReceiptInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    handleSelectReceiptFile(file);
+  };
+
+  const handleReceiptDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDraggingReceipt(false);
+    if (submitting) return;
+    const file = event.dataTransfer.files?.[0] ?? null;
+    handleSelectReceiptFile(file);
+  };
+
+  const handleRemoveReceipt = () => {
+    setReceiptFile(null);
+    setReceiptPreviewUrl(null);
+    setReceiptError(null);
+    if (receiptInputRef.current) {
+      receiptInputRef.current.value = '';
+    }
+  };
+
   // --------------------------------------------------------------------------
   // Checkout Submission
   // --------------------------------------------------------------------------
@@ -404,6 +523,7 @@ export default function CustomerBookingPage() {
   const handleCheckoutSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitError(null);
+    setReceiptError(null);
 
     if (!user) {
       failValidation('Your session expired. Please sign in again.');
@@ -450,9 +570,51 @@ export default function CustomerBookingPage() {
       return;
     }
 
+    if (paymentMethod === 'gcash' && !receiptFile) {
+      const msg =
+        'Please upload a screenshot of your GCash payment receipt before confirming your booking.';
+      setReceiptError(msg);
+      setSubmitError(msg);
+      toast.error('GCash Receipt Required', msg);
+      return;
+    }
+
     setSubmitting(true);
 
-    // 1. Insert parent row into public.orders
+    // 1. If GCash, upload receipt image to private Supabase Storage bucket FIRST
+    //    (prevents creating an orphaned order row if upload fails)
+    let uploadedReceiptPath: string | null = null;
+    if (paymentMethod === 'gcash' && receiptFile) {
+      setUploadingReceipt(true);
+      const sanitizedFileName = sanitizeReceiptFileName(receiptFile.name);
+      const storagePath = `${user.id}/${Date.now()}-${sanitizedFileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('payment-receipts')
+        .upload(storagePath, receiptFile, {
+          cacheControl: '3600',
+          upsert: false,
+          contentType: receiptFile.type || undefined,
+        });
+
+      setUploadingReceipt(false);
+
+      if (uploadError) {
+        setSubmitting(false);
+        const errMsg = `Failed to upload GCash receipt: ${uploadError.message}`;
+        setReceiptError(errMsg);
+        setSubmitError(errMsg);
+        toast.error('Receipt Upload Failed', uploadError.message);
+        return;
+      }
+
+      uploadedReceiptPath = storagePath;
+    }
+
+    const trimmedReference =
+      paymentMethod === 'gcash' ? gcashReference.trim() || null : null;
+
+    // 2. Insert parent row into public.orders (keep payment_status = 'unpaid' until Admin verifies)
     const { data: createdOrder, error: orderError } = await supabase
       .from('orders')
       .insert({
@@ -463,6 +625,8 @@ export default function CustomerBookingPage() {
         status: 'pending',
         payment_method: paymentMethod,
         payment_status: 'unpaid',
+        payment_receipt_url: uploadedReceiptPath,
+        payment_reference: trimmedReference,
         total_amount: grandTotal,
         special_instructions: encodeSpecialInstructions(preferredTime, careNotes),
       })
@@ -470,6 +634,11 @@ export default function CustomerBookingPage() {
       .single();
 
     if (orderError || !createdOrder) {
+      if (uploadedReceiptPath) {
+        await supabase.storage
+          .from('payment-receipts')
+          .remove([uploadedReceiptPath]);
+      }
       setSubmitting(false);
       const errMsg =
         orderError?.message ?? 'Failed to create your laundry order. Please try again.';
@@ -478,7 +647,7 @@ export default function CustomerBookingPage() {
       return;
     }
 
-    // 2. Insert all cart lines into public.order_items (with unit_price snapshot; subtotal is GENERATED ALWAYS)
+    // 3. Insert all cart lines into public.order_items (with unit_price snapshot; subtotal is GENERATED ALWAYS)
     const orderItemsPayload: OrderItemInsert[] = cart.map((item) => ({
       order_id: createdOrder.id,
       service_id: item.service.id,
@@ -491,8 +660,13 @@ export default function CustomerBookingPage() {
       .insert(orderItemsPayload);
 
     if (itemsError) {
-      // Clean up orphan parent pending order if line item insertion failed
+      // Clean up orphan parent pending order & uploaded receipt if line item insertion failed
       await supabase.from('orders').delete().eq('id', createdOrder.id);
+      if (uploadedReceiptPath) {
+        await supabase.storage
+          .from('payment-receipts')
+          .remove([uploadedReceiptPath]);
+      }
       setSubmitting(false);
       const errMsg = `Failed to save order items: ${itemsError.message}`;
       setSubmitError(errMsg);
@@ -500,7 +674,10 @@ export default function CustomerBookingPage() {
       return;
     }
 
-    const successMsg = `Order ${createdOrder.tracking_code} placed! Total: ${formatPHP(grandTotal)}.`;
+    const successMsg =
+      paymentMethod === 'gcash'
+        ? `Order ${createdOrder.tracking_code} placed! GCash receipt submitted for verification (${formatPHP(grandTotal)}).`
+        : `Order ${createdOrder.tracking_code} placed! Total: ${formatPHP(grandTotal)}.`;
     setSubmitSuccess(successMsg);
     toast.success('Booking Confirmed!', successMsg);
 
@@ -1226,7 +1403,7 @@ export default function CustomerBookingPage() {
                     <button
                       type="button"
                       disabled={submitting}
-                      onClick={() => setPaymentMethod('cod')}
+                      onClick={() => handlePaymentMethodChange('cod')}
                       aria-pressed={paymentMethod === 'cod'}
                       className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-3 text-left transition-all active:scale-[0.97] ${
                         paymentMethod === 'cod'
@@ -1256,7 +1433,7 @@ export default function CustomerBookingPage() {
                     <button
                       type="button"
                       disabled={submitting}
-                      onClick={() => setPaymentMethod('gcash')}
+                      onClick={() => handlePaymentMethodChange('gcash')}
                       aria-pressed={paymentMethod === 'gcash'}
                       className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-3 text-left transition-all active:scale-[0.97] ${
                         paymentMethod === 'gcash'
@@ -1276,12 +1453,228 @@ export default function CustomerBookingPage() {
                       <div className="min-w-0">
                         <span className="block text-xs font-bold text-[#1D1D1F]">GCash</span>
                         <span className="block truncate text-[11px] text-[#6E6E73]">
-                          Digital e-wallet
+                          QR &amp; receipt upload
                         </span>
                       </div>
                     </button>
                   </div>
                 </fieldset>
+
+                {/* Animated Nested GCash Payment Panel (QR + Reference + Receipt Upload) */}
+                <AnimatePresence initial={false}>
+                  {paymentMethod === 'gcash' && (
+                    <motion.div
+                      key="gcash-payment-panel"
+                      initial={
+                        prefersReducedMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0, height: 0, y: -6 }
+                      }
+                      animate={{ opacity: 1, height: 'auto', y: 0 }}
+                      exit={
+                        prefersReducedMotion
+                          ? { opacity: 0 }
+                          : { opacity: 0, height: 0, y: -6 }
+                      }
+                      transition={{ duration: 0.24, ease: APPLE_EASE }}
+                      className="overflow-hidden"
+                    >
+                      <div className="space-y-4 rounded-2xl border border-[#007AFF]/20 bg-white/75 p-4 shadow-[0_8px_24px_rgba(0,122,255,0.07),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-xl backdrop-saturate-150">
+                        {/* Header */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#007AFF]/12 text-[#007AFF]">
+                              <QrCode className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-[#1D1D1F]">
+                                Scan &amp; Pay via GCash
+                              </p>
+                              <p className="text-[11px] text-[#6E6E73]">
+                                Upload your receipt screenshot to verify
+                              </p>
+                            </div>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-[#007AFF]/10 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#007AFF]">
+                            Required
+                          </span>
+                        </div>
+
+                        {/* Centered Crisp White QR Frame */}
+                        <div className="flex flex-col items-center text-center">
+                          <div className="w-full max-w-[200px] rounded-2xl bg-white p-2 shadow-sm ring-1 ring-slate-200/70">
+                            {qrImageError ? (
+                              <div className="flex aspect-square w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/80 p-3 text-center">
+                                <QrCode className="h-10 w-10 text-[#007AFF]/70" />
+                                <p className="mt-2 text-[11px] font-semibold text-[#1D1D1F]">
+                                  GCash QR Code
+                                </p>
+                                <p className="mt-0.5 text-[10px] leading-snug text-[#6E6E73]">
+                                  Place QR image at /images/gcash-qr.png
+                                </p>
+                              </div>
+                            ) : (
+                              <img
+                                src={GCASH_QR_SRC}
+                                alt="FreshPress GCash QR Code"
+                                onError={() => setQrImageError(true)}
+                                className="aspect-square w-full rounded-xl object-contain"
+                              />
+                            )}
+                          </div>
+
+                          <p className="mt-2.5 text-xs text-[#3A3A3C]">
+                            Scan &amp; pay exact total:{' '}
+                            <span className="font-sans font-extrabold tracking-tight text-[#007AFF] tabular-nums">
+                              {formatPHP(grandTotal)}
+                            </span>
+                          </p>
+                        </div>
+
+                        {/* Optional GCash Reference Number */}
+                        <div>
+                          <label
+                            htmlFor="booking-gcash-reference"
+                            className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
+                          >
+                            <Hash className="h-3.5 w-3.5 text-[#007AFF]" />
+                            GCash Reference Number{' '}
+                            <span className="font-normal normal-case text-[#6E6E73]">
+                              (optional)
+                            </span>
+                          </label>
+                          <input
+                            id="booking-gcash-reference"
+                            type="text"
+                            maxLength={64}
+                            disabled={submitting}
+                            value={gcashReference}
+                            onChange={(e) => setGcashReference(e.target.value)}
+                            placeholder="e.g., 1002 3456 7890"
+                            className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 font-sans text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] tabular-nums transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 focus:outline-none"
+                          />
+                        </div>
+
+                        {/* Upload Payment Receipt Dropzone / Preview */}
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <label
+                              htmlFor="booking-gcash-receipt"
+                              className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
+                            >
+                              <UploadCloud className="h-3.5 w-3.5 text-[#007AFF]" />
+                              Upload Payment Receipt{' '}
+                              <span className="text-rose-500">*</span>
+                            </label>
+                            <span className="text-[10.5px] font-medium text-[#6E6E73]">
+                              JPG, PNG, WEBP &middot; max 5MB
+                            </span>
+                          </div>
+
+                          <input
+                            ref={receiptInputRef}
+                            id="booking-gcash-receipt"
+                            type="file"
+                            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                            disabled={submitting}
+                            onChange={handleReceiptInputChange}
+                            className="sr-only"
+                          />
+
+                          {receiptFile && receiptPreviewUrl ? (
+                            <div className="mt-2 rounded-2xl border border-[#007AFF]/25 bg-white/90 p-3 shadow-2xs">
+                              <div className="flex items-center gap-3">
+                                <img
+                                  src={receiptPreviewUrl}
+                                  alt="Selected GCash receipt preview"
+                                  className="h-16 w-16 shrink-0 rounded-xl border border-slate-200/80 bg-slate-50 object-cover"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-xs font-bold text-[#1D1D1F]">
+                                    {receiptFile.name}
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] text-[#6E6E73] tabular-nums">
+                                    {formatFileSize(receiptFile.size)} &middot; Ready to
+                                    upload
+                                  </p>
+                                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={submitting}
+                                      onClick={() => receiptInputRef.current?.click()}
+                                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1D1D1F] transition-all hover:bg-slate-50 active:scale-[0.97] disabled:opacity-50"
+                                    >
+                                      Change
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={submitting}
+                                      onClick={handleRemoveReceipt}
+                                      className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-600 transition-all hover:bg-rose-50 active:scale-[0.97] disabled:opacity-50"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                      Remove
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <div
+                              onDragOver={(e) => {
+                                e.preventDefault();
+                                if (!submitting) setIsDraggingReceipt(true);
+                              }}
+                              onDragLeave={() => setIsDraggingReceipt(false)}
+                              onDrop={handleReceiptDrop}
+                              onClick={() => {
+                                if (!submitting) receiptInputRef.current?.click();
+                              }}
+                              role="button"
+                              tabIndex={submitting ? -1 : 0}
+                              onKeyDown={(e) => {
+                                if (
+                                  !submitting &&
+                                  (e.key === 'Enter' || e.key === ' ')
+                                ) {
+                                  e.preventDefault();
+                                  receiptInputRef.current?.click();
+                                }
+                              }}
+                              className={`mt-2 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-5 text-center transition-all active:scale-[0.99] ${
+                                receiptError
+                                  ? 'border-rose-300 bg-rose-50/50'
+                                  : isDraggingReceipt
+                                    ? 'border-[#007AFF] bg-[#007AFF]/[0.08]'
+                                    : 'border-slate-300/85 bg-white/80 hover:border-[#007AFF]/50 hover:bg-white'
+                              }`}
+                            >
+                              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF]">
+                                <UploadCloud className="h-5 w-5" />
+                              </div>
+                              <p className="mt-2.5 text-xs font-bold text-[#1D1D1F]">
+                                Click to upload or drag &amp; drop
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-[#6E6E73]">
+                                GCash receipt screenshot (.jpg, .png, .webp &middot; max 5MB)
+                              </p>
+                            </div>
+                          )}
+
+                          {receiptError && (
+                            <p
+                              role="alert"
+                              className="mt-2 flex items-start gap-1.5 text-[11.5px] font-medium text-rose-600"
+                            >
+                              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                              <span>{receiptError}</span>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 {/* Special Garment Care Notes (Optional) */}
                 <div>
@@ -1331,7 +1724,11 @@ export default function CustomerBookingPage() {
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Confirming Booking...</span>
+                      <span>
+                        {uploadingReceipt
+                          ? 'Uploading GCash Receipt...'
+                          : 'Confirming Booking...'}
+                      </span>
                     </>
                   ) : (
                     <>

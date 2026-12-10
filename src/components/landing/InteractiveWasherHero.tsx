@@ -86,6 +86,9 @@ const CALLOUT_SPECS: readonly CalloutSpec[] = [
   },
 ] as const;
 
+const WASHER_ASSEMBLED_SRC = `${import.meta.env.BASE_URL}images/washer-assembled.png`;
+const WASHER_EXPLODED_SRC = `${import.meta.env.BASE_URL}images/washer-exploded.png`;
+
 interface InteractiveWasherHeroProps {
   heroRef?: RefObject<HTMLElement | null>;
 }
@@ -263,39 +266,45 @@ export default function InteractiveWasherHero({
       ==================================================================== */}
       <motion.div
         style={{ y: stageY, scale: stageScale }}
-        className="relative flex aspect-[16/10] w-full max-w-[860px] select-none items-center justify-center will-change-transform xl:max-w-[960px]"
+        className="relative flex aspect-[16/10] w-full max-w-[860px] select-none items-center justify-center xl:max-w-[960px]"
       >
         {/* Scroll-Responsive Ambient Studio Floor Shadow */}
         <motion.div
           aria-hidden="true"
           style={{ opacity: shadowOpacity, scale: shadowScale }}
-          className="pointer-events-none absolute bottom-[6%] h-[14%] w-[64%] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(15,23,42,0.38)_0%,rgba(0,122,255,0.14)_45%,transparent_75%)] blur-2xl"
+          className="pointer-events-none absolute bottom-[6%] z-0 h-[14%] w-[64%] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(15,23,42,0.38)_0%,rgba(0,122,255,0.14)_45%,transparent_75%)] blur-2xl"
         />
 
         {/* Transparent PNG 1: Assembled Washer (floats directly on #F5F5F7) */}
         <motion.img
-          src="/images/washer-assembled.png"
+          src={WASHER_ASSEMBLED_SRC}
           alt="FreshPress flagship front-load washing machine assembled"
+          loading="eager"
+          decoding="async"
           draggable={false}
+          initial={false}
           animate={{
             opacity: assembledOpacity,
             scale: assembledScale,
           }}
           transition={{ duration: 0.08, ease: 'linear' }}
-          className="pointer-events-none absolute h-[96%] w-[96%] object-contain"
+          className="pointer-events-none absolute z-10 h-[96%] w-[96%] object-contain"
         />
 
         {/* Transparent PNG 2: Exploded Anatomy Washer */}
         <motion.img
-          src="/images/washer-exploded.png"
+          src={WASHER_EXPLODED_SRC}
           alt="FreshPress flagship front-load washing machine exploded 3D anatomy"
+          loading="eager"
+          decoding="async"
           draggable={false}
+          initial={false}
           animate={{
             opacity: explodedOpacity,
             scale: explodedScale,
           }}
           transition={{ duration: 0.08, ease: 'linear' }}
-          className="pointer-events-none absolute h-[96%] w-[96%] object-contain"
+          className="pointer-events-none absolute z-10 h-[96%] w-[96%] object-contain"
         />
 
         {/* ==================================================================
@@ -305,9 +314,8 @@ export default function InteractiveWasherHero({
           aria-hidden={!showCallouts}
           animate={{ opacity: showCallouts ? 1 : 0 }}
           transition={{ duration: 0.32, ease: APPLE_EASE }}
-          className={`hidden lg:block absolute inset-0 z-20 ${
-            showCallouts ? 'pointer-events-auto' : 'pointer-events-none'
-          }`}
+          className={`hidden lg:block absolute inset-0 z-20 ${showCallouts ? 'pointer-events-auto' : 'pointer-events-none'
+            }`}
         >
           {/* Crisp SVG Hairline Leader Overlay (16:10 -> 1000x625) */}
           <svg
@@ -370,11 +378,10 @@ export default function InteractiveWasherHero({
                     )
                   }
                   aria-expanded={isSelected}
-                  className={`inline-flex items-center rounded-xl border px-4 py-2 text-[13.5px] font-medium whitespace-nowrap backdrop-blur-xl backdrop-saturate-150 transition-all active:scale-[0.97] ${
-                    isSelected
+                  className={`inline-flex items-center rounded-xl border px-4 py-2 text-[13.5px] font-medium whitespace-nowrap backdrop-blur-xl backdrop-saturate-150 transition-all active:scale-[0.97] ${isSelected
                       ? 'border-[#007AFF]/45 bg-white/95 text-[#007AFF] shadow-[0_10px_24px_rgba(0,122,255,0.16)] ring-2 ring-[#007AFF]/15'
                       : 'border-white/65 bg-white/75 text-[#1D1D1F] shadow-[0_6px_20px_rgba(15,23,42,0.07)] hover:bg-white/95'
-                  }`}
+                    }`}
                 >
                   <span>{spot.label}</span>
                 </button>
@@ -430,11 +437,10 @@ export default function InteractiveWasherHero({
                   )
                 }
                 aria-pressed={isSelected}
-                className={`inline-flex items-center rounded-xl border px-3 py-1.5 text-[12px] font-medium backdrop-blur-xl backdrop-saturate-150 transition-all active:scale-[0.97] ${
-                  isSelected
+                className={`inline-flex items-center rounded-xl border px-3 py-1.5 text-[12px] font-medium backdrop-blur-xl backdrop-saturate-150 transition-all active:scale-[0.97] ${isSelected
                     ? 'border-[#007AFF]/45 bg-white/95 text-[#007AFF] shadow-xs ring-2 ring-[#007AFF]/15'
                     : 'border-white/65 bg-white/75 text-[#1D1D1F] shadow-2xs'
-                }`}
+                  }`}
               >
                 <span>{spot.label}</span>
               </button>

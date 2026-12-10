@@ -11,6 +11,7 @@ import {
   Loader2,
   MapPin,
   Phone,
+  Receipt,
   RefreshCw,
   Search,
   Settings2,
@@ -28,6 +29,7 @@ import ManageOrderModal, {
   type ManageOrderSubmitPayload,
 } from '../components/admin/ManageOrderModal';
 import PageTransition from '../components/ui/PageTransition';
+import ReceiptViewerModal from '../components/ui/ReceiptViewerModal';
 import { CardSkeleton, TableRowSkeleton } from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
@@ -50,6 +52,7 @@ import {
   formatPHP,
   formatShortDate,
   formatTime24To12,
+  getPaymentDisplayMeta,
 } from '../utils/orders';
 
 function parseInitialStatusParam(raw: string | null): OrderStatus | '' {
@@ -109,6 +112,11 @@ export default function AdminOrdersPage() {
   const [savingOrder, setSavingOrder] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
+  // GCash Receipt Viewer Modal State
+  const [viewingReceiptOrder, setViewingReceiptOrder] =
+    useState<AdminOrderRecord | null>(null);
+  const [approvingReceipt, setApprovingReceipt] = useState(false);
+
   const fetchAllOrders = useCallback(
     async (isRefresh = false) => {
       if (isRefresh) {
@@ -130,6 +138,8 @@ export default function AdminOrdersPage() {
           status,
           payment_method,
           payment_status,
+          payment_receipt_url,
+          payment_reference,
           total_amount,
           estimated_delivery_at,
           assigned_rider,
@@ -209,6 +219,8 @@ export default function AdminOrdersPage() {
           status: row.status,
           payment_method: row.payment_method,
           payment_status: row.payment_status,
+          payment_receipt_url: row.payment_receipt_url ?? null,
+          payment_reference: row.payment_reference ?? null,
           total_amount: Number(row.total_amount),
           estimated_delivery_at: row.estimated_delivery_at,
           assigned_rider: row.assigned_rider,
@@ -345,6 +357,39 @@ export default function AdminOrdersPage() {
     toast.success(
       `Payment ${nextPayment === 'paid' ? 'Marked Paid' : 'Marked Unpaid'}`,
       `Order ${order.tracking_code} is now ${PAYMENT_STATUS_META[nextPayment].label}.`,
+    );
+  };
+
+  // One-Click GCash Receipt Approval from ReceiptViewerModal
+  const handleApproveReceiptPayment = async () => {
+    if (!viewingReceiptOrder) return;
+    const target = viewingReceiptOrder;
+    setApprovingReceipt(true);
+
+    const { error } = await supabase
+      .from('orders')
+      .update({ payment_status: 'paid' })
+      .eq('id', target.id);
+
+    setApprovingReceipt(false);
+
+    if (error) {
+      toast.error(
+        `Approval Failed (${target.tracking_code})`,
+        error.message,
+      );
+      return;
+    }
+
+    setOrders((prev) =>
+      prev.map((item) =>
+        item.id === target.id ? { ...item, payment_status: 'paid' } : item,
+      ),
+    );
+    setViewingReceiptOrder(null);
+    toast.success(
+      'Payment Approved',
+      'GCash payment approved and marked as Paid',
     );
   };
 
@@ -763,8 +808,7 @@ export default function AdminOrdersPage() {
                     <tbody className="divide-y divide-slate-200/60 bg-white/40">
                       {filteredOrders.map((order) => {
                         const statusMeta = ORDER_STATUS_META[order.status];
-                        const paymentMeta =
-                          PAYMENT_STATUS_META[order.payment_status];
+                        const paymentMeta = getPaymentDisplayMeta(order);
                         const decodedNotes = decodeSpecialInstructions(
                           order.special_instructions,
                         );
@@ -886,27 +930,39 @@ export default function AdminOrdersPage() {
                               </div>
                             </td>
 
-                            {/* Inline Payment Status Toggle */}
-                            <td className="max-w-[115px] px-3 py-4 xl:max-w-none xl:px-5 xl:whitespace-nowrap">
-                              <button
-                                type="button"
-                                disabled={isPaymentBusy}
-                                onClick={() =>
-                                  void handleInlinePaymentToggle(order)
-                                }
-                                title={`Click to mark as ${order.payment_status === 'paid' ? 'Unpaid' : 'Paid'}`}
-                                className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-all hover:brightness-95 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 ${paymentMeta.badgeClass}`}
-                              >
-                                {isPaymentBusy ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : order.payment_status === 'paid' ? (
-                                  <CheckCircle2 className="h-3 w-3" />
-                                ) : null}
-                                {paymentMeta.label}
-                              </button>
-                              <p className="mt-1 truncate text-[11px] text-[#6E6E73]">
-                                {PAYMENT_METHOD_LABELS[order.payment_method]}
-                              </p>
+                            {/* Inline Payment Status Toggle & Receipt Review */}
+                            <td className="max-w-[165px] px-3 py-4 xl:max-w-none xl:px-5">
+                              <div className="flex flex-col items-start gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isPaymentBusy}
+                                  onClick={() =>
+                                    void handleInlinePaymentToggle(order)
+                                  }
+                                  title={`Click to mark as ${order.payment_status === 'paid' ? 'Unpaid' : 'Paid'}`}
+                                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-all hover:brightness-95 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 ${paymentMeta.badgeClass}`}
+                                >
+                                  {isPaymentBusy ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : order.payment_status === 'paid' ? (
+                                    <CheckCircle2 className="h-3 w-3" />
+                                  ) : null}
+                                  {paymentMeta.label}
+                                </button>
+                                <p className="truncate text-[11px] text-[#6E6E73]">
+                                  {PAYMENT_METHOD_LABELS[order.payment_method]}
+                                </p>
+                                {order.payment_receipt_url && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setViewingReceiptOrder(order)}
+                                    className="inline-flex items-center gap-1 rounded-full border border-[#007AFF]/25 bg-[#007AFF]/[0.08] px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#007AFF] transition-all hover:bg-[#007AFF]/15 active:scale-[0.97]"
+                                  >
+                                    <Receipt className="h-3 w-3" />
+                                    View Receipt
+                                  </button>
+                                )}
+                              </div>
                             </td>
 
                             {/* Total */}
@@ -961,8 +1017,7 @@ export default function AdminOrdersPage() {
                 <div className="space-y-4 lg:hidden">
                   {filteredOrders.map((order) => {
                     const statusMeta = ORDER_STATUS_META[order.status];
-                    const paymentMeta =
-                      PAYMENT_STATUS_META[order.payment_status];
+                    const paymentMeta = getPaymentDisplayMeta(order);
                     const decodedNotes = decodeSpecialInstructions(
                       order.special_instructions,
                     );
@@ -1072,6 +1127,16 @@ export default function AdminOrdersPage() {
                               &middot;{' '}
                               {PAYMENT_METHOD_LABELS[order.payment_method]}
                             </span>
+                            {order.payment_receipt_url && (
+                              <button
+                                type="button"
+                                onClick={() => setViewingReceiptOrder(order)}
+                                className="inline-flex items-center gap-1 rounded-full border border-[#007AFF]/25 bg-[#007AFF]/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-[#007AFF] transition-all hover:bg-[#007AFF]/15 active:scale-[0.97]"
+                              >
+                                <Receipt className="h-3 w-3" />
+                                View Receipt
+                              </button>
+                            )}
                           </div>
                         </div>
 
@@ -1186,6 +1251,21 @@ export default function AdminOrdersPage() {
         onSubmit={handleSaveOrderUpdates}
         onClose={() => {
           if (!savingOrder) setManagingOrder(null);
+        }}
+      />
+
+      {/* GCash Receipt Viewer Modal */}
+      <ReceiptViewerModal
+        open={Boolean(viewingReceiptOrder)}
+        receiptPath={viewingReceiptOrder?.payment_receipt_url}
+        orderCode={viewingReceiptOrder?.tracking_code ?? ''}
+        amount={viewingReceiptOrder?.total_amount ?? 0}
+        referenceNumber={viewingReceiptOrder?.payment_reference}
+        paymentStatus={viewingReceiptOrder?.payment_status ?? 'unpaid'}
+        approving={approvingReceipt}
+        onApprovePayment={handleApproveReceiptPayment}
+        onClose={() => {
+          if (!approvingReceipt) setViewingReceiptOrder(null);
         }}
       />
 

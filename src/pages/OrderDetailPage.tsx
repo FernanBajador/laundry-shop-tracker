@@ -20,6 +20,7 @@ import {
   PackageCheck,
   Phone,
   Printer,
+  Receipt,
   RefreshCw,
   ShoppingBag,
   Smartphone,
@@ -36,6 +37,7 @@ import ClaimStubModal, {
 } from '../components/orders/ClaimStubModal';
 import OrderReviewCard from '../components/orders/OrderReviewCard';
 import PageTransition from '../components/ui/PageTransition';
+import ReceiptViewerModal from '../components/ui/ReceiptViewerModal';
 import { Skeleton, TableRowSkeleton } from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
@@ -57,7 +59,6 @@ import {
   ACTIVE_ORDER_STAGES,
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
-  PAYMENT_STATUS_META,
   SERVICE_MODE_LABELS,
   UNIT_TYPE_LABELS,
   decodeSpecialInstructions,
@@ -65,6 +66,7 @@ import {
   formatPHP,
   formatShortDate,
   formatTime24To12,
+  getPaymentDisplayMeta,
 } from '../utils/orders';
 
 type ActiveStage = Exclude<OrderStatus, 'cancelled'>;
@@ -108,7 +110,7 @@ function OrderDetailSkeleton() {
   return (
     <div aria-label="Loading order details" className="space-y-6">
       {/* Header Card Skeleton */}
-      <div className="glass-panel rounded-[24px] p-6 lg:p-8">
+      <div className="glass-panel rounded-3xl p-6 lg:p-8">
         <Skeleton className="h-4 w-32 rounded-md" />
         <div className="mt-5 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="space-y-3">
@@ -128,7 +130,7 @@ function OrderDetailSkeleton() {
       </div>
 
       {/* Stepper Card Skeleton */}
-      <div className="glass-panel rounded-[24px] p-6 lg:p-8">
+      <div className="glass-panel rounded-3xl p-6 lg:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-4">
           <div className="space-y-2">
             <Skeleton className="h-5 w-48 rounded-md" />
@@ -149,7 +151,7 @@ function OrderDetailSkeleton() {
       {/* Two-Column Detail Grid Skeleton */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 xl:gap-8">
         <div className="space-y-6 lg:col-span-7 xl:col-span-8">
-          <div className="glass-panel rounded-[24px] p-6">
+          <div className="glass-panel rounded-3xl p-6">
             <Skeleton className="h-5 w-44 rounded-md" />
             <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200/70 bg-white/60">
               <TableRowSkeleton columns={4} />
@@ -157,7 +159,7 @@ function OrderDetailSkeleton() {
               <TableRowSkeleton columns={4} />
             </div>
           </div>
-          <div className="glass-panel rounded-[24px] p-6">
+          <div className="glass-panel rounded-3xl p-6">
             <Skeleton className="h-5 w-52 rounded-md" />
             <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Skeleton className="h-28 rounded-2xl" />
@@ -169,7 +171,7 @@ function OrderDetailSkeleton() {
         </div>
 
         <div className="lg:col-span-5 xl:col-span-4">
-          <div className="glass-panel rounded-[24px] p-6">
+          <div className="glass-panel rounded-3xl p-6">
             <Skeleton className="h-5 w-40 rounded-md" />
             <div className="mt-5 space-y-4">
               <Skeleton className="h-24 rounded-2xl" />
@@ -200,6 +202,8 @@ export default function OrderDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [claimStubOpen, setClaimStubOpen] = useState(false);
+  const [receiptModalOpen, setReceiptModalOpen] = useState(false);
+  const [approvingPayment, setApprovingPayment] = useState(false);
 
   const isAdmin = profile?.role === 'admin';
   const backRoute = isAdmin ? '/admin/orders' : '/customer';
@@ -235,6 +239,8 @@ export default function OrderDetailPage() {
             status,
             payment_method,
             payment_status,
+            payment_receipt_url,
+            payment_reference,
             total_amount,
             estimated_delivery_at,
             assigned_rider,
@@ -351,6 +357,8 @@ export default function OrderDetailPage() {
         status: row.status,
         payment_method: row.payment_method,
         payment_status: row.payment_status,
+        payment_receipt_url: row.payment_receipt_url ?? null,
+        payment_reference: row.payment_reference ?? null,
         total_amount: Number(row.total_amount),
         estimated_delivery_at: row.estimated_delivery_at,
         assigned_rider: row.assigned_rider,
@@ -410,8 +418,37 @@ export default function OrderDetailPage() {
     [statusLogs],
   );
 
+  const paymentDisplayMeta = useMemo(
+    () => (order ? getPaymentDisplayMeta(order) : null),
+    [order],
+  );
+
+  const handleApproveGcashPayment = async () => {
+    if (!order || !isAdmin) return;
+    setApprovingPayment(true);
+
+    const { error: updateError } = await supabase
+      .from('orders')
+      .update({ payment_status: 'paid' })
+      .eq('id', order.id);
+
+    setApprovingPayment(false);
+
+    if (updateError) {
+      toast.error('Payment Approval Failed', updateError.message);
+      return;
+    }
+
+    setOrder((prev) => (prev ? { ...prev, payment_status: 'paid' } : prev));
+    setReceiptModalOpen(false);
+    toast.success(
+      'Payment Approved',
+      'GCash payment approved and marked as Paid',
+    );
+  };
+
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F5F5F7] pb-16 text-[#1D1D1F] print:min-h-0 print:bg-white print:pb-0 print:text-black">
+    <div className="min-h-screen overflow-x-clip bg-transparent pb-16 text-[#1D1D1F] print:min-h-0 print:bg-white print:pb-0 print:text-black">
       {/* Main Interactive Order Detail View (hidden when printing the Claim Stub modal) */}
       <div className={claimStubOpen ? 'print:hidden' : ''}>
         <Navbar />
@@ -423,7 +460,7 @@ export default function OrderDetailPage() {
             ) : notFound ? (
               <section
                 aria-label="Order Not Found"
-                className="glass-panel mx-auto max-w-xl rounded-[26px] px-6 py-16 text-center sm:px-10"
+                className="glass-panel mx-auto max-w-xl rounded-3xl px-6 py-16 text-center sm:px-10"
               >
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/12 text-amber-600 ring-1 ring-amber-500/20">
                   <AlertCircle className="h-7 w-7" />
@@ -446,7 +483,7 @@ export default function OrderDetailPage() {
             ) : !order ? (
               <section
                 role="alert"
-                className="glass-panel mx-auto flex max-w-2xl flex-col items-start justify-between gap-4 rounded-[24px] border-rose-200/90 p-6 sm:flex-row sm:items-center"
+                className="glass-panel mx-auto flex max-w-2xl flex-col items-start justify-between gap-4 rounded-3xl border-rose-200/90 p-6 sm:flex-row sm:items-center"
               >
                 <div className="flex items-start gap-3 text-sm text-rose-800">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-500/12 text-rose-600">
@@ -497,13 +534,13 @@ export default function OrderDetailPage() {
                 ============================================================== */}
                 <section
                   aria-label="Order Overview"
-                  className="glass-panel rounded-[24px] p-6 lg:p-8 print:rounded-none print:border print:border-slate-300 print:p-5"
+                  className="glass-panel rounded-3xl p-6 lg:p-8 print:rounded-none print:border print:border-slate-300 print:p-5"
                 >
                   {/* Back Navigation Link */}
                   <div className="print:hidden">
                     <Link
                       to={backRoute}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0071E3] transition hover:text-[#005BB5]"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#007AFF] transition hover:text-[#0066D6] active:scale-[0.97]"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" />
                       {backLabel}
@@ -525,11 +562,13 @@ export default function OrderDetailPage() {
                           />
                           {ORDER_STATUS_META[order.status].label}
                         </span>
-                        <span
-                          className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold print:border print:border-black print:bg-white print:text-black print:ring-0 ${PAYMENT_STATUS_META[order.payment_status].badgeClass}`}
-                        >
-                          {PAYMENT_STATUS_META[order.payment_status].label}
-                        </span>
+                        {paymentDisplayMeta && (
+                          <span
+                            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold print:border print:border-black print:bg-white print:text-black print:ring-0 ${paymentDisplayMeta.badgeClass}`}
+                          >
+                            {paymentDisplayMeta.label}
+                          </span>
+                        )}
                       </div>
 
                       <h1 className="font-display mt-3 text-2xl font-extrabold tracking-[-0.03em] text-[#1D1D1F] sm:text-3xl print:text-black">
@@ -540,7 +579,7 @@ export default function OrderDetailPage() {
                         <span>Placed</span>
                         <time
                           dateTime={order.created_at}
-                          className="font-mono text-xs font-medium text-[#1D1D1F] sm:text-[13px] print:text-black"
+                          className="font-sans text-xs font-medium text-[#1D1D1F] tabular-nums sm:text-[13px] print:text-black"
                         >
                           {formatDateTime(order.created_at)}
                         </time>
@@ -566,7 +605,7 @@ export default function OrderDetailPage() {
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] print:text-black">
                           Grand Total
                         </span>
-                        <span className="font-mono text-xl font-extrabold tracking-tight text-[#1D1D1F] sm:text-2xl print:text-black">
+                        <span className="font-sans text-xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums sm:text-2xl print:text-black">
                           {formatPHP(order.total_amount)}
                         </span>
                       </div>
@@ -576,12 +615,12 @@ export default function OrderDetailPage() {
                           type="button"
                           onClick={() => void loadOrderDetails(true)}
                           disabled={refreshing}
-                          className="glass-pill inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 sm:flex-initial"
+                          className="glass-pill inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 sm:flex-initial"
                         >
                           {refreshing ? (
-                            <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
+                            <Loader2 className="h-4 w-4 animate-spin text-[#007AFF]" />
                           ) : (
-                            <RefreshCw className="h-4 w-4 text-[#0071E3]" />
+                            <RefreshCw className="h-4 w-4 text-[#007AFF]" />
                           )}
                           Refresh
                         </button>
@@ -589,7 +628,7 @@ export default function OrderDetailPage() {
                         <button
                           type="button"
                           onClick={() => setClaimStubOpen(true)}
-                          className="btn-apple-blue inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold sm:flex-initial"
+                          className="btn-apple-blue inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold active:scale-[0.97] sm:flex-initial"
                         >
                           <Printer className="h-4 w-4" />
                           <span>Print Claim Stub</span>
@@ -604,7 +643,7 @@ export default function OrderDetailPage() {
                 ============================================================== */}
                 <section
                   aria-label="Order Progress Tracker"
-                  className="glass-panel mt-6 rounded-[24px] p-5 sm:p-6 lg:p-8 print:rounded-none print:border print:border-slate-300 print:p-5"
+                  className="glass-panel mt-6 rounded-3xl p-5 sm:p-6 lg:p-8 print:rounded-none print:border print:border-slate-300 print:p-5"
                 >
                   {order.status === 'cancelled' ? (
                     <div className="flex flex-col gap-4 rounded-2xl border border-rose-200/90 bg-rose-50/75 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 print:border-black print:bg-white">
@@ -630,7 +669,7 @@ export default function OrderDetailPage() {
                       {cancelledLog?.changed_at && (
                         <time
                           dateTime={cancelledLog.changed_at}
-                          className="shrink-0 self-start rounded-full border border-rose-200/90 bg-white/90 px-3 py-1.5 font-mono text-xs font-semibold text-rose-700 sm:self-center print:border-black print:text-black"
+                          className="shrink-0 self-start rounded-full border border-rose-200/90 bg-white/90 px-3 py-1.5 font-sans text-xs font-semibold text-rose-700 tabular-nums sm:self-center print:border-black print:text-black"
                         >
                           {formatDateTime(cancelledLog.changed_at)}
                         </time>
@@ -645,11 +684,11 @@ export default function OrderDetailPage() {
                           </h2>
                           <p className="mt-0.5 text-xs text-[#3A3A3C] print:text-black">
                             Stage{' '}
-                            <span className="font-mono font-semibold text-[#1D1D1F] print:text-black">
+                            <span className="font-sans font-semibold text-[#1D1D1F] tabular-nums print:text-black">
                               {currentStageIndex + 1}/{ACTIVE_ORDER_STAGES.length}
                             </span>{' '}
                             &middot;{' '}
-                            <span className="font-semibold text-[#0071E3] print:text-black">
+                            <span className="font-semibold text-[#007AFF] print:text-black">
                               {
                                 getStageDisplay(
                                   order.status as ActiveStage,
@@ -666,10 +705,10 @@ export default function OrderDetailPage() {
                             Order Completed
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-2 rounded-full bg-[#0071E3]/10 px-3 py-1 text-xs font-semibold text-[#0071E3] ring-1 ring-inset ring-[#0071E3]/20 print:border print:border-black print:bg-white print:text-black print:ring-0">
+                          <span className="inline-flex items-center gap-2 rounded-full bg-[#007AFF]/10 px-3 py-1 text-xs font-semibold text-[#007AFF] ring-1 ring-inset ring-[#007AFF]/20 print:border print:border-black print:bg-white print:text-black print:ring-0">
                             <span className="relative flex h-2 w-2 print:hidden">
-                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#0071E3]/60 opacity-75" />
-                              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#0071E3]" />
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#007AFF]/60 opacity-75" />
+                              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#007AFF]" />
                             </span>
                             Live Tracking Active
                           </span>
@@ -695,7 +734,7 @@ export default function OrderDetailPage() {
                               ease: APPLE_EASE,
                             }}
                             style={{ transformOrigin: '0% 50%' }}
-                            className="h-full w-full rounded-full bg-gradient-to-r from-[#0A84FF] to-[#0071E3] print:bg-black print:bg-none"
+                            className="h-full w-full rounded-full bg-gradient-to-r from-[#1A8BFF] to-[#007AFF] print:bg-black print:bg-none"
                           />
                         </div>
 
@@ -735,7 +774,7 @@ export default function OrderDetailPage() {
                                         repeat: Infinity,
                                         ease: 'easeOut',
                                       }}
-                                      className="pointer-events-none absolute inset-0 rounded-full bg-[#0071E3]/35 print:hidden"
+                                      className="pointer-events-none absolute inset-0 rounded-full bg-[#007AFF]/35 print:hidden"
                                     />
                                   )}
 
@@ -755,9 +794,9 @@ export default function OrderDetailPage() {
                                     }}
                                     className={`relative flex h-10 w-10 items-center justify-center rounded-full border-2 transition-colors ${
                                       isCompleted
-                                        ? 'border-[#0071E3] bg-[#0071E3] text-white shadow-[0_6px_16px_rgba(0,113,227,0.28)] print:border-black print:bg-black print:shadow-none'
+                                        ? 'border-[#007AFF] bg-[#007AFF] text-white shadow-[0_6px_16px_rgba(0,122,255,0.28)] print:border-black print:bg-black print:shadow-none'
                                         : isCurrent
-                                          ? 'border-[#0071E3] bg-[#0071E3] text-white shadow-[0_8px_22px_rgba(0,113,227,0.34)] ring-4 ring-[#0071E3]/18 print:border-black print:bg-black print:ring-0 print:shadow-none'
+                                          ? 'border-[#007AFF] bg-[#007AFF] text-white shadow-[0_8px_22px_rgba(0,122,255,0.34)] ring-4 ring-[#007AFF]/18 print:border-black print:bg-black print:ring-0 print:shadow-none'
                                           : 'border-slate-200/90 bg-white/95 text-slate-400 print:border-slate-400 print:bg-white print:text-slate-500'
                                     }`}
                                   >
@@ -776,7 +815,7 @@ export default function OrderDetailPage() {
                                 <span
                                   className={`mt-3 text-xs font-bold leading-snug ${
                                     isCurrent
-                                      ? 'text-[#0071E3] print:text-black'
+                                      ? 'text-[#007AFF] print:text-black'
                                       : isCompleted
                                         ? 'text-[#1D1D1F] print:text-black'
                                         : 'text-[#6E6E73] print:text-slate-500'
@@ -786,7 +825,7 @@ export default function OrderDetailPage() {
                                 </span>
 
                                 {isCurrent && (
-                                  <span className="mt-1 inline-flex rounded-full bg-[#0071E3]/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0071E3] print:border print:border-black print:bg-white print:text-black">
+                                  <span className="mt-1 inline-flex rounded-full bg-[#007AFF]/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#007AFF] print:border print:border-black print:bg-white print:text-black">
                                     Current
                                   </span>
                                 )}
@@ -794,7 +833,7 @@ export default function OrderDetailPage() {
                                 {loggedAt && (
                                   <time
                                     dateTime={loggedAt}
-                                    className="mt-1 font-mono text-[10px] leading-tight text-[#6E6E73] print:text-black"
+                                    className="mt-1 font-sans text-[10px] leading-tight text-[#6E6E73] tabular-nums print:text-black"
                                   >
                                     {formatDateTime(loggedAt)}
                                   </time>
@@ -852,7 +891,7 @@ export default function OrderDetailPage() {
                                         ease: APPLE_EASE,
                                       }}
                                       style={{ transformOrigin: '50% 0%' }}
-                                      className="block h-full w-full bg-[#0071E3] print:bg-black"
+                                      className="block h-full w-full bg-[#007AFF] print:bg-black"
                                     />
                                   )}
                                 </span>
@@ -872,15 +911,15 @@ export default function OrderDetailPage() {
                                       repeat: Infinity,
                                       ease: 'easeOut',
                                     }}
-                                    className="pointer-events-none absolute inset-0 rounded-full bg-[#0071E3]/35 print:hidden"
+                                    className="pointer-events-none absolute inset-0 rounded-full bg-[#007AFF]/35 print:hidden"
                                   />
                                 )}
                                 <div
                                   className={`relative flex h-9 w-9 items-center justify-center rounded-full border-2 ${
                                     isCompleted
-                                      ? 'border-[#0071E3] bg-[#0071E3] text-white shadow-[0_4px_12px_rgba(0,113,227,0.25)] print:border-black print:bg-black print:shadow-none'
+                                      ? 'border-[#007AFF] bg-[#007AFF] text-white shadow-[0_4px_12px_rgba(0,122,255,0.25)] print:border-black print:bg-black print:shadow-none'
                                       : isCurrent
-                                        ? 'border-[#0071E3] bg-[#0071E3] text-white ring-4 ring-[#0071E3]/18 print:border-black print:bg-black print:ring-0'
+                                        ? 'border-[#007AFF] bg-[#007AFF] text-white ring-4 ring-[#007AFF]/18 print:border-black print:bg-black print:ring-0'
                                         : 'border-slate-200/90 bg-white/95 text-slate-400 print:border-slate-400 print:bg-white'
                                   }`}
                                 >
@@ -900,7 +939,7 @@ export default function OrderDetailPage() {
                                   <span
                                     className={`text-sm font-bold ${
                                       isCurrent
-                                        ? 'text-[#0071E3] print:text-black'
+                                        ? 'text-[#007AFF] print:text-black'
                                         : isCompleted
                                           ? 'text-[#1D1D1F] print:text-black'
                                           : 'text-[#6E6E73] print:text-slate-500'
@@ -909,7 +948,7 @@ export default function OrderDetailPage() {
                                     {stageInfo.label}
                                   </span>
                                   {isCurrent && (
-                                    <span className="inline-flex rounded-full bg-[#0071E3]/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0071E3] print:border print:border-black print:bg-white print:text-black">
+                                    <span className="inline-flex rounded-full bg-[#007AFF]/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#007AFF] print:border print:border-black print:bg-white print:text-black">
                                       Current Stage
                                     </span>
                                   )}
@@ -917,7 +956,7 @@ export default function OrderDetailPage() {
                                 {loggedAt && (
                                   <time
                                     dateTime={loggedAt}
-                                    className="mt-0.5 block font-mono text-[11px] text-[#6E6E73] print:text-black"
+                                    className="mt-0.5 block font-sans text-[11px] text-[#6E6E73] tabular-nums print:text-black"
                                   >
                                     {formatDateTime(loggedAt)}
                                   </time>
@@ -940,11 +979,11 @@ export default function OrderDetailPage() {
                     {/* 1. Itemized Services Card */}
                     <section
                       aria-label="Itemized Services"
-                      className="glass-panel rounded-[24px] p-5 sm:p-6 lg:p-7 print:rounded-none print:border print:border-slate-300 print:p-5"
+                      className="glass-panel rounded-3xl p-5 sm:p-6 lg:p-7 print:rounded-none print:border print:border-slate-300 print:p-5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-4 print:border-slate-300">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3] ring-1 ring-[#0071E3]/15 print:border print:border-black print:bg-white print:text-black print:ring-0">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF] ring-1 ring-[#007AFF]/15 print:border print:border-black print:bg-white print:text-black print:ring-0">
                             <ShoppingBag className="h-4.5 w-4.5" />
                           </div>
                           <div>
@@ -961,7 +1000,7 @@ export default function OrderDetailPage() {
                           </div>
                         </div>
 
-                        <span className="rounded-full bg-[#0071E3]/10 px-3 py-1 font-mono text-xs font-bold text-[#0071E3] print:border print:border-black print:bg-white print:text-black">
+                        <span className="rounded-full bg-[#007AFF]/10 px-3 py-1 font-sans text-xs font-bold text-[#007AFF] tabular-nums print:border print:border-black print:bg-white print:text-black">
                           {items.length}{' '}
                           {items.length === 1 ? 'item' : 'items'}
                         </span>
@@ -1017,16 +1056,16 @@ export default function OrderDetailPage() {
                                       <td className="px-4 py-3.5 font-semibold text-[#1D1D1F] print:text-black">
                                         {item.serviceName}
                                       </td>
-                                      <td className="px-4 py-3.5 text-right font-mono text-[#3A3A3C] print:text-black">
+                                      <td className="px-4 py-3.5 text-right font-sans text-[#3A3A3C] tabular-nums print:text-black">
                                         {item.quantity} {unitShort}
                                       </td>
-                                      <td className="px-4 py-3.5 text-right font-mono text-[#3A3A3C] print:text-black">
+                                      <td className="px-4 py-3.5 text-right font-sans text-[#3A3A3C] tabular-nums print:text-black">
                                         {formatPHP(item.unit_price)}{' '}
                                         <span className="font-sans text-xs text-[#6E6E73] print:text-black">
                                           {perUnit}
                                         </span>
                                       </td>
-                                      <td className="px-4 py-3.5 text-right font-mono font-semibold text-[#1D1D1F] print:text-black">
+                                      <td className="px-4 py-3.5 text-right font-sans font-semibold tracking-tight text-[#1D1D1F] tabular-nums print:text-black">
                                         {formatPHP(item.subtotal)}
                                       </td>
                                     </tr>
@@ -1041,7 +1080,7 @@ export default function OrderDetailPage() {
                                   >
                                     Grand Total
                                   </td>
-                                  <td className="px-4 py-3.5 text-right font-mono text-base font-extrabold text-[#1D1D1F] print:text-black">
+                                  <td className="px-4 py-3.5 text-right font-sans text-base font-extrabold tracking-tight text-[#1D1D1F] tabular-nums print:text-black">
                                     {formatPHP(order.total_amount)}
                                   </td>
                                 </tr>
@@ -1064,11 +1103,11 @@ export default function OrderDetailPage() {
                                     <span className="min-w-0 break-words text-sm font-semibold text-[#1D1D1F] print:text-black">
                                       {item.serviceName}
                                     </span>
-                                    <span className="shrink-0 font-mono text-sm font-bold text-[#1D1D1F] print:text-black">
+                                    <span className="shrink-0 font-sans text-sm font-bold tracking-tight text-[#1D1D1F] tabular-nums print:text-black">
                                       {formatPHP(item.subtotal)}
                                     </span>
                                   </div>
-                                  <p className="mt-1 font-mono text-xs text-[#6E6E73] print:text-black">
+                                  <p className="mt-1 font-sans text-xs text-[#6E6E73] tabular-nums print:text-black">
                                     {item.quantity} {unitShort} &times;{' '}
                                     {formatPHP(item.unit_price)}
                                   </p>
@@ -1080,7 +1119,7 @@ export default function OrderDetailPage() {
                               <span className="text-xs font-bold uppercase tracking-wider text-slate-300 print:text-black">
                                 Grand Total
                               </span>
-                              <span className="font-mono text-base font-extrabold">
+                              <span className="font-sans text-base font-extrabold tracking-tight tabular-nums">
                                 {formatPHP(order.total_amount)}
                               </span>
                             </div>
@@ -1092,10 +1131,10 @@ export default function OrderDetailPage() {
                     {/* 2. Fulfillment & Payment Details Card */}
                     <section
                       aria-label="Fulfillment and Payment Details"
-                      className="glass-panel rounded-[24px] p-5 sm:p-6 lg:p-7 print:rounded-none print:border print:border-slate-300 print:p-5"
+                      className="glass-panel rounded-3xl p-5 sm:p-6 lg:p-7 print:rounded-none print:border print:border-slate-300 print:p-5"
                     >
                       <div className="flex items-center gap-3 border-b border-slate-200/70 pb-4 print:border-slate-300">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3] ring-1 ring-[#0071E3]/15 print:border print:border-black print:bg-white print:text-black print:ring-0">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF] ring-1 ring-[#007AFF]/15 print:border print:border-black print:bg-white print:text-black print:ring-0">
                           {order.service_mode === 'pickup_delivery' ? (
                             <Truck className="h-4.5 w-4.5" />
                           ) : (
@@ -1118,9 +1157,9 @@ export default function OrderDetailPage() {
                         <div className="rounded-2xl border border-slate-200/75 bg-white/75 p-4 print:rounded-none print:border-slate-300 print:bg-white">
                           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] print:text-black">
                             {order.service_mode === 'pickup_delivery' ? (
-                              <Truck className="h-3.5 w-3.5 text-[#0071E3] print:text-black" />
+                              <Truck className="h-3.5 w-3.5 text-[#007AFF] print:text-black" />
                             ) : (
-                              <Store className="h-3.5 w-3.5 text-indigo-600 print:text-black" />
+                              <Store className="h-3.5 w-3.5 text-[#007AFF] print:text-black" />
                             )}
                             Fulfillment Type
                           </div>
@@ -1128,7 +1167,7 @@ export default function OrderDetailPage() {
                             {SERVICE_MODE_LABELS[order.service_mode]}
                           </p>
                           <div className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-[#3A3A3C] print:text-black">
-                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0071E3] print:text-black" />
+                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#007AFF] print:text-black" />
                             <span className="break-words">
                               {order.service_mode === 'pickup_delivery'
                                 ? order.pickup_address || 'Address not provided'
@@ -1140,10 +1179,10 @@ export default function OrderDetailPage() {
                         {/* Preferred Schedule & Live ETA */}
                         <div className="rounded-2xl border border-slate-200/75 bg-white/75 p-4 print:rounded-none print:border-slate-300 print:bg-white">
                           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] print:text-black">
-                            <Calendar className="h-3.5 w-3.5 text-[#0071E3] print:text-black" />
+                            <Calendar className="h-3.5 w-3.5 text-[#007AFF] print:text-black" />
                             Schedule &amp; ETA
                           </div>
-                          <p className="mt-2 font-mono text-sm font-bold text-[#1D1D1F] print:text-black">
+                          <p className="mt-2 font-sans text-sm font-bold text-[#1D1D1F] tabular-nums print:text-black">
                             {formatShortDate(order.pickup_date)}
                             {decodedNotes.preferredTime
                               ? ` · ${formatTime24To12(decodedNotes.preferredTime)}`
@@ -1160,7 +1199,7 @@ export default function OrderDetailPage() {
                               <span
                                 className={
                                   order.estimated_delivery_at
-                                    ? 'font-mono text-[11.5px]'
+                                    ? 'font-sans text-[11.5px] tabular-nums'
                                     : ''
                                 }
                               >
@@ -1179,7 +1218,7 @@ export default function OrderDetailPage() {
                         {/* Assigned Rider & Customer Contact */}
                         <div className="rounded-2xl border border-slate-200/75 bg-white/75 p-4 print:rounded-none print:border-slate-300 print:bg-white">
                           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] print:text-black">
-                            <UserIcon className="h-3.5 w-3.5 text-[#0071E3] print:text-black" />
+                            <UserIcon className="h-3.5 w-3.5 text-[#007AFF] print:text-black" />
                             Assigned Rider
                           </div>
                           <p
@@ -1198,7 +1237,7 @@ export default function OrderDetailPage() {
                               <Phone className="h-3.5 w-3.5 shrink-0 text-[#6E6E73] print:text-black" />
                               <span className="truncate">
                                 Customer:{' '}
-                                <span className="font-mono font-medium">
+                                <span className="font-sans font-medium tabular-nums">
                                   {customer.phone}
                                 </span>
                               </span>
@@ -1206,13 +1245,13 @@ export default function OrderDetailPage() {
                           )}
                         </div>
 
-                        {/* Payment Method & Status */}
+                        {/* Payment Method, Status & GCash Receipt */}
                         <div className="rounded-2xl border border-slate-200/75 bg-white/75 p-4 print:rounded-none print:border-slate-300 print:bg-white">
                           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] print:text-black">
                             {order.payment_method === 'gcash' ? (
-                              <Smartphone className="h-3.5 w-3.5 text-[#0071E3] print:text-black" />
+                              <Smartphone className="h-3.5 w-3.5 text-[#007AFF] print:text-black" />
                             ) : (
-                              <Banknote className="h-3.5 w-3.5 text-[#0071E3] print:text-black" />
+                              <Banknote className="h-3.5 w-3.5 text-[#007AFF] print:text-black" />
                             )}
                             Payment
                           </div>
@@ -1220,22 +1259,46 @@ export default function OrderDetailPage() {
                             <span className="text-sm font-bold text-[#1D1D1F] print:text-black">
                               {PAYMENT_METHOD_LABELS[order.payment_method]}
                             </span>
-                            <span
-                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold print:border print:border-black print:bg-white print:text-black print:ring-0 ${PAYMENT_STATUS_META[order.payment_status].badgeClass}`}
-                            >
-                              {PAYMENT_STATUS_META[order.payment_status].label}
-                            </span>
+                            {paymentDisplayMeta && (
+                              <span
+                                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold print:border print:border-black print:bg-white print:text-black print:ring-0 ${paymentDisplayMeta.badgeClass}`}
+                              >
+                                {paymentDisplayMeta.label}
+                              </span>
+                            )}
                           </div>
-                          <p className="mt-2 font-mono text-sm font-extrabold text-[#1D1D1F] print:text-black">
+                          <p className="mt-2 font-sans text-sm font-extrabold tracking-tight text-[#1D1D1F] tabular-nums print:text-black">
                             Total: {formatPHP(order.total_amount)}
                           </p>
+
+                          {order.payment_reference?.trim() && (
+                            <p className="mt-1.5 break-all text-xs text-[#3A3A3C] tabular-nums print:text-black">
+                              <span className="font-semibold text-[#6E6E73] print:text-black">
+                                GCash Ref:
+                              </span>{' '}
+                              {order.payment_reference.trim()}
+                            </p>
+                          )}
+
+                          {order.payment_receipt_url && (
+                            <div className="mt-3 print:hidden">
+                              <button
+                                type="button"
+                                onClick={() => setReceiptModalOpen(true)}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#007AFF]/25 bg-[#007AFF]/[0.09] px-3 py-2 text-xs font-semibold text-[#007AFF] transition-all hover:bg-[#007AFF]/15 active:scale-[0.97]"
+                              >
+                                <Receipt className="h-3.5 w-3.5" />
+                                <span>View Payment Receipt</span>
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
 
                       {/* Special Garment Care Notes */}
                       <div className="mt-4 rounded-2xl border border-slate-200/75 bg-white/75 p-4 print:rounded-none print:border-slate-300 print:bg-white">
                         <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] print:text-black">
-                          <FileText className="h-3.5 w-3.5 text-[#0071E3] print:text-black" />
+                          <FileText className="h-3.5 w-3.5 text-[#007AFF] print:text-black" />
                           Special Garment Care Notes
                         </div>
                         <p className="mt-2 break-words text-sm leading-relaxed text-[#3A3A3C] print:text-black">
@@ -1262,11 +1325,11 @@ export default function OrderDetailPage() {
                   <div className="min-w-0 space-y-6 lg:col-span-5 xl:col-span-4">
                     <section
                       aria-label="Status Audit Timeline"
-                      className="glass-panel rounded-[24px] p-5 sm:p-6 print:rounded-none print:border print:border-slate-300 print:p-5"
+                      className="glass-panel rounded-3xl p-5 sm:p-6 print:rounded-none print:border print:border-slate-300 print:p-5"
                     >
                       <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4 print:border-slate-300">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3] ring-1 ring-[#0071E3]/15 print:border print:border-black print:bg-white print:text-black print:ring-0">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF] ring-1 ring-[#007AFF]/15 print:border print:border-black print:bg-white print:text-black print:ring-0">
                             <History className="h-4.5 w-4.5" />
                           </div>
                           <div>
@@ -1279,7 +1342,7 @@ export default function OrderDetailPage() {
                           </div>
                         </div>
 
-                        <span className="shrink-0 rounded-full bg-slate-900/[0.05] px-2.5 py-1 font-mono text-xs font-semibold text-[#3A3A3C] print:border print:border-black print:bg-white print:text-black">
+                        <span className="shrink-0 rounded-full bg-slate-900/[0.05] px-2.5 py-1 font-sans text-xs font-semibold text-[#3A3A3C] tabular-nums print:border print:border-black print:bg-white print:text-black">
                           {statusLogs.length}{' '}
                           {statusLogs.length === 1 ? 'log' : 'logs'}
                         </span>
@@ -1329,7 +1392,7 @@ export default function OrderDetailPage() {
                                     !prefersReducedMotion && (
                                       <span
                                         aria-hidden="true"
-                                        className="absolute inline-flex h-5 w-5 animate-ping rounded-full bg-[#0071E3]/35 print:hidden"
+                                        className="absolute inline-flex h-5 w-5 animate-ping rounded-full bg-[#007AFF]/35 print:hidden"
                                       />
                                     )}
                                   <span
@@ -1339,7 +1402,7 @@ export default function OrderDetailPage() {
                                           ? 'bg-rose-500 print:bg-black'
                                           : log.status === 'completed'
                                             ? 'bg-emerald-500 print:bg-black'
-                                            : 'bg-[#0071E3] print:bg-black'
+                                            : 'bg-[#007AFF] print:bg-black'
                                         : 'bg-slate-300 print:bg-slate-500'
                                     }`}
                                   />
@@ -1349,7 +1412,7 @@ export default function OrderDetailPage() {
                                 <div
                                   className={`min-w-0 flex-1 rounded-2xl border p-3.5 transition-colors print:rounded-none print:border-slate-300 print:bg-white ${
                                     isLatest
-                                      ? 'border-[#0071E3]/25 bg-[#0071E3]/[0.05]'
+                                      ? 'border-[#007AFF]/25 bg-[#007AFF]/[0.05]'
                                       : 'border-slate-200/75 bg-white/75'
                                   }`}
                                 >
@@ -1364,7 +1427,7 @@ export default function OrderDetailPage() {
                                     </span>
                                     <time
                                       dateTime={log.changed_at}
-                                      className="font-mono text-[11px] font-medium text-[#6E6E73] print:text-black"
+                                      className="font-sans text-[11px] font-medium text-[#6E6E73] tabular-nums print:text-black"
                                     >
                                       {formatDateTime(log.changed_at)}
                                     </time>
@@ -1402,6 +1465,23 @@ export default function OrderDetailPage() {
           customer={customer}
           items={items}
           onClose={() => setClaimStubOpen(false)}
+        />
+      )}
+
+      {/* Signed-URL GCash Payment Receipt Viewer Modal */}
+      {order && (
+        <ReceiptViewerModal
+          open={receiptModalOpen}
+          receiptPath={order.payment_receipt_url}
+          orderCode={order.tracking_code}
+          amount={order.total_amount}
+          referenceNumber={order.payment_reference}
+          paymentStatus={order.payment_status}
+          approving={approvingPayment}
+          onApprovePayment={isAdmin ? handleApproveGcashPayment : undefined}
+          onClose={() => {
+            if (!approvingPayment) setReceiptModalOpen(false);
+          }}
         />
       )}
     </div>
