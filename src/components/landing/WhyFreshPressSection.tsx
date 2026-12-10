@@ -1,4 +1,5 @@
-import { motion } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   Activity,
   Check,
@@ -7,62 +8,80 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import { FADE_UP_ITEM, STAGGER_CONTAINER } from '../../utils/motion';
+import {
+  APPLE_EASE,
+  AppleGlassCard,
+  AppleReveal,
+  AppleStaggerGrid,
+  AppleStaggerItem,
+} from './AppleMotion';
 
 const TRACKING_STAGES = [
-  { label: 'Pending', state: 'done' },
-  { label: 'Picked Up', state: 'done' },
-  { label: 'Washing', state: 'active' },
-  { label: 'Drying', state: 'upcoming' },
-  { label: 'Folding', state: 'upcoming' },
-  { label: 'Out for Delivery', state: 'upcoming' },
+  'Pending',
+  'Picked Up',
+  'Washing',
+  'Drying',
+  'Folding',
+  'Out for Delivery',
 ] as const;
 
 export default function WhyFreshPressSection() {
+  const prefersReducedMotion = useReducedMotion();
+  const [activeStageIdx, setActiveStageIdx] = useState(2);
+
+  // Calm auto-cycling 6-stage live pipeline demonstration (paused when reduced motion is enabled)
+  useEffect(() => {
+    if (prefersReducedMotion) {
+      setActiveStageIdx(2);
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setActiveStageIdx((prev) => (prev + 1) % TRACKING_STAGES.length);
+    }, 1800);
+
+    return () => window.clearInterval(timer);
+  }, [prefersReducedMotion]);
+
+  const progressFraction = activeStageIdx / (TRACKING_STAGES.length - 1);
+  const currentStageLabel = TRACKING_STAGES[activeStageIdx];
+
   return (
     <section
       id="why-freshpress"
       aria-labelledby="why-freshpress-heading"
-      className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 py-14 lg:w-[92%] lg:py-20"
+      className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 overflow-x-clip py-14 lg:w-[92%] lg:py-20"
     >
-      <motion.div
-        variants={STAGGER_CONTAINER}
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, amount: 0.15 }}
-      >
-        {/* Header */}
-        <motion.div
-          variants={FADE_UP_ITEM}
-          className="mx-auto max-w-2xl text-center"
+      {/* Header */}
+      <AppleReveal className="mx-auto max-w-2xl text-center">
+        <span className="glass-pill inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold text-[#007AFF]">
+          Why FreshPress
+        </span>
+        <h2
+          id="why-freshpress-heading"
+          className="font-display mt-3.5 text-3xl font-extrabold tracking-[-0.025em] text-[#1D1D1F] sm:text-4xl"
         >
-          <span className="glass-pill inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold text-[#007AFF]">
-            Why FreshPress
-          </span>
-          <h2
-            id="why-freshpress-heading"
-            className="font-display mt-3.5 text-3xl font-extrabold tracking-[-0.025em] text-[#1D1D1F] sm:text-4xl"
-          >
-            Why FreshPress
-          </h2>
-          <p className="mt-3 text-base leading-relaxed text-[#3A3A3C]">
-            Built for real-world laundry tracking and customer peace of mind.
-          </p>
-        </motion.div>
+          Why FreshPress
+        </h2>
+        <p className="mt-3 text-base leading-relaxed text-[#3A3A3C]">
+          Built for real-world laundry tracking and customer peace of mind.
+        </p>
+      </AppleReveal>
 
-        {/* 3 Equal-Height Frosted Bento Cards */}
-        <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
-          {/* Card 1: Transparent Shop Weigh-In */}
-          <motion.article
-            variants={FADE_UP_ITEM}
-            className="glass-panel flex min-w-0 flex-col justify-between rounded-3xl p-6 transition duration-300 hover:-translate-y-0.5 sm:p-7"
+      {/* 3 Equal-Height Frosted Bento Cards */}
+      <AppleStaggerGrid className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+        {/* Card 1: Transparent Shop Weigh-In */}
+        <AppleStaggerItem className="flex min-w-0">
+          <AppleGlassCard
+            as="article"
+            className="flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-6 sm:p-7"
           >
             <div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-[#007AFF]/16 dark:group-hover:bg-[#0A84FF]/20">
                 <Scale className="h-5 w-5" />
               </div>
 
-              <h3 className="font-display mt-5 text-lg font-bold tracking-tight text-[#1D1D1F]">
+              <h3 className="font-display mt-5 text-lg font-bold tracking-tight text-[#1D1D1F] transition-colors duration-300 group-hover:text-[#007AFF] dark:group-hover:text-[#0A84FF]">
                 Transparent Shop Weigh-In
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#3A3A3C]">
@@ -73,7 +92,7 @@ export default function WhyFreshPressSection() {
             </div>
 
             {/* Concentric Inner Preview Well */}
-            <div className="mt-6 rounded-2xl border border-slate-200/75 bg-slate-50/80 p-4">
+            <div className="mt-6 rounded-2xl border border-slate-200/75 bg-slate-50/80 p-4 transition-colors duration-300 group-hover:border-[#007AFF]/25 dark:group-hover:border-[#0A84FF]/30">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-[#6E6E73]">
                   Booking Estimate
@@ -92,24 +111,26 @@ export default function WhyFreshPressSection() {
                 </span>
               </div>
             </div>
-          </motion.article>
+          </AppleGlassCard>
+        </AppleStaggerItem>
 
-          {/* Card 2: Real-Time 6-Stage Progress */}
-          <motion.article
-            variants={FADE_UP_ITEM}
-            className="glass-panel flex min-w-0 flex-col justify-between rounded-3xl p-6 transition duration-300 hover:-translate-y-0.5 sm:p-7"
+        {/* Card 2: Living 6-Stage Progress Card */}
+        <AppleStaggerItem className="flex min-w-0">
+          <AppleGlassCard
+            as="article"
+            className="flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-6 sm:p-7"
           >
             <div>
               <div className="flex items-center justify-between gap-2">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF]">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-[#007AFF]/16 dark:group-hover:bg-[#0A84FF]/20">
                   <Activity className="h-5 w-5" />
                 </div>
-                <span className="glass-pill rounded-xl px-2.5 py-1 font-mono text-[11px] font-semibold tracking-tight text-[#3A3A3C]">
+                <span className="glass-pill rounded-xl px-2.5 py-1 font-mono text-[11px] font-semibold tracking-tight text-[#3A3A3C] transition-colors duration-300 group-hover:border-[#007AFF]/35 group-hover:text-[#007AFF] dark:group-hover:border-[#0A84FF]/45 dark:group-hover:text-[#0A84FF]">
                   LND-84A9F2C1
                 </span>
               </div>
 
-              <h3 className="font-display mt-5 text-lg font-bold tracking-tight text-[#1D1D1F]">
+              <h3 className="font-display mt-5 text-lg font-bold tracking-tight text-[#1D1D1F] transition-colors duration-300 group-hover:text-[#007AFF] dark:group-hover:text-[#0A84FF]">
                 Real-Time 6-Stage Progress
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#3A3A3C]">
@@ -119,66 +140,155 @@ export default function WhyFreshPressSection() {
               </p>
             </div>
 
-            {/* Compact Visual Horizontal 6-Dot Progress Stepper */}
-            <div className="mt-6 rounded-2xl border border-slate-200/75 bg-slate-50/80 px-3 py-3.5 sm:p-4">
+            {/* Living Horizontal 6-Dot Progress Stepper */}
+            <div
+              aria-live="off"
+              className="mt-6 rounded-2xl border border-slate-200/75 bg-slate-50/80 px-3 py-3.5 transition-colors duration-300 group-hover:border-[#007AFF]/25 dark:group-hover:border-[#0A84FF]/30 sm:p-4"
+            >
+              {/* Animated Active Stage Readout */}
+              <div className="mb-3 flex items-center justify-between gap-2 text-[11px]">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="relative flex h-2 w-2 shrink-0">
+                    {!prefersReducedMotion && (
+                      <motion.span
+                        animate={{ scale: [1, 2.1, 1], opacity: [0.7, 0, 0.7] }}
+                        transition={{
+                          duration: 1.8,
+                          repeat: Infinity,
+                          ease: 'easeInOut',
+                        }}
+                        className="absolute inset-0 rounded-full bg-[#007AFF]"
+                      />
+                    )}
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-[#007AFF]" />
+                  </span>
+                  <span className="font-medium text-[#6E6E73]">Now:</span>
+                  <div className="relative h-4 min-w-0 flex-1 overflow-hidden">
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span
+                        key={currentStageLabel}
+                        initial={
+                          prefersReducedMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, y: 8 }
+                        }
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={
+                          prefersReducedMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, y: -8 }
+                        }
+                        transition={{ duration: 0.28, ease: APPLE_EASE }}
+                        className="block truncate font-bold text-[#007AFF]"
+                      >
+                        {currentStageLabel}
+                      </motion.span>
+                    </AnimatePresence>
+                  </div>
+                </div>
+                <span className="shrink-0 font-semibold text-[#6E6E73] tabular-nums">
+                  {activeStageIdx + 1} / {TRACKING_STAGES.length}
+                </span>
+              </div>
+
               <div className="relative flex items-start justify-between gap-1">
                 {/* Connecting Track aligned to exact center of 1st and 6th dot */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute top-[9px] right-[8.33%] left-[8.33%] h-0.5 overflow-hidden rounded-full bg-slate-200/90 dark:bg-white/10"
                 >
-                  <div className="h-full w-[40%] rounded-full bg-[#007AFF]" />
+                  <motion.div
+                    initial={false}
+                    animate={{ scaleX: progressFraction }}
+                    transition={
+                      prefersReducedMotion
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 160, damping: 24 }
+                    }
+                    className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#007AFF] to-[#38BDF8]"
+                  />
                 </div>
 
-                {TRACKING_STAGES.map((stage) => (
-                  <div
-                    key={stage.label}
-                    className="relative z-10 flex min-w-0 flex-1 flex-col items-center text-center"
-                  >
-                    <span
-                      className={`flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 transition ${
-                        stage.state === 'done'
-                          ? 'border-[#007AFF] bg-[#007AFF] text-white'
-                          : stage.state === 'active'
-                            ? 'border-[#007AFF] bg-white ring-4 ring-[#007AFF]/20'
-                            : 'border-slate-300 bg-white dark:border-slate-600'
-                      }`}
+                {TRACKING_STAGES.map((label, idx) => {
+                  const isDone = idx < activeStageIdx;
+                  const isActive = idx === activeStageIdx;
+
+                  return (
+                    <div
+                      key={label}
+                      className="relative z-10 flex min-w-0 flex-1 flex-col items-center text-center"
                     >
-                      {stage.state === 'done' && (
-                        <Check className="h-2.5 w-2.5 stroke-[3]" />
-                      )}
-                      {stage.state === 'active' && (
-                        <span className="h-2 w-2 rounded-full bg-[#007AFF]" />
-                      )}
-                    </span>
-                    <span
-                      className={`mt-2 block w-full break-words text-[9px] leading-[1.2] font-semibold sm:text-[9.5px] ${
-                        stage.state === 'active'
-                          ? 'text-[#007AFF]'
-                          : stage.state === 'done'
-                            ? 'text-[#1D1D1F]'
-                            : 'text-[#6E6E73]'
-                      }`}
-                    >
-                      {stage.label}
-                    </span>
-                  </div>
-                ))}
+                      <span className="relative flex h-[18px] w-[18px] items-center justify-center">
+                        {/* Soft Pulsing Halo Ring on Active Stage */}
+                        {isActive && !prefersReducedMotion && (
+                          <motion.span
+                            aria-hidden="true"
+                            animate={{
+                              scale: [1, 1.9, 1],
+                              opacity: [0.5, 0, 0.5],
+                            }}
+                            transition={{
+                              duration: 1.8,
+                              repeat: Infinity,
+                              ease: 'easeInOut',
+                            }}
+                            className="pointer-events-none absolute inset-0 rounded-full bg-[#007AFF]/35"
+                          />
+                        )}
+
+                        <motion.span
+                          animate={{ scale: isActive ? 1.08 : 1 }}
+                          transition={
+                            prefersReducedMotion
+                              ? { duration: 0 }
+                              : { type: 'spring', stiffness: 360, damping: 24 }
+                          }
+                          className={`relative z-10 flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 transition-colors duration-300 ${
+                            isDone
+                              ? 'border-[#007AFF] bg-[#007AFF] text-white'
+                              : isActive
+                                ? 'border-[#007AFF] bg-white'
+                                : 'border-slate-300 bg-white dark:border-slate-600'
+                          }`}
+                        >
+                          {isDone && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                          {isActive && (
+                            <span className="h-2 w-2 rounded-full bg-[#007AFF]" />
+                          )}
+                        </motion.span>
+                      </span>
+
+                      <span
+                        className={`mt-2 block w-full break-words text-[9px] leading-[1.2] font-semibold transition-colors duration-300 sm:text-[9.5px] ${
+                          isActive
+                            ? 'text-[#007AFF]'
+                            : isDone
+                              ? 'text-[#1D1D1F]'
+                              : 'text-[#6E6E73]'
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          </motion.article>
+          </AppleGlassCard>
+        </AppleStaggerItem>
 
-          {/* Card 3: Two-Way Delivery Confirmation */}
-          <motion.article
-            variants={FADE_UP_ITEM}
-            className="glass-panel flex min-w-0 flex-col justify-between rounded-3xl p-6 transition duration-300 hover:-translate-y-0.5 sm:p-7"
+        {/* Card 3: Two-Way Delivery Confirmation */}
+        <AppleStaggerItem className="flex min-w-0">
+          <AppleGlassCard
+            as="article"
+            className="flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-6 sm:p-7"
           >
             <div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-emerald-500/20 dark:text-emerald-400">
                 <ShieldCheck className="h-5 w-5" />
               </div>
 
-              <h3 className="font-display mt-5 text-lg font-bold tracking-tight text-[#1D1D1F]">
+              <h3 className="font-display mt-5 text-lg font-bold tracking-tight text-[#1D1D1F] transition-colors duration-300 group-hover:text-[#007AFF] dark:group-hover:text-[#0A84FF]">
                 Two-Way Delivery Confirmation
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#3A3A3C]">
@@ -189,7 +299,7 @@ export default function WhyFreshPressSection() {
             </div>
 
             {/* Concentric Inner Verification Preview */}
-            <div className="mt-6 rounded-2xl border border-slate-200/75 bg-slate-50/80 p-4">
+            <div className="mt-6 rounded-2xl border border-slate-200/75 bg-slate-50/80 p-4 transition-colors duration-300 group-hover:border-[#007AFF]/25 dark:group-hover:border-[#0A84FF]/30">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
@@ -204,9 +314,9 @@ export default function WhyFreshPressSection() {
                 Logged with customer timestamp on every completed delivery.
               </p>
             </div>
-          </motion.article>
-        </div>
-      </motion.div>
+          </AppleGlassCard>
+        </AppleStaggerItem>
+      </AppleStaggerGrid>
     </section>
   );
 }

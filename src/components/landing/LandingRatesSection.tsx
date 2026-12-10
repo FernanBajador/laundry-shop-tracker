@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   ArrowRight,
   BedDouble,
@@ -12,8 +11,13 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { Skeleton } from '../ui/Skeleton';
-import { FADE_UP_ITEM, STAGGER_CONTAINER } from '../../utils/motion';
 import { formatPHP } from '../../utils/orders';
+import {
+  AppleGlassCard,
+  AppleReveal,
+  AppleStaggerGrid,
+  AppleStaggerItem,
+} from './AppleMotion';
 
 interface LandingServiceCard {
   id: string;
@@ -203,7 +207,6 @@ function selectFeaturedAndExtra(rows: RawServiceRow[]): {
   });
 
   if (enriched.length <= 3) {
-    // Place express card in middle slot when possible
     const expressIdx = enriched.findIndex((item) => item.isExpress);
     const ordered = [...enriched];
     if (ordered.length === 3 && expressIdx !== -1 && expressIdx !== 1) {
@@ -228,10 +231,6 @@ function selectFeaturedAndExtra(rows: RawServiceRow[]): {
     };
   }
 
-  // Pick 3 signature cards for the hero pricing grid:
-  // Slot 1: Wash, Dry & Fold (or lowest-priced regular)
-  // Slot 2 (Most Popular): Express service
-  // Slot 3: Comforter / Bulky / Bedding service
   const usedIds = new Set<string>();
 
   const expressMatch =
@@ -335,72 +334,64 @@ export default function LandingRatesSection({
     <section
       id="rates"
       aria-labelledby="rates-heading"
-      className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 py-20 lg:w-[92%] lg:py-24"
+      className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 overflow-x-clip py-20 lg:w-[92%] lg:py-24"
     >
-      <motion.div
-        variants={STAGGER_CONTAINER}
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, amount: 0.15 }}
-      >
-        {/* Header */}
-        <motion.div
-          variants={FADE_UP_ITEM}
-          className="mx-auto max-w-2xl text-center"
+      {/* Header */}
+      <AppleReveal className="mx-auto max-w-2xl text-center">
+        <span className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold text-[#007AFF]">
+          <Scale className="h-3.5 w-3.5" />
+          <span>Per-Kilo Pricing</span>
+        </span>
+        <h2
+          id="rates-heading"
+          className="font-display mt-3.5 text-3xl font-extrabold tracking-[-0.025em] text-[#1D1D1F] sm:text-4xl"
         >
-          <span className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold text-[#007AFF]">
-            <Scale className="h-3.5 w-3.5" />
-            <span>Per-Kilo Pricing</span>
-          </span>
-          <h2
-            id="rates-heading"
-            className="font-display mt-3.5 text-3xl font-extrabold tracking-[-0.025em] text-[#1D1D1F] sm:text-4xl"
-          >
-            Transparent Per-Kilo Rates
-          </h2>
-          <p className="mt-3 text-base leading-relaxed text-[#3A3A3C]">
-            Simple, honest pricing with no hidden fees &mdash; verified on our
-            shop scale upon arrival.
-          </p>
-        </motion.div>
+          Transparent Per-Kilo Rates
+        </h2>
+        <p className="mt-3 text-base leading-relaxed text-[#3A3A3C]">
+          Simple, honest pricing with no hidden fees &mdash; verified on our
+          shop scale upon arrival.
+        </p>
+      </AppleReveal>
 
-        {/* Pricing Grid */}
-        {loading ? (
-          <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {[0, 1, 2].map((idx) => (
-              <div
-                key={idx}
-                aria-hidden="true"
-                className="glass-panel flex flex-col justify-between rounded-3xl p-7"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-3">
-                    <Skeleton className="h-11 w-11 rounded-2xl" />
-                    <Skeleton className="h-6 w-24 rounded-full" />
-                  </div>
-                  <Skeleton className="mt-5 h-6 w-2/3 rounded-lg" />
-                  <Skeleton className="mt-4 h-10 w-40 rounded-xl" />
-                  <Skeleton className="mt-3 h-4 w-full rounded-md" />
-                  <Skeleton className="mt-2 h-4 w-5/6 rounded-md" />
-                  <div className="mt-6 space-y-3 border-t border-slate-200/70 pt-5">
-                    <Skeleton className="h-4 w-4/5 rounded-md" />
-                    <Skeleton className="h-4 w-3/4 rounded-md" />
-                    <Skeleton className="h-4 w-5/6 rounded-md" />
-                  </div>
+      {/* Pricing Grid */}
+      {loading ? (
+        <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+          {[0, 1, 2].map((idx) => (
+            <div
+              key={idx}
+              aria-hidden="true"
+              className="glass-panel flex flex-col justify-between rounded-3xl p-7"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-11 w-11 rounded-2xl" />
+                  <Skeleton className="h-6 w-24 rounded-full" />
                 </div>
-                <Skeleton className="mt-8 h-12 w-full rounded-2xl" />
+                <Skeleton className="mt-5 h-6 w-2/3 rounded-lg" />
+                <Skeleton className="mt-4 h-10 w-40 rounded-xl" />
+                <Skeleton className="mt-3 h-4 w-full rounded-md" />
+                <Skeleton className="mt-2 h-4 w-5/6 rounded-md" />
+                <div className="mt-6 space-y-3 border-t border-slate-200/70 pt-5">
+                  <Skeleton className="h-4 w-4/5 rounded-md" />
+                  <Skeleton className="h-4 w-3/4 rounded-md" />
+                  <Skeleton className="h-4 w-5/6 rounded-md" />
+                </div>
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {cards.map((service) => {
-              const Icon = service.icon;
-              return (
-                <motion.article
-                  key={service.id}
-                  variants={FADE_UP_ITEM}
-                  className={`glass-panel relative flex min-w-0 flex-col justify-between rounded-3xl p-6 transition duration-300 hover:-translate-y-0.5 sm:p-7 ${
+              <Skeleton className="mt-8 h-12 w-full rounded-2xl" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <AppleStaggerGrid className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+          {cards.map((service) => {
+            const Icon = service.icon;
+            return (
+              <AppleStaggerItem key={service.id} className="flex min-w-0">
+                <AppleGlassCard
+                  as="article"
+                  highlightSweep={service.featured}
+                  className={`flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-6 sm:p-7 ${
                     service.featured
                       ? 'ring-1 ring-[#007AFF]/40 shadow-[0_18px_46px_rgba(0,122,255,0.12)]'
                       : ''
@@ -410,35 +401,35 @@ export default function LandingRatesSection({
                     {/* Top Icon + Category / Most Popular Badge */}
                     <div className="flex items-center justify-between gap-3">
                       <div
-                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-3 ${
                           service.featured
                             ? 'bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white shadow-[0_6px_16px_rgba(0,122,255,0.28)]'
-                            : 'bg-[#007AFF]/10 text-[#007AFF]'
+                            : 'bg-[#007AFF]/10 text-[#007AFF] group-hover:bg-[#007AFF]/16 dark:group-hover:bg-[#0A84FF]/20'
                         }`}
                       >
                         <Icon className="h-5 w-5" />
                       </div>
 
                       {service.featured ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#007AFF] px-3 py-1 text-[11.5px] font-semibold text-white shadow-[0_4px_12px_rgba(0,122,255,0.28)]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#007AFF] px-3 py-1 text-[11.5px] font-semibold text-white shadow-[0_4px_12px_rgba(0,122,255,0.28)] transition-transform duration-300 group-hover:scale-105">
                           <Sparkles className="h-3 w-3" />
                           <span>Most Popular</span>
                         </span>
                       ) : (
-                        <span className="glass-pill inline-flex items-center rounded-full px-3 py-1 text-[11.5px] font-semibold text-[#3A3A3C]">
+                        <span className="glass-pill inline-flex items-center rounded-full px-3 py-1 text-[11.5px] font-semibold text-[#3A3A3C] transition-colors duration-300 group-hover:border-[#007AFF]/35 group-hover:text-[#007AFF] dark:group-hover:border-[#0A84FF]/45 dark:group-hover:text-[#0A84FF]">
                           {service.categoryName}
                         </span>
                       )}
                     </div>
 
                     {/* Service Title */}
-                    <h3 className="font-display mt-5 text-xl font-bold tracking-tight text-[#1D1D1F]">
+                    <h3 className="font-display mt-5 text-xl font-bold tracking-tight text-[#1D1D1F] transition-colors duration-300 group-hover:text-[#007AFF] dark:group-hover:text-[#0A84FF]">
                       {service.name}
                     </h3>
 
                     {/* Bold Price / kg in tabular-nums */}
                     <div className="mt-3 flex items-baseline gap-1.5">
-                      <span className="font-display text-3xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums sm:text-4xl">
+                      <span className="font-display text-3xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums transition-colors duration-300 sm:text-4xl">
                         {formatPHP(service.pricePerKg)}
                       </span>
                       <span className="text-sm font-semibold text-[#6E6E73] tabular-nums">
@@ -467,32 +458,31 @@ export default function LandingRatesSection({
                     </ul>
                   </div>
 
-                  {/* Book Now CTA */}
+                  {/* Book Now CTA with Tactile Press Physics */}
                   <div className="mt-7">
                     <Link
                       to={bookRoute}
-                      className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-semibold transition-all active:scale-[0.98] ${
+                      className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-semibold transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] ${
                         service.featured
-                          ? 'btn-apple-blue'
-                          : 'glass-pill text-[#1D1D1F] hover:bg-white'
+                          ? 'btn-apple-blue hover:-translate-y-0.5 hover:brightness-105 hover:shadow-[0_12px_28px_-6px_rgba(0,122,255,0.45)] group-hover:shadow-[0_12px_28px_-6px_rgba(0,122,255,0.38)]'
+                          : 'glass-pill text-[#1D1D1F] group-hover:border-[#007AFF]/40 group-hover:text-[#007AFF] dark:group-hover:border-[#0A84FF]/50 dark:group-hover:text-[#0A84FF] hover:-translate-y-0.5 hover:border-[#007AFF]/50 hover:bg-white hover:shadow-[0_10px_24px_-8px_rgba(0,122,255,0.18)] dark:hover:border-[#0A84FF]/60 dark:hover:shadow-[0_10px_24px_-8px_rgba(10,132,255,0.26)]'
                       }`}
                     >
                       <span>Book Now</span>
-                      <ArrowRight className="h-4 w-4" />
+                      <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1" />
                     </Link>
                   </div>
-                </motion.article>
-              );
-            })}
-          </div>
-        )}
+                </AppleGlassCard>
+              </AppleStaggerItem>
+            );
+          })}
+        </AppleStaggerGrid>
+      )}
 
-        {/* Compact Strip for Additional Active Supabase Services */}
-        {!loading && extraServices.length > 0 && (
-          <motion.div
-            variants={FADE_UP_ITEM}
-            className="glass-panel mt-6 flex flex-col items-start justify-between gap-4 rounded-3xl px-5 py-4 sm:px-6 lg:flex-row lg:items-center"
-          >
+      {/* Compact Strip for Additional Active Supabase Services */}
+      {!loading && extraServices.length > 0 && (
+        <AppleReveal delay={0.12} y={20} blur={4} className="mt-6">
+          <div className="glass-panel flex flex-col items-start justify-between gap-4 rounded-3xl px-5 py-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#007AFF]/40 dark:hover:border-[#0A84FF]/50 sm:px-6 lg:flex-row lg:items-center">
             <div className="shrink-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
                 More Active Shop Services
@@ -506,7 +496,7 @@ export default function LandingRatesSection({
                 <Link
                   key={svc.id}
                   to={bookRoute}
-                  className="glass-pill inline-flex items-center gap-2 rounded-2xl px-3.5 py-2 text-xs font-semibold text-[#1D1D1F] transition hover:border-[#007AFF]/35"
+                  className="glass-pill inline-flex items-center gap-2 rounded-2xl px-3.5 py-2 text-xs font-semibold text-[#1D1D1F] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#007AFF]/45 hover:shadow-[0_8px_20px_-6px_rgba(0,122,255,0.18)] dark:hover:border-[#0A84FF]/55 dark:hover:shadow-[0_8px_20px_-6px_rgba(10,132,255,0.25)] active:scale-[0.97]"
                 >
                   <span>{svc.name}</span>
                   <span className="text-[#007AFF] tabular-nums">
@@ -515,9 +505,9 @@ export default function LandingRatesSection({
                 </Link>
               ))}
             </div>
-          </motion.div>
-        )}
-      </motion.div>
+          </div>
+        </AppleReveal>
+      )}
     </section>
   );
 }

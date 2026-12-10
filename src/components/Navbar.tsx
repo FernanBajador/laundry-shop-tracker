@@ -215,8 +215,8 @@ export default function Navbar() {
             to={homeRoute}
             className="group flex min-w-0 items-center gap-3 focus:outline-none active:scale-[0.97] transition-transform"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white shadow-[0_6px_16px_rgba(0,122,255,0.28),inset_0_1px_0_rgba(255,255,255,0.35)]">
-              <Shirt className="h-5 w-5 transition-transform duration-200 group-hover:scale-105" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white shadow-[0_6px_16px_rgba(0,122,255,0.28),inset_0_1px_0_rgba(255,255,255,0.35)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:shadow-[0_10px_22px_rgba(0,122,255,0.38),inset_0_1px_0_rgba(255,255,255,0.4)]">
+              <Shirt className="h-5 w-5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-3" />
             </div>
             <div className="min-w-0">
               <span className="font-display block truncate text-[15px] font-bold tracking-tight text-[#1D1D1F] sm:hidden">
@@ -244,17 +244,17 @@ export default function Navbar() {
                     to={item.to}
                     onClick={() => handleNavClick(item.to)}
                     aria-current={active ? 'page' : undefined}
-                    className={`relative inline-flex items-center gap-2 rounded-xl px-4 py-2 text-[14px] font-medium transition-all active:scale-[0.97] ${
+                    className={`relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-[14px] font-medium transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] ${
                       active
                         ? 'text-[#007AFF] font-semibold'
-                        : 'text-[#3A3A3C] hover:text-[#1D1D1F]'
+                        : 'text-[#3A3A3C] hover:bg-black/[0.05] hover:text-[#1D1D1F] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]'
                     }`}
                   >
                     {active && (
                       <motion.span
                         layoutId="active-nav-pill"
                         transition={SPRING_SNAPPY}
-                        className="absolute inset-0 rounded-xl bg-[#007AFF]/[0.10] ring-1 ring-[#007AFF]/20"
+                        className="absolute inset-0 rounded-full bg-[#007AFF]/[0.10] ring-1 ring-[#007AFF]/20 dark:bg-[#0A84FF]/[0.16] dark:ring-[#0A84FF]/30"
                       />
                     )}
                     <span className="relative z-10 inline-flex items-center gap-1.5">
@@ -277,10 +277,10 @@ export default function Navbar() {
                   to="/profile"
                   aria-current={isProfileActive ? 'page' : undefined}
                   title="View and edit profile"
-                  className={`flex items-center gap-2.5 rounded-full border py-1.5 pr-3.5 pl-2 transition-all active:scale-[0.97] focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none ${
+                  className={`flex items-center gap-2.5 rounded-full border py-1.5 pr-3.5 pl-2 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:scale-[0.97] focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none ${
                     isProfileActive
                       ? 'border-[#007AFF]/35 bg-[#007AFF]/10 ring-2 ring-[#007AFF]/15'
-                      : 'border-white/70 bg-white/80 shadow-[0_4px_12px_rgba(15,23,42,0.04)] hover:bg-white'
+                      : 'border-white/70 bg-white/80 shadow-[0_4px_12px_rgba(15,23,42,0.04)] hover:border-[#007AFF]/40 hover:bg-white hover:shadow-[0_10px_24px_-8px_rgba(0,122,255,0.18)] dark:hover:border-[#0A84FF]/50 dark:hover:shadow-[0_10px_24px_-8px_rgba(10,132,255,0.24)]'
                   }`}
                 >
                   <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#007AFF]/10 text-[#007AFF]">
@@ -306,7 +306,7 @@ export default function Navbar() {
                   type="button"
                   onClick={() => void handleLogout()}
                   disabled={signingOut}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/70 bg-white/80 px-3.5 py-2 text-[13.5px] font-semibold text-[#1D1D1F] shadow-[0_4px_12px_rgba(15,23,42,0.04)] transition-all hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/70 bg-white/80 px-3.5 py-2 text-[13.5px] font-semibold text-[#1D1D1F] shadow-[0_4px_12px_rgba(15,23,42,0.04)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 hover:shadow-[0_8px_20px_-6px_rgba(244,63,94,0.22)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {signingOut ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -320,13 +320,13 @@ export default function Navbar() {
               <>
                 <Link
                   to="/login"
-                  className="inline-flex items-center justify-center rounded-xl border border-white/70 bg-white/80 px-4 py-2 text-[14px] font-semibold text-[#1D1D1F] shadow-[0_4px_12px_rgba(15,23,42,0.04)] transition-all hover:bg-white active:scale-[0.97]"
+                  className="inline-flex items-center justify-center rounded-xl border border-white/70 bg-white/80 px-4 py-2 text-[14px] font-semibold text-[#1D1D1F] shadow-[0_4px_12px_rgba(15,23,42,0.04)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#007AFF]/40 hover:bg-white hover:shadow-[0_10px_24px_-8px_rgba(0,122,255,0.16)] dark:hover:border-[#0A84FF]/50 dark:hover:shadow-[0_10px_24px_-8px_rgba(10,132,255,0.24)] active:scale-[0.97]"
                 >
                   Sign In
                 </Link>
                 <Link
                   to="/register"
-                  className="btn-apple-blue inline-flex items-center justify-center rounded-xl px-4 py-2 text-[14px] font-semibold active:scale-[0.97]"
+                  className="btn-apple-blue inline-flex items-center justify-center rounded-xl px-4 py-2 text-[14px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:brightness-105 hover:shadow-[0_12px_28px_-6px_rgba(0,122,255,0.45)] active:scale-[0.97]"
                 >
                   Create Account
                 </Link>
