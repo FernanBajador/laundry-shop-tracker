@@ -68,6 +68,8 @@ CREATE TABLE IF NOT EXISTS public.orders (
                           CHECK (payment_method IN ('cod', 'gcash', 'cash_walkin')),
     payment_status        TEXT NOT NULL DEFAULT 'unpaid'
                           CHECK (payment_status IN ('unpaid', 'paid')),
+    payment_receipt_url   TEXT,
+    payment_reference     TEXT,
     total_amount          NUMERIC(10, 2) NOT NULL DEFAULT 0.00
                           CHECK (total_amount >= 0),
     estimated_delivery_at TIMESTAMPTZ,
@@ -75,6 +77,11 @@ CREATE TABLE IF NOT EXISTS public.orders (
     special_instructions  TEXT,
     created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Ensure GCash receipt columns exist on pre-existing databases
+ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS payment_receipt_url TEXT,
+    ADD COLUMN IF NOT EXISTS payment_reference   TEXT;
 
 -- 5) Order Items (M:N Junction between Orders and Services)
 CREATE TABLE IF NOT EXISTS public.order_items (

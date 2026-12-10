@@ -9,6 +9,10 @@ out/
 .env
 .env.local
 .env*.local
+.env.*.local
+
+# Vercel local project metadata
+.vercel/
 
 # Local agent / graph artifacts
 .agents/
