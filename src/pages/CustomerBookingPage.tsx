@@ -516,7 +516,7 @@ export default function CustomerBookingPage() {
   const todayISO = getTodayLocalISODate();
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F5F5F7] text-[#1D1D1F] pb-24 lg:pb-14">
+    <div className="min-h-screen overflow-x-clip bg-transparent text-[#1D1D1F] pb-24 lg:pb-14">
       <Navbar />
 
       <PageTransition>
@@ -526,7 +526,7 @@ export default function CustomerBookingPage() {
             <div>
               <Link
                 to="/customer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0071E3] transition hover:text-[#005BB5]"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#007AFF] transition hover:text-[#0066D6] active:scale-[0.97]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Back to My Orders
@@ -534,7 +534,7 @@ export default function CustomerBookingPage() {
 
               <div className="mt-3">
                 <span className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1D1D1F]">
-                  <Sparkles className="h-3.5 w-3.5 text-[#0071E3]" />
+                  <Sparkles className="h-3.5 w-3.5 text-[#007AFF]" />
                   New Laundry Booking
                 </span>
               </div>
@@ -558,7 +558,7 @@ export default function CustomerBookingPage() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.24, ease: APPLE_EASE }}
                 role="status"
-                className="glass-panel mt-6 flex items-center gap-3 rounded-2xl border-emerald-200/80 px-4 py-3.5 text-sm font-medium text-emerald-800"
+                className="glass-panel mt-6 flex items-center gap-3 rounded-3xl border-emerald-200/80 px-5 py-3.5 text-sm font-medium text-emerald-800"
               >
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600">
                   <CheckCircle2 className="h-4 w-4" />
@@ -572,7 +572,7 @@ export default function CustomerBookingPage() {
           {catalogError && (
             <div
               role="alert"
-              className="glass-panel mt-6 flex items-start justify-between gap-3 rounded-2xl border-rose-200/80 px-4 py-3.5 text-sm text-rose-800"
+              className="glass-panel mt-6 flex items-start justify-between gap-3 rounded-3xl border-rose-200/80 px-5 py-3.5 text-sm text-rose-800"
             >
               <div className="flex items-start gap-2.5">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
@@ -581,7 +581,7 @@ export default function CustomerBookingPage() {
               <button
                 type="button"
                 onClick={() => void loadCatalog()}
-                className="shrink-0 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
+                className="shrink-0 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 active:scale-[0.97]"
               >
                 Retry
               </button>
@@ -598,7 +598,7 @@ export default function CustomerBookingPage() {
               className="min-w-0 lg:col-span-7 xl:col-span-8"
             >
               {/* Frosted Search & Category Filter Bar */}
-              <div className="glass-panel rounded-[22px] p-4 sm:p-5">
+              <div className="glass-panel rounded-3xl p-4 sm:p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <div className="relative flex-1">
                     <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6E6E73]" />
@@ -608,7 +608,7 @@ export default function CustomerBookingPage() {
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search wash, dry-clean, or bulky services..."
                       aria-label="Search services by name"
-                      className="block w-full rounded-xl border border-slate-200/80 bg-white/85 py-2.5 pr-4 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                      className="block w-full rounded-xl border border-slate-200/80 bg-white/85 py-2.5 pr-4 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 focus:outline-none"
                     />
                   </div>
 
@@ -619,7 +619,7 @@ export default function CustomerBookingPage() {
                         setSearchQuery('');
                         setSelectedCategoryId('');
                       }}
-                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/90 px-3.5 py-2.5 text-xs font-semibold text-[#3A3A3C] transition hover:bg-white hover:text-[#1D1D1F]"
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/90 px-3.5 py-2.5 text-xs font-semibold text-[#3A3A3C] transition-all hover:bg-white hover:text-[#1D1D1F] active:scale-[0.97]"
                     >
                       <X className="h-3.5 w-3.5" />
                       Reset Filters
@@ -637,15 +637,15 @@ export default function CustomerBookingPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedCategoryId('')}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-[0.97] ${
                         selectedCategoryId === ''
-                          ? 'bg-[#0071E3] text-white shadow-[0_6px_16px_rgba(0,113,227,0.28)]'
+                          ? 'bg-[#007AFF] text-white shadow-[0_6px_16px_rgba(0,122,255,0.28)]'
                           : 'glass-pill text-[#3A3A3C] hover:bg-white hover:text-[#1D1D1F]'
                       }`}
                     >
                       <span>All Services</span>
                       <span
-                        className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] leading-none ${
+                        className={`rounded-full px-1.5 py-0.5 font-sans text-[11px] leading-none tabular-nums ${
                           selectedCategoryId === ''
                             ? 'bg-white/20 text-white'
                             : 'bg-slate-200/70 text-[#3A3A3C]'
@@ -665,15 +665,15 @@ export default function CustomerBookingPage() {
                           onClick={() =>
                             setSelectedCategoryId((prev) => (prev === cat.id ? '' : cat.id))
                           }
-                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all active:scale-[0.97] ${
                             active
-                              ? 'bg-[#0071E3] text-white shadow-[0_6px_16px_rgba(0,113,227,0.28)]'
+                              ? 'bg-[#007AFF] text-white shadow-[0_6px_16px_rgba(0,122,255,0.28)]'
                               : 'glass-pill text-[#3A3A3C] hover:bg-white hover:text-[#1D1D1F]'
                           }`}
                         >
                           <span className="whitespace-nowrap">{cat.name}</span>
                           <span
-                            className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] leading-none ${
+                            className={`rounded-full px-1.5 py-0.5 font-sans text-[11px] leading-none tabular-nums ${
                               active
                                 ? 'bg-white/20 text-white'
                                 : 'bg-slate-200/70 text-[#3A3A3C]'
@@ -692,12 +692,12 @@ export default function CustomerBookingPage() {
               {loadingCatalog ? (
                 <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {Array.from({ length: 6 }).map((_, idx) => (
-                    <CardSkeleton key={idx} />
+                    <CardSkeleton key={idx} className="rounded-3xl" />
                   ))}
                 </div>
               ) : filteredServices.length === 0 ? (
-                <div className="glass-panel mt-5 rounded-[22px] px-6 py-14 text-center">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3]">
+                <div className="glass-panel mt-5 rounded-3xl px-6 py-14 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF]">
                     <Search className="h-5 w-5" />
                   </div>
                   <p className="font-display mt-3.5 text-base font-bold text-[#1D1D1F]">
@@ -717,7 +717,7 @@ export default function CustomerBookingPage() {
                         setSearchQuery('');
                         setSelectedCategoryId('');
                       }}
-                      className="btn-apple-blue mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
+                      className="btn-apple-blue mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold active:scale-[0.97]"
                     >
                       Show All Services
                     </button>
@@ -742,9 +742,9 @@ export default function CustomerBookingPage() {
                         whileHover={
                           prefersReducedMotion ? undefined : { y: -3, transition: SPRING_SNAPPY }
                         }
-                        className={`glass-panel flex flex-col justify-between rounded-[22px] p-5 transition-all sm:p-6 ${
+                        className={`glass-panel flex flex-col justify-between rounded-3xl p-5 transition-all sm:p-6 ${
                           inCartItem
-                            ? 'ring-2 ring-[#0071E3]/45 shadow-[0_16px_40px_rgba(0,113,227,0.10)]'
+                            ? 'ring-2 ring-[#007AFF]/45 shadow-[0_16px_40px_rgba(0,122,255,0.10)]'
                             : 'hover:shadow-[0_18px_44px_rgba(15,23,42,0.09)]'
                         }`}
                       >
@@ -755,7 +755,7 @@ export default function CustomerBookingPage() {
                             </span>
 
                             {inCartItem && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[#0071E3]/12 px-2.5 py-1 text-[11px] font-semibold text-[#0071E3]">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#007AFF]/12 px-2.5 py-1 text-[11px] font-semibold text-[#007AFF]">
                                 <Check className="h-3 w-3" />
                                 In Cart
                               </span>
@@ -775,7 +775,7 @@ export default function CustomerBookingPage() {
 
                         <div className="mt-5 flex flex-wrap items-end justify-between gap-3 border-t border-slate-200/70 pt-4">
                           <div>
-                            <p className="font-mono text-lg font-bold tracking-tight text-[#1D1D1F]">
+                            <p className="font-sans text-lg font-bold tracking-tight text-[#1D1D1F] tabular-nums">
                               {formatPHP(service.price_per_unit)}
                             </p>
                             <p className="text-xs font-medium text-[#6E6E73]">
@@ -785,17 +785,17 @@ export default function CustomerBookingPage() {
                           </div>
 
                           {inCartItem ? (
-                            <div className="inline-flex items-center gap-1 rounded-xl border border-[#0071E3]/25 bg-white/95 p-1 shadow-[0_4px_12px_rgba(0,113,227,0.08)]">
+                            <div className="inline-flex items-center gap-1 rounded-xl border border-[#007AFF]/25 bg-white/95 p-1 shadow-[0_4px_12px_rgba(0,122,255,0.08)]">
                               <button
                                 type="button"
                                 onClick={() => handleAdjustQuantity(service.id, -1)}
                                 disabled={submitting}
                                 aria-label={`Decrease ${service.name} quantity`}
-                                className="flex h-8 w-8 items-center justify-center rounded-lg text-[#1D1D1F] transition hover:bg-slate-100 active:scale-95 disabled:opacity-50"
+                                className="flex h-8 w-8 items-center justify-center rounded-xl text-[#1D1D1F] transition hover:bg-slate-100 active:scale-[0.97] disabled:opacity-50"
                               >
                                 <Minus className="h-3.5 w-3.5" />
                               </button>
-                              <span className="min-w-[3.5rem] text-center font-mono text-xs font-bold text-[#1D1D1F]">
+                              <span className="min-w-[3.5rem] text-center font-sans text-xs font-bold text-[#1D1D1F] tabular-nums">
                                 {inCartItem.quantity} {unitMeta.short}
                               </span>
                               <button
@@ -803,7 +803,7 @@ export default function CustomerBookingPage() {
                                 onClick={() => handleAdjustQuantity(service.id, 1)}
                                 disabled={submitting}
                                 aria-label={`Increase ${service.name} quantity`}
-                                className="btn-apple-blue flex h-8 w-8 items-center justify-center rounded-lg disabled:opacity-50"
+                                className="btn-apple-blue flex h-8 w-8 items-center justify-center rounded-xl active:scale-[0.97] disabled:opacity-50"
                               >
                                 <Plus className="h-3.5 w-3.5" />
                               </button>
@@ -813,7 +813,7 @@ export default function CustomerBookingPage() {
                               type="button"
                               onClick={() => handleAddToCart(service)}
                               disabled={submitting}
-                              className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold disabled:opacity-50"
+                              className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold active:scale-[0.97] disabled:opacity-50"
                             >
                               <Plus className="h-3.5 w-3.5" />
                               Add to Cart
@@ -833,18 +833,18 @@ export default function CustomerBookingPage() {
             <aside
               id="booking-cart"
               aria-label="Booking Summary and Checkout"
-              className="glass-panel min-w-0 rounded-[24px] p-5 sm:p-6 lg:sticky lg:top-24 lg:col-span-5 xl:col-span-4"
+              className="glass-panel min-w-0 rounded-3xl p-5 sm:p-6 lg:sticky lg:top-24 lg:col-span-5 xl:col-span-4"
             >
               <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3]">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF]">
                     <ShoppingBag className="h-5 w-5" />
                   </div>
                   <div>
                     <h2 className="font-display text-base font-bold tracking-tight text-[#1D1D1F]">
                       Booking Summary
                     </h2>
-                    <p className="text-xs text-[#6E6E73]">
+                    <p className="text-xs text-[#6E6E73] tabular-nums">
                       {cart.length === 0
                         ? 'No services selected yet'
                         : `${cart.length} ${cart.length === 1 ? 'service' : 'services'} in cart`}
@@ -857,7 +857,7 @@ export default function CustomerBookingPage() {
                     type="button"
                     disabled={submitting}
                     onClick={handleClearCart}
-                    className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                    className="rounded-xl px-2.5 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 active:scale-[0.97] disabled:opacity-50"
                   >
                     Clear all
                   </button>
@@ -908,14 +908,14 @@ export default function CustomerBookingPage() {
                               : { opacity: 0, x: -16, scale: 0.96 }
                           }
                           transition={SPRING_SNAPPY}
-                          className="rounded-2xl border border-white/90 bg-white/75 p-3.5 shadow-[0_4px_14px_rgba(15,23,42,0.04)]"
+                          className="rounded-2xl border border-white/70 bg-white/75 p-3.5 shadow-[0_4px_14px_rgba(15,23,42,0.04)]"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <p className="break-words text-sm font-semibold text-[#1D1D1F]">
                                 {item.service.name}
                               </p>
-                              <p className="mt-0.5 font-mono text-xs text-[#6E6E73]">
+                              <p className="mt-0.5 font-sans text-xs text-[#6E6E73] tabular-nums">
                                 {formatPHP(item.service.price_per_unit)} {unitMeta.perUnit}
                               </p>
                             </div>
@@ -925,7 +925,7 @@ export default function CustomerBookingPage() {
                               disabled={submitting}
                               onClick={() => handleRemoveFromCart(item.service.id)}
                               aria-label={`Remove ${item.service.name} from cart`}
-                              className="shrink-0 rounded-lg p-1.5 text-[#6E6E73] transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                              className="shrink-0 rounded-xl p-1.5 text-[#6E6E73] transition hover:bg-rose-50 hover:text-rose-600 active:scale-[0.97] disabled:opacity-50"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -938,7 +938,7 @@ export default function CustomerBookingPage() {
                                 disabled={submitting}
                                 onClick={() => handleAdjustQuantity(item.service.id, -1)}
                                 aria-label={`Decrease ${item.service.name}`}
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-[#1D1D1F] shadow-2xs transition hover:bg-slate-50 active:scale-95 disabled:opacity-50"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-[#1D1D1F] shadow-2xs transition hover:bg-slate-50 active:scale-[0.97] disabled:opacity-50"
                               >
                                 <Minus className="h-3.5 w-3.5" />
                               </button>
@@ -956,9 +956,9 @@ export default function CustomerBookingPage() {
                                   }
                                   onBlur={() => handleQuantityBlur(item.service.id)}
                                   aria-label={`${item.service.name} quantity in ${unitMeta.short}`}
-                                  className={`w-24 rounded-lg border bg-white py-1.5 pr-8 pl-2.5 font-mono text-xs font-semibold text-[#1D1D1F] transition focus:ring-2 focus:outline-none ${
+                                  className={`w-24 rounded-xl border bg-white py-1.5 pr-8 pl-2.5 font-sans text-xs font-semibold text-[#1D1D1F] tabular-nums transition focus:ring-2 focus:outline-none ${
                                     qtyValidation.valid
-                                      ? 'border-slate-200/90 focus:border-[#0071E3] focus:ring-[#0071E3]/25'
+                                      ? 'border-slate-200/90 focus:border-[#007AFF] focus:ring-[#007AFF]/25'
                                       : 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
                                   }`}
                                 />
@@ -972,13 +972,13 @@ export default function CustomerBookingPage() {
                                 disabled={submitting}
                                 onClick={() => handleAdjustQuantity(item.service.id, 1)}
                                 aria-label={`Increase ${item.service.name}`}
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-[#1D1D1F] shadow-2xs transition hover:bg-slate-50 active:scale-95 disabled:opacity-50"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-[#1D1D1F] shadow-2xs transition hover:bg-slate-50 active:scale-[0.97] disabled:opacity-50"
                               >
                                 <Plus className="h-3.5 w-3.5" />
                               </button>
                             </div>
 
-                            <p className="font-mono text-sm font-bold text-[#1D1D1F]">
+                            <p className="font-sans text-sm font-bold tracking-tight text-[#1D1D1F] tabular-nums">
                               {formatPHP(lineSubtotal)}
                             </p>
                           </div>
@@ -1008,7 +1008,7 @@ export default function CustomerBookingPage() {
                 {submitError && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-xl border border-rose-200/90 bg-rose-50/90 px-3.5 py-2.5 text-xs leading-relaxed text-rose-700"
+                    className="flex items-start gap-2 rounded-2xl border border-rose-200/90 bg-rose-50/90 px-3.5 py-2.5 text-xs leading-relaxed text-rose-700"
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                     <span>{submitError}</span>
@@ -1026,9 +1026,9 @@ export default function CustomerBookingPage() {
                       disabled={submitting}
                       onClick={() => handleServiceModeChange('pickup_delivery')}
                       aria-pressed={serviceMode === 'pickup_delivery'}
-                      className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2.5 text-[11px] font-semibold transition-all sm:gap-1.5 sm:px-2.5 sm:text-xs ${
+                      className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2.5 text-[11px] font-semibold transition-all active:scale-[0.97] sm:gap-1.5 sm:px-2.5 sm:text-xs ${
                         serviceMode === 'pickup_delivery'
-                          ? 'bg-white text-[#0071E3] shadow-[0_4px_12px_rgba(15,23,42,0.08)]'
+                          ? 'bg-white text-[#007AFF] shadow-[0_4px_12px_rgba(15,23,42,0.08)]'
                           : 'text-[#3A3A3C] hover:text-[#1D1D1F]'
                       }`}
                     >
@@ -1041,9 +1041,9 @@ export default function CustomerBookingPage() {
                       disabled={submitting}
                       onClick={() => handleServiceModeChange('walk_in')}
                       aria-pressed={serviceMode === 'walk_in'}
-                      className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2.5 text-[11px] font-semibold transition-all sm:gap-1.5 sm:px-2.5 sm:text-xs ${
+                      className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2.5 text-[11px] font-semibold transition-all active:scale-[0.97] sm:gap-1.5 sm:px-2.5 sm:text-xs ${
                         serviceMode === 'walk_in'
-                          ? 'bg-white text-[#0071E3] shadow-[0_4px_12px_rgba(15,23,42,0.08)]'
+                          ? 'bg-white text-[#007AFF] shadow-[0_4px_12px_rgba(15,23,42,0.08)]'
                           : 'text-[#3A3A3C] hover:text-[#1D1D1F]'
                       }`}
                     >
@@ -1070,7 +1070,7 @@ export default function CustomerBookingPage() {
                             htmlFor="booking-pickup-address"
                             className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
                           >
-                            <MapPin className="h-3.5 w-3.5 text-[#0071E3]" />
+                            <MapPin className="h-3.5 w-3.5 text-[#007AFF]" />
                             Pick-Up Address <span className="text-rose-500">*</span>
                           </label>
                           {profile?.default_address?.trim() ? (
@@ -1082,7 +1082,7 @@ export default function CustomerBookingPage() {
                                   setPickupAddress(profile.default_address ?? '');
                                   hasEditedAddressRef.current = false;
                                 }}
-                                className="text-xs font-semibold text-[#0071E3] transition hover:text-[#005BB5]"
+                                className="text-xs font-semibold text-[#007AFF] transition hover:text-[#0066D6] active:scale-[0.97]"
                               >
                                 Use saved default
                               </button>
@@ -1091,7 +1091,7 @@ export default function CustomerBookingPage() {
                             <Link
                               to="/profile"
                               state={{ from: '/customer/book' }}
-                              className="text-xs font-semibold text-[#0071E3] transition hover:text-[#005BB5]"
+                              className="text-xs font-semibold text-[#007AFF] transition hover:text-[#0066D6]"
                             >
                               Set Default Address &rarr;
                             </Link>
@@ -1108,7 +1108,7 @@ export default function CustomerBookingPage() {
                             setPickupAddress(e.target.value);
                           }}
                           placeholder="House/Unit No., Street, Barangay, City, Landmark"
-                          className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3.5 py-2.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                          className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3.5 py-2.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 focus:outline-none"
                         />
                       </div>
 
@@ -1119,7 +1119,7 @@ export default function CustomerBookingPage() {
                             htmlFor="booking-pickup-date"
                             className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
                           >
-                            <Calendar className="h-3.5 w-3.5 text-[#0071E3]" />
+                            <Calendar className="h-3.5 w-3.5 text-[#007AFF]" />
                             Pick-Up Date <span className="text-rose-500">*</span>
                           </label>
                           <input
@@ -1130,7 +1130,7 @@ export default function CustomerBookingPage() {
                             disabled={submitting}
                             value={pickupDate}
                             onChange={(e) => setPickupDate(e.target.value)}
-                            className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-sm text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                            className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-sm text-[#1D1D1F] tabular-nums transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 focus:outline-none"
                           />
                         </div>
 
@@ -1139,7 +1139,7 @@ export default function CustomerBookingPage() {
                             htmlFor="booking-preferred-time"
                             className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
                           >
-                            <Clock className="h-3.5 w-3.5 text-[#0071E3]" />
+                            <Clock className="h-3.5 w-3.5 text-[#007AFF]" />
                             Preferred Time
                           </label>
                           <input
@@ -1148,7 +1148,7 @@ export default function CustomerBookingPage() {
                             disabled={submitting}
                             value={preferredTime}
                             onChange={(e) => setPreferredTime(e.target.value)}
-                            className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-sm text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                            className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-sm text-[#1D1D1F] tabular-nums transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1162,8 +1162,8 @@ export default function CustomerBookingPage() {
                       transition={{ duration: 0.2, ease: APPLE_EASE }}
                       className="space-y-3.5"
                     >
-                      <div className="flex items-start gap-2.5 rounded-2xl border border-[#0071E3]/15 bg-[#0071E3]/[0.06] px-3.5 py-3 text-xs leading-relaxed text-[#3A3A3C]">
-                        <Store className="mt-0.5 h-4 w-4 shrink-0 text-[#0071E3]" />
+                      <div className="flex items-start gap-2.5 rounded-2xl border border-[#007AFF]/15 bg-[#007AFF]/[0.06] px-3.5 py-3 text-xs leading-relaxed text-[#3A3A3C]">
+                        <Store className="mt-0.5 h-4 w-4 shrink-0 text-[#007AFF]" />
                         <span>
                           Drop off your garments directly at the{' '}
                           <strong className="font-semibold text-[#1D1D1F]">
@@ -1180,7 +1180,7 @@ export default function CustomerBookingPage() {
                             htmlFor="booking-pickup-date"
                             className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
                           >
-                            <Calendar className="h-3.5 w-3.5 text-[#0071E3]" />
+                            <Calendar className="h-3.5 w-3.5 text-[#007AFF]" />
                             Drop-Off Date <span className="text-rose-500">*</span>
                           </label>
                           <input
@@ -1191,7 +1191,7 @@ export default function CustomerBookingPage() {
                             disabled={submitting}
                             value={pickupDate}
                             onChange={(e) => setPickupDate(e.target.value)}
-                            className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-sm text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                            className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-sm text-[#1D1D1F] tabular-nums transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 focus:outline-none"
                           />
                         </div>
 
@@ -1200,7 +1200,7 @@ export default function CustomerBookingPage() {
                             htmlFor="booking-preferred-time"
                             className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
                           >
-                            <Clock className="h-3.5 w-3.5 text-[#0071E3]" />
+                            <Clock className="h-3.5 w-3.5 text-[#007AFF]" />
                             Preferred Time
                           </label>
                           <input
@@ -1209,7 +1209,7 @@ export default function CustomerBookingPage() {
                             disabled={submitting}
                             value={preferredTime}
                             onChange={(e) => setPreferredTime(e.target.value)}
-                            className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-sm text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                            className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-sm text-[#1D1D1F] tabular-nums transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1228,16 +1228,16 @@ export default function CustomerBookingPage() {
                       disabled={submitting}
                       onClick={() => setPaymentMethod('cod')}
                       aria-pressed={paymentMethod === 'cod'}
-                      className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-3 text-left transition-all ${
+                      className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-3 text-left transition-all active:scale-[0.97] ${
                         paymentMethod === 'cod'
-                          ? 'border-[#0071E3] bg-[#0071E3]/[0.08] ring-2 ring-[#0071E3]/20'
+                          ? 'border-[#007AFF] bg-[#007AFF]/[0.08] ring-2 ring-[#007AFF]/20'
                           : 'border-slate-200/85 bg-white/80 hover:bg-white'
                       }`}
                     >
                       <div
                         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                           paymentMethod === 'cod'
-                            ? 'bg-[#0071E3] text-white'
+                            ? 'bg-[#007AFF] text-white'
                             : 'bg-slate-100 text-[#6E6E73]'
                         }`}
                       >
@@ -1258,16 +1258,16 @@ export default function CustomerBookingPage() {
                       disabled={submitting}
                       onClick={() => setPaymentMethod('gcash')}
                       aria-pressed={paymentMethod === 'gcash'}
-                      className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-3 text-left transition-all ${
+                      className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-3 text-left transition-all active:scale-[0.97] ${
                         paymentMethod === 'gcash'
-                          ? 'border-[#0071E3] bg-[#0071E3]/[0.08] ring-2 ring-[#0071E3]/20'
+                          ? 'border-[#007AFF] bg-[#007AFF]/[0.08] ring-2 ring-[#007AFF]/20'
                           : 'border-slate-200/85 bg-white/80 hover:bg-white'
                       }`}
                     >
                       <div
                         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                           paymentMethod === 'gcash'
-                            ? 'bg-[#0071E3] text-white'
+                            ? 'bg-[#007AFF] text-white'
                             : 'bg-slate-100 text-[#6E6E73]'
                         }`}
                       >
@@ -1289,7 +1289,7 @@ export default function CustomerBookingPage() {
                     htmlFor="booking-care-notes"
                     className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
                   >
-                    <FileText className="h-3.5 w-3.5 text-[#0071E3]" />
+                    <FileText className="h-3.5 w-3.5 text-[#007AFF]" />
                     Care Notes{' '}
                     <span className="font-normal normal-case text-[#6E6E73]">(optional)</span>
                   </label>
@@ -1301,22 +1301,22 @@ export default function CustomerBookingPage() {
                     value={careNotes}
                     onChange={(e) => setCareNotes(e.target.value)}
                     placeholder="e.g., Separate white shirts, low-heat dry, delicate fabric..."
-                    className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3.5 py-2.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                    className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3.5 py-2.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 focus:outline-none"
                   />
                 </div>
 
                 {/* Live Grand Total Row */}
-                <div className="rounded-2xl border border-white/90 bg-white/80 px-4 py-3.5 shadow-[0_4px_14px_rgba(15,23,42,0.04)]">
+                <div className="rounded-2xl border border-white/70 bg-white/80 px-4 py-3.5 shadow-[0_4px_14px_rgba(15,23,42,0.04)]">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <span className="block text-xs font-semibold text-[#3A3A3C]">
                         Estimated Grand Total
                       </span>
-                      <span className="text-[11px] text-[#6E6E73]">
+                      <span className="text-[11px] text-[#6E6E73] tabular-nums">
                         {cart.length} {cart.length === 1 ? 'line item' : 'line items'}
                       </span>
                     </div>
-                    <span className="font-mono text-xl font-extrabold tracking-tight text-[#1D1D1F]">
+                    <span className="font-sans text-xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums">
                       {formatPHP(grandTotal)}
                     </span>
                   </div>
@@ -1326,7 +1326,7 @@ export default function CustomerBookingPage() {
                 <button
                   type="submit"
                   disabled={submitting || Boolean(submitSuccess) || cart.length === 0}
-                  className="btn-apple-blue flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                  className="btn-apple-blue flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-semibold active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? (
                     <>
@@ -1337,7 +1337,7 @@ export default function CustomerBookingPage() {
                     <>
                       <span>Confirm Booking</span>
                       {cart.length > 0 && (
-                        <span className="font-mono text-xs opacity-95">
+                        <span className="font-sans text-xs tabular-nums opacity-95">
                           &middot; {formatPHP(grandTotal)}
                         </span>
                       )}
@@ -1360,18 +1360,18 @@ export default function CustomerBookingPage() {
             transition={SPRING_SNAPPY}
             className="fixed inset-x-3 bottom-3 z-30 lg:hidden"
           >
-            <div className="glass-panel flex items-center justify-between gap-3 rounded-2xl px-4 py-3 shadow-[0_14px_36px_rgba(15,23,42,0.14)]">
+            <div className="glass-panel flex items-center justify-between gap-3 rounded-3xl px-4 py-3 shadow-[0_14px_36px_rgba(15,23,42,0.14)]">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-[#6E6E73]">
+                <p className="text-[11px] font-semibold text-[#6E6E73] tabular-nums">
                   {cart.length} {cart.length === 1 ? 'service' : 'services'} selected
                 </p>
-                <p className="truncate font-mono text-base font-extrabold text-[#1D1D1F]">
+                <p className="truncate font-sans text-base font-extrabold tracking-tight text-[#1D1D1F] tabular-nums">
                   {formatPHP(grandTotal)}
                 </p>
               </div>
               <a
                 href="#booking-cart"
-                className="btn-apple-blue inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
+                className="btn-apple-blue inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold active:scale-[0.97]"
               >
                 <ShoppingBag className="h-4 w-4" />
                 Review &amp; Checkout

@@ -18,6 +18,12 @@ export const SPRING_SOFT: Transition = {
   mass: 1,
 };
 
+export const SPRING_SCROLL_WASHER = {
+  stiffness: 180,
+  damping: 28,
+  mass: 0.9,
+} as const;
+
 export const STAGGER_CONTAINER: Variants = {
   hidden: { opacity: 0 },
   visible: {

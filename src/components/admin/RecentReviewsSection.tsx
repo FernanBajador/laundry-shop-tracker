@@ -32,7 +32,7 @@ export default function RecentReviewsSection({
   return (
     <section
       aria-label="Recent Customer Reviews"
-      className="glass-panel mt-6 min-w-0 rounded-[24px] p-5 sm:p-6"
+      className="glass-panel mt-6 min-w-0 rounded-3xl p-5 sm:p-6"
     >
       {/* Header + Shop Rating Summary */}
       <div className="flex flex-col gap-4 border-b border-slate-200/70 pb-4 sm:flex-row sm:items-center sm:justify-between">
@@ -57,10 +57,10 @@ export default function RecentReviewsSection({
               rating={hasReviews ? averageRating : 0}
               size="md"
             />
-            <span className="font-mono text-base font-extrabold text-[#1D1D1F]">
+            <span className="font-sans text-base font-extrabold tracking-tight text-[#1D1D1F] tabular-nums">
               {hasReviews ? averageRating.toFixed(2) : '—'}
             </span>
-            <span className="font-mono text-xs font-medium text-[#6E6E73]">
+            <span className="font-sans text-xs font-medium text-[#6E6E73] tabular-nums">
               / 5
             </span>
           </div>
@@ -70,7 +70,7 @@ export default function RecentReviewsSection({
             className="hidden h-4 w-px bg-amber-200 sm:inline-block"
           />
 
-          <span className="inline-flex items-center rounded-full bg-white/90 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-800 ring-1 ring-inset ring-amber-300/70">
+          <span className="inline-flex items-center rounded-full bg-white/90 px-2.5 py-0.5 font-sans text-xs font-bold text-amber-800 tabular-nums ring-1 ring-inset ring-amber-300/70">
             {totalReviewCount}{' '}
             {totalReviewCount === 1 ? 'review' : 'reviews'}
           </span>
@@ -80,11 +80,11 @@ export default function RecentReviewsSection({
       {/* Body */}
       {loading ? (
         <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
-          <CardSkeleton className="rounded-[20px]" />
-          <CardSkeleton className="rounded-[20px]" />
+          <CardSkeleton className="rounded-2xl" />
+          <CardSkeleton className="rounded-2xl" />
         </div>
       ) : reviews.length === 0 ? (
-        <div className="mt-5 rounded-[20px] border border-dashed border-slate-300/80 bg-white/55 px-4 py-12 text-center">
+        <div className="mt-5 rounded-2xl border border-dashed border-slate-300/80 bg-white/55 px-4 py-12 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-200/70 text-[#6E6E73]">
             <MessageSquareText className="h-5 w-5" />
           </div>
@@ -104,14 +104,14 @@ export default function RecentReviewsSection({
             return (
               <article
                 key={review.id}
-                className="flex min-w-0 flex-col justify-between rounded-[20px] border border-slate-200/75 bg-white/75 p-4 transition hover:border-slate-300/85 hover:bg-white sm:p-5"
+                className="flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200/75 bg-white/75 p-4 transition hover:border-slate-300/85 hover:bg-white sm:p-5"
               >
                 <div className="min-w-0">
                   {/* Top Row: Order Code & Star Rating */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link
                       to={`/orders/${review.order_id}`}
-                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs transition hover:border-[#0071E3]/35 hover:text-[#0071E3]"
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs transition hover:border-[#007AFF]/35 hover:text-[#007AFF] active:scale-[0.97]"
                     >
                       {review.trackingCode}
                       <ArrowUpRight className="h-3 w-3" />
@@ -119,7 +119,7 @@ export default function RecentReviewsSection({
 
                     <div className="flex items-center gap-1.5">
                       <StarRatingDisplay rating={review.rating} size="sm" />
-                      <span className="font-mono text-xs font-bold text-[#1D1D1F]">
+                      <span className="font-sans text-xs font-bold text-[#1D1D1F] tabular-nums">
                         {review.rating}/5
                       </span>
                       {ratingLabel && (
@@ -149,12 +149,12 @@ export default function RecentReviewsSection({
 
                 {/* Footer: Timestamp & Order Link */}
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3 text-[11px] text-[#6E6E73]">
-                  <time dateTime={review.created_at} className="font-mono">
+                  <time dateTime={review.created_at} className="font-sans tabular-nums">
                     {formatDateTime(review.created_at)}
                   </time>
                   <Link
                     to={`/orders/${review.order_id}`}
-                    className="font-semibold text-[#0071E3] transition hover:text-[#005BB5]"
+                    className="font-semibold text-[#007AFF] transition hover:text-[#0066D6] active:scale-[0.97]"
                   >
                     View order &rarr;
                   </Link>

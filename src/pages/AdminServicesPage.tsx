@@ -426,7 +426,7 @@ export default function AdminServicesPage() {
     : { y: -3, transition: SPRING_SNAPPY };
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F5F5F7] pb-16 text-[#1D1D1F]">
+    <div className="min-h-screen overflow-x-clip bg-transparent pb-16 text-[#1D1D1F]">
       <Navbar />
 
       <PageTransition>
@@ -435,7 +435,7 @@ export default function AdminServicesPage() {
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <span className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1D1D1F]">
-                <Sparkles className="h-3.5 w-3.5 text-[#0071E3]" />
+                <Sparkles className="h-3.5 w-3.5 text-[#007AFF]" />
                 Catalog Management
               </span>
               <h1 className="font-display mt-3 text-3xl font-extrabold tracking-[-0.03em] text-[#1D1D1F] sm:text-4xl">
@@ -447,13 +447,13 @@ export default function AdminServicesPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={openCreateCategoryModal}
-                className="glass-pill inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition hover:bg-white"
+                className="glass-pill inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97]"
               >
-                <Plus className="h-4 w-4 text-[#0071E3]" />
+                <Plus className="h-4 w-4 text-[#007AFF]" />
                 New Category
               </button>
 
@@ -461,7 +461,7 @@ export default function AdminServicesPage() {
                 type="button"
                 onClick={openCreateServiceModal}
                 disabled={categories.length === 0}
-                className="btn-apple-blue inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn-apple-blue inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-semibold active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Plus className="h-4 w-4" />
                 Add Service
@@ -474,18 +474,18 @@ export default function AdminServicesPage() {
           ==================================================================== */}
           <section
             aria-label="Service Categories"
-            className="glass-panel mt-7 rounded-[24px] p-5 sm:p-6"
+            className="glass-panel mt-7 rounded-3xl p-5 sm:p-6"
           >
             <div className="flex flex-col gap-3 border-b border-slate-200/70 pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/12 text-[#0071E3]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#007AFF]/12 text-[#007AFF]">
                   <FolderKanban className="h-5 w-5" />
                 </div>
                 <div>
                   <h2 className="font-display text-base font-bold tracking-tight text-[#1D1D1F]">
                     Service Categories
                   </h2>
-                  <p className="mt-0.5 text-xs text-[#6E6E73]">
+                  <p className="mt-0.5 text-xs text-[#6E6E73] tabular-nums">
                     {loadingCategories
                       ? 'Loading categories...'
                       : `${categories.length} ${categories.length === 1 ? 'category' : 'categories'} configured`}
@@ -496,7 +496,7 @@ export default function AdminServicesPage() {
               <button
                 type="button"
                 onClick={openCreateCategoryModal}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#0071E3]/25 bg-[#0071E3]/[0.08] px-3.5 py-2 text-xs font-semibold text-[#0071E3] transition hover:bg-[#0071E3]/15"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#007AFF]/25 bg-[#007AFF]/[0.08] px-3.5 py-2 text-xs font-semibold text-[#007AFF] transition-all hover:bg-[#007AFF]/15 active:scale-[0.97]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 New Category
@@ -504,13 +504,13 @@ export default function AdminServicesPage() {
             </div>
 
             {loadingCategories ? (
-              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 {Array.from({ length: 4 }).map((_, idx) => (
-                  <CardSkeleton key={idx} className="rounded-[20px]" />
+                  <CardSkeleton key={idx} className="rounded-2xl" />
                 ))}
               </div>
             ) : categories.length === 0 ? (
-              <div className="mt-5 rounded-[20px] border border-dashed border-slate-300/80 bg-white/55 px-4 py-10 text-center">
+              <div className="mt-5 rounded-2xl border border-dashed border-slate-300/80 bg-white/55 px-4 py-10 text-center">
                 <p className="font-display text-sm font-bold text-[#1D1D1F]">
                   No service categories yet.
                 </p>
@@ -519,18 +519,18 @@ export default function AdminServicesPage() {
                 </p>
               </div>
             ) : (
-              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 {categories.map((category) => (
                   <article
                     key={category.id}
-                    className="flex flex-col justify-between rounded-[20px] border border-slate-200/80 bg-white/80 p-4 transition hover:border-slate-300/90 hover:bg-white sm:p-5"
+                    className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/80 p-4 transition hover:border-slate-300/90 hover:bg-white sm:p-5"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <h3 className="font-display min-w-0 break-words text-sm font-bold text-[#1D1D1F]">
                           {category.name}
                         </h3>
-                        <span className="shrink-0 rounded-full bg-[#0071E3]/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#0071E3]">
+                        <span className="shrink-0 rounded-full bg-[#007AFF]/10 px-2.5 py-0.5 font-sans text-[11px] font-bold text-[#007AFF] tabular-nums">
                           {category.serviceCount}{' '}
                           <span className="font-sans font-semibold">
                             {category.serviceCount === 1
@@ -548,15 +548,15 @@ export default function AdminServicesPage() {
                       <button
                         type="button"
                         onClick={() => openEditCategoryModal(category)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1D1D1F] transition hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1D1D1F] transition-all hover:bg-slate-50 active:scale-[0.97]"
                       >
-                        <Pencil className="h-3.5 w-3.5 text-[#0071E3]" />
+                        <Pencil className="h-3.5 w-3.5 text-[#007AFF]" />
                         Edit
                       </button>
                       <button
                         type="button"
                         onClick={() => setDeletingCategory(category)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition-all hover:bg-rose-50 active:scale-[0.97]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Delete
@@ -571,19 +571,19 @@ export default function AdminServicesPage() {
           {/* ====================================================================
               SECTION 2: Services & Pricing Catalog
           ==================================================================== */}
-          <section aria-label="Services and Pricing Catalog" className="mt-7">
+          <section aria-label="Services and Pricing Catalog" className="mt-6">
             {/* Frosted Filter Toolbar */}
-            <div className="glass-panel rounded-[20px] p-4 sm:p-5">
+            <div className="glass-panel rounded-3xl p-4 sm:p-5">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/12 text-[#0071E3]">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#007AFF]/12 text-[#007AFF]">
                     <Tag className="h-5 w-5" />
                   </div>
                   <div>
                     <h2 className="font-display text-base font-bold tracking-tight text-[#1D1D1F]">
                       Services &amp; Pricing Catalog
                     </h2>
-                    <p className="mt-0.5 text-xs text-[#6E6E73]">
+                    <p className="mt-0.5 text-xs text-[#6E6E73] tabular-nums">
                       {loadingServices
                         ? 'Querying services...'
                         : `Showing ${services.length} ${services.length === 1 ? 'service' : 'services'}`}
@@ -600,7 +600,7 @@ export default function AdminServicesPage() {
                       onChange={(e) => setSearchInput(e.target.value)}
                       placeholder="Search services by name..."
                       aria-label="Search services by name"
-                      className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-3.5 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                      className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-3.5 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none"
                     />
                   </div>
 
@@ -610,7 +610,7 @@ export default function AdminServicesPage() {
                       value={selectedCategoryId}
                       onChange={(e) => setSelectedCategoryId(e.target.value)}
                       aria-label="Filter by service category"
-                      className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-7 pl-10 text-sm font-medium text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                      className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-7 pl-10 text-sm font-medium text-[#1D1D1F] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none"
                     >
                       <option value="">All Categories</option>
                       {categories.map((cat) => (
@@ -628,7 +628,7 @@ export default function AdminServicesPage() {
                         setSearchInput('');
                         setSelectedCategoryId('');
                       }}
-                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 text-xs font-semibold text-[#1D1D1F] transition hover:bg-white"
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 text-xs font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97]"
                     >
                       <X className="h-3.5 w-3.5" />
                       Reset
@@ -639,16 +639,16 @@ export default function AdminServicesPage() {
             </div>
 
             {/* Services Cards Grid */}
-            <div className="mt-5">
+            <div className="mt-6">
               {loadingServices ? (
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                   {Array.from({ length: 6 }).map((_, idx) => (
-                    <CardSkeleton key={idx} className="rounded-[22px]" />
+                    <CardSkeleton key={idx} className="rounded-3xl" />
                   ))}
                 </div>
               ) : services.length === 0 ? (
-                <div className="glass-panel rounded-[24px] px-6 py-14 text-center">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3]">
+                <div className="glass-panel rounded-3xl px-6 py-14 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF]">
                     <Tag className="h-5 w-5" />
                   </div>
                   <p className="font-display mt-3.5 text-base font-bold text-[#1D1D1F]">
@@ -678,12 +678,12 @@ export default function AdminServicesPage() {
                         key={service.id}
                         variants={FADE_UP_ITEM}
                         whileHover={hoverLift}
-                        className="glass-panel flex flex-col justify-between rounded-[22px] p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
+                        className="glass-panel flex flex-col justify-between rounded-3xl p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
                       >
                         <div>
                           {/* Top Row: Category Pill + Status Badge */}
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="inline-flex items-center rounded-full bg-[#0071E3]/10 px-2.5 py-1 text-xs font-semibold text-[#0071E3]">
+                            <span className="inline-flex items-center rounded-full bg-[#007AFF]/10 px-2.5 py-1 text-xs font-semibold text-[#007AFF]">
                               {service.categoryName}
                             </span>
 
@@ -714,12 +714,12 @@ export default function AdminServicesPage() {
                             {service.name}
                           </h3>
 
-                          {/* Rate Display in JetBrains Mono */}
+                          {/* Rate Display in Clean Tabular Sans */}
                           <div className="mt-3 flex items-baseline gap-2">
-                            <span className="font-mono text-2xl font-extrabold tracking-tight text-[#1D1D1F]">
+                            <span className="font-sans text-2xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums">
                               {formatPHP(service.price_per_unit)}
                             </span>
-                            <span className="rounded-lg bg-white/85 px-2 py-0.5 font-mono text-xs font-semibold text-[#6E6E73] ring-1 ring-slate-200/80">
+                            <span className="rounded-xl bg-white/85 px-2.5 py-0.5 font-sans text-xs font-semibold text-[#6E6E73] ring-1 ring-slate-200/80">
                               {UNIT_LABEL[service.unit_type]}
                             </span>
                           </div>
@@ -737,9 +737,9 @@ export default function AdminServicesPage() {
                               onClick={() =>
                                 void handleToggleServiceActive(service)
                               }
-                              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:ring-2 focus:ring-[#0071E3]/35 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
+                              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-all focus:ring-2 focus:ring-[#007AFF]/35 focus:outline-none active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 ${
                                 service.is_active
-                                  ? 'bg-[#0071E3]'
+                                  ? 'bg-[#007AFF]'
                                   : 'bg-slate-300'
                               }`}
                             >
@@ -760,15 +760,15 @@ export default function AdminServicesPage() {
                             <button
                               type="button"
                               onClick={() => openEditServiceModal(service)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#1D1D1F] transition hover:bg-white"
+                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97]"
                             >
-                              <Pencil className="h-3.5 w-3.5 text-[#0071E3]" />
+                              <Pencil className="h-3.5 w-3.5 text-[#007AFF]" />
                               Edit
                             </button>
                             <button
                               type="button"
                               onClick={() => setDeletingService(service)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-rose-600 transition-all hover:bg-rose-50 active:scale-[0.97]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               Delete

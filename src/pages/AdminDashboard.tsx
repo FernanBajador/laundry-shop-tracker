@@ -307,7 +307,7 @@ export default function AdminDashboard() {
     : { y: -3, transition: SPRING_SNAPPY };
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F5F5F7] pb-16 text-[#1D1D1F]">
+    <div className="min-h-screen overflow-x-clip bg-transparent pb-16 text-[#1D1D1F]">
       <Navbar />
 
       <PageTransition>
@@ -316,21 +316,23 @@ export default function AdminDashboard() {
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1D1D1F]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#0071E3]" />
-                  Admin Operations
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
-                    fetchError
-                      ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/20'
-                      : 'bg-emerald-50/90 text-emerald-700 ring-1 ring-emerald-600/20'
-                  }`}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span className="truncate">
-                    {profile?.full_name || user?.email || 'Admin'} &middot;{' '}
-                    {fetchError ? 'Sync Error' : 'Live Connected'}
+                <span className="glass-pill inline-flex max-w-full items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1D1D1F]">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
+                  <span className="shrink-0">Admin Overview</span>
+                  <span
+                    aria-hidden="true"
+                    className="h-3 w-px shrink-0 bg-slate-300/80"
+                  />
+                  <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-[#3A3A3C]">
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        fetchError ? 'bg-rose-500' : 'bg-[#10B981]'
+                      }`}
+                    />
+                    <span className="truncate">
+                      {profile?.full_name || user?.email || 'Admin'} &middot;{' '}
+                      {fetchError ? 'Sync Error' : 'Live Connected'}
+                    </span>
                   </span>
                 </span>
               </div>
@@ -339,40 +341,40 @@ export default function AdminDashboard() {
                 Shop Operations Dashboard
               </h1>
               <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#3A3A3C] sm:text-[15px]">
-                Executive overview of live laundry throughput, active pick-ups,
-                completed revenue, and verified customer satisfaction.
+                Real-time shop KPIs, live order pipeline breakdown, and active
+                queue shortcuts.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => void handleRefresh()}
                 disabled={loading || refreshing}
-                className="glass-pill inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+                className="glass-pill inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading || refreshing ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#007AFF]" />
                 ) : (
-                  <RefreshCw className="h-4 w-4 text-[#0071E3]" />
+                  <RefreshCw className="h-4 w-4 text-[#007AFF]" />
                 )}
                 Refresh
               </button>
 
               <Link
                 to="/admin/orders"
-                className="btn-apple-blue inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-semibold"
+                className="btn-apple-blue inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-semibold active:scale-[0.97]"
               >
                 <ClipboardList className="h-4 w-4" />
-                Manage Order Queue
+                Order Queue
               </Link>
 
               <Link
                 to="/admin/services"
-                className="glass-pill inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition hover:bg-white"
+                className="glass-pill inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97]"
               >
-                <Sparkles className="h-4 w-4 text-[#0071E3]" />
-                Manage Services
+                <Sparkles className="h-4 w-4 text-[#007AFF]" />
+                Services
               </Link>
             </div>
           </div>
@@ -381,7 +383,7 @@ export default function AdminDashboard() {
           {fetchError && (
             <div
               role="alert"
-              className="glass-panel mt-6 flex flex-col items-start justify-between gap-3 rounded-2xl border-rose-200/90 px-4 py-3.5 text-sm text-rose-800 sm:flex-row sm:items-center"
+              className="glass-panel mt-6 flex flex-col items-start justify-between gap-3 rounded-3xl border-rose-200/90 px-5 py-3.5 text-sm text-rose-800 sm:flex-row sm:items-center"
             >
               <div className="flex items-start gap-2.5">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
@@ -390,7 +392,7 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => void handleRefresh()}
-                className="shrink-0 rounded-xl border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 shadow-2xs transition hover:bg-rose-50"
+                className="shrink-0 rounded-xl border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 shadow-2xs transition hover:bg-rose-50 active:scale-[0.97]"
               >
                 Retry
               </button>
@@ -402,9 +404,9 @@ export default function AdminDashboard() {
           ================================================================ */}
           <section aria-label="Live KPI Summary" className="mt-7">
             {loading ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 {Array.from({ length: 8 }).map((_, idx) => (
-                  <StatSkeleton key={idx} className="rounded-[22px] p-6" />
+                  <StatSkeleton key={idx} className="rounded-3xl p-6" />
                 ))}
               </div>
             ) : (
@@ -412,36 +414,38 @@ export default function AdminDashboard() {
                 variants={STAGGER_CONTAINER}
                 initial="hidden"
                 animate="visible"
-                className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4"
+                className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"
               >
                 {/* 1. total_completed_revenue */}
-                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift}>
+                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift} className="h-full">
                   <Link
                     to="/admin/orders?status=completed"
-                    className="glass-panel group block h-full rounded-[22px] p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
+                    className="glass-panel group flex h-full flex-col justify-between rounded-3xl p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
                         Completed Revenue
                       </span>
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#10B981]/12 text-[#10B981]">
                         <Banknote className="h-5 w-5" />
                       </div>
                     </div>
-                    <p className="mt-4 truncate font-mono text-2xl font-extrabold tracking-tight text-emerald-700 sm:text-[28px]">
-                      {formatPHP(summary.total_completed_revenue)}
-                    </p>
-                    <p className="mt-1.5 text-xs text-[#6E6E73]">
-                      From completed laundry orders
-                    </p>
+                    <div>
+                      <p className="mt-4 truncate font-sans text-2xl font-extrabold tracking-tight text-[#10B981] tabular-nums sm:text-[28px]">
+                        {formatPHP(summary.total_completed_revenue)}
+                      </p>
+                      <p className="mt-1.5 text-xs text-[#6E6E73]">
+                        From completed laundry orders
+                      </p>
+                    </div>
                   </Link>
                 </motion.div>
 
                 {/* 2. pending_pickups */}
-                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift}>
+                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift} className="h-full">
                   <Link
                     to="/admin/orders?status=pending"
-                    className="glass-panel group block h-full rounded-[22px] p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
+                    className="glass-panel group flex h-full flex-col justify-between rounded-3xl p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
@@ -451,43 +455,47 @@ export default function AdminDashboard() {
                         <Clock className="h-5 w-5" />
                       </div>
                     </div>
-                    <p className="mt-4 font-mono text-2xl font-extrabold tracking-tight text-[#1D1D1F] sm:text-[28px]">
-                      {summary.pending_pickups}
-                    </p>
-                    <p className="mt-1.5 text-xs font-medium text-amber-700">
-                      Awaiting dispatch or drop-off
-                    </p>
+                    <div>
+                      <p className="mt-4 font-sans text-2xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums sm:text-[28px]">
+                        {summary.pending_pickups}
+                      </p>
+                      <p className="mt-1.5 text-xs font-medium text-amber-700">
+                        Awaiting dispatch or drop-off
+                      </p>
+                    </div>
                   </Link>
                 </motion.div>
 
                 {/* 3. active_loads */}
-                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift}>
+                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift} className="h-full">
                   <Link
                     to="/admin/orders"
-                    className="glass-panel group block h-full rounded-[22px] p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
+                    className="glass-panel group flex h-full flex-col justify-between rounded-3xl p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
                         Active Loads
                       </span>
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/12 text-[#0071E3]">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#007AFF]/12 text-[#007AFF]">
                         <Layers className="h-5 w-5" />
                       </div>
                     </div>
-                    <p className="mt-4 font-mono text-2xl font-extrabold tracking-tight text-[#0071E3] sm:text-[28px]">
-                      {summary.active_loads}
-                    </p>
-                    <p className="mt-1.5 text-xs text-[#6E6E73]">
-                      Picked up, washing, drying &amp; folding
-                    </p>
+                    <div>
+                      <p className="mt-4 font-sans text-2xl font-extrabold tracking-tight text-[#007AFF] tabular-nums sm:text-[28px]">
+                        {summary.active_loads}
+                      </p>
+                      <p className="mt-1.5 text-xs text-[#6E6E73]">
+                        Picked up, washing, drying &amp; folding
+                      </p>
+                    </div>
                   </Link>
                 </motion.div>
 
                 {/* 4. out_for_delivery */}
-                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift}>
+                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift} className="h-full">
                   <Link
                     to="/admin/orders?status=out_for_delivery"
-                    className="glass-panel group block h-full rounded-[22px] p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
+                    className="glass-panel group flex h-full flex-col justify-between rounded-3xl p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
@@ -497,43 +505,47 @@ export default function AdminDashboard() {
                         <Truck className="h-5 w-5" />
                       </div>
                     </div>
-                    <p className="mt-4 font-mono text-2xl font-extrabold tracking-tight text-[#1D1D1F] sm:text-[28px]">
-                      {summary.out_for_delivery}
-                    </p>
-                    <p className="mt-1.5 text-xs text-[#6E6E73]">
-                      In transit or ready at shop counter
-                    </p>
+                    <div>
+                      <p className="mt-4 font-sans text-2xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums sm:text-[28px]">
+                        {summary.out_for_delivery}
+                      </p>
+                      <p className="mt-1.5 text-xs text-[#6E6E73]">
+                        In transit or ready at shop counter
+                      </p>
+                    </div>
                   </Link>
                 </motion.div>
 
                 {/* 5. completed_orders */}
-                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift}>
+                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift} className="h-full">
                   <Link
                     to="/admin/orders?status=completed"
-                    className="glass-panel group block h-full rounded-[22px] p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
+                    className="glass-panel group flex h-full flex-col justify-between rounded-3xl p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
                         Completed Orders
                       </span>
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#10B981]/12 text-[#10B981]">
                         <CheckCircle2 className="h-5 w-5" />
                       </div>
                     </div>
-                    <p className="mt-4 font-mono text-2xl font-extrabold tracking-tight text-[#1D1D1F] sm:text-[28px]">
-                      {summary.completed_orders}
-                    </p>
-                    <p className="mt-1.5 text-xs text-[#6E6E73]">
-                      Delivered &amp; claimed orders
-                    </p>
+                    <div>
+                      <p className="mt-4 font-sans text-2xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums sm:text-[28px]">
+                        {summary.completed_orders}
+                      </p>
+                      <p className="mt-1.5 text-xs text-[#6E6E73]">
+                        Delivered &amp; claimed orders
+                      </p>
+                    </div>
                   </Link>
                 </motion.div>
 
                 {/* 6. unpaid_orders */}
-                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift}>
+                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift} className="h-full">
                   <Link
                     to="/admin/orders?payment=unpaid"
-                    className="glass-panel group block h-full rounded-[22px] p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
+                    className="glass-panel group flex h-full flex-col justify-between rounded-3xl p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
@@ -543,20 +555,22 @@ export default function AdminDashboard() {
                         <Wallet className="h-5 w-5" />
                       </div>
                     </div>
-                    <p className="mt-4 font-mono text-2xl font-extrabold tracking-tight text-rose-600 sm:text-[28px]">
-                      {summary.unpaid_orders}
-                    </p>
-                    <p className="mt-1.5 text-xs text-[#6E6E73]">
-                      Active/completed awaiting payment
-                    </p>
+                    <div>
+                      <p className="mt-4 font-sans text-2xl font-extrabold tracking-tight text-rose-600 tabular-nums sm:text-[28px]">
+                        {summary.unpaid_orders}
+                      </p>
+                      <p className="mt-1.5 text-xs text-[#6E6E73]">
+                        Active/completed awaiting payment
+                      </p>
+                    </div>
                   </Link>
                 </motion.div>
 
                 {/* 7. total_orders */}
-                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift}>
+                <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift} className="h-full">
                   <Link
                     to="/admin/orders"
-                    className="glass-panel group block h-full rounded-[22px] p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
+                    className="glass-panel group flex h-full flex-col justify-between rounded-3xl p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
@@ -566,19 +580,21 @@ export default function AdminDashboard() {
                         <Package className="h-5 w-5" />
                       </div>
                     </div>
-                    <p className="mt-4 font-mono text-2xl font-extrabold tracking-tight text-[#1D1D1F] sm:text-[28px]">
-                      {summary.total_orders}
-                    </p>
-                    <p className="mt-1.5 text-xs text-[#6E6E73]">
-                      All-time recorded laundry orders
-                    </p>
+                    <div>
+                      <p className="mt-4 font-sans text-2xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums sm:text-[28px]">
+                        {summary.total_orders}
+                      </p>
+                      <p className="mt-1.5 text-xs text-[#6E6E73]">
+                        All-time recorded laundry orders
+                      </p>
+                    </div>
                   </Link>
                 </motion.div>
 
                 {/* 8. average_rating */}
                 <motion.div
                   variants={FADE_UP_ITEM}
-                  className="glass-panel rounded-[22px] p-6"
+                  className="glass-panel flex h-full flex-col justify-between rounded-3xl p-6"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
@@ -588,16 +604,18 @@ export default function AdminDashboard() {
                       <Star className="h-5 w-5 fill-amber-400 text-amber-500" />
                     </div>
                   </div>
-                  <p className="mt-4 font-mono text-2xl font-extrabold tracking-tight text-[#1D1D1F] sm:text-[28px]">
-                    {summary.average_rating > 0
-                      ? `${summary.average_rating.toFixed(2)} / 5`
-                      : '—'}
-                  </p>
-                  <p className="mt-1.5 text-xs text-[#6E6E73]">
-                    {totalReviewCount > 0
-                      ? `Across ${totalReviewCount} customer ${totalReviewCount === 1 ? 'review' : 'reviews'}`
-                      : 'No customer reviews yet'}
-                  </p>
+                  <div>
+                    <p className="mt-4 font-sans text-2xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums sm:text-[28px]">
+                      {summary.average_rating > 0
+                        ? `${summary.average_rating.toFixed(2)} / 5`
+                        : '—'}
+                    </p>
+                    <p className="mt-1.5 text-xs text-[#6E6E73] tabular-nums">
+                      {totalReviewCount > 0
+                        ? `Across ${totalReviewCount} customer ${totalReviewCount === 1 ? 'review' : 'reviews'}`
+                        : 'No customer reviews yet'}
+                    </p>
+                  </div>
                 </motion.div>
               </motion.div>
             )}
@@ -605,13 +623,13 @@ export default function AdminDashboard() {
 
           {/* ================================================================
               SECTION 2: Executive 2-Column Layout
-              Order Pipeline Breakdown + Recent Active Priority Queue
+              Order Pipeline Breakdown + Recent Active Orders
           ================================================================ */}
-          <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <div className="mt-6 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
             {/* LEFT: Status Breakdown / Operations Summary */}
             <section
               aria-label="Order Pipeline Breakdown"
-              className="glass-panel min-w-0 rounded-[24px] p-5 sm:p-6 lg:col-span-5"
+              className="glass-panel flex min-w-0 flex-col rounded-3xl p-5 sm:p-6 lg:col-span-5"
             >
               <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4">
                 <div>
@@ -622,7 +640,7 @@ export default function AdminDashboard() {
                     Click any stage to filter the live Order Queue
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-[#0071E3]/10 px-3 py-1 font-mono text-xs font-bold text-[#0071E3]">
+                <span className="shrink-0 rounded-full bg-[#007AFF]/10 px-3 py-1 font-sans text-xs font-bold text-[#007AFF] tabular-nums">
                   {totalPipelineCount}
                 </span>
               </div>
@@ -657,16 +675,16 @@ export default function AdminDashboard() {
                       <li key={st}>
                         <Link
                           to={`/admin/orders?status=${st}`}
-                          className="group block rounded-2xl px-2.5 py-2 transition hover:bg-white/75"
+                          className="group block rounded-2xl px-2.5 py-2 transition-all hover:bg-white/75 active:scale-[0.98]"
                         >
                           <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="flex items-center gap-2 font-semibold text-[#1D1D1F] transition-colors group-hover:text-[#0071E3]">
+                            <span className="flex items-center gap-2 font-semibold text-[#1D1D1F] transition-colors group-hover:text-[#007AFF]">
                               <span
                                 className={`h-2 w-2 rounded-full ${meta.dotClass}`}
                               />
                               {meta.label}
                             </span>
-                            <span className="font-mono font-bold text-[#1D1D1F]">
+                            <span className="font-sans font-bold text-[#1D1D1F] tabular-nums">
                               {count}{' '}
                               <span className="text-[11px] font-medium text-[#6E6E73]">
                                 ({pct}%)
@@ -686,7 +704,7 @@ export default function AdminDashboard() {
                                 delay: prefersReducedMotion ? 0 : idx * 0.04,
                                 ease: APPLE_EASE,
                               }}
-                              className="h-full rounded-full bg-gradient-to-r from-[#0A84FF] to-[#0071E3]"
+                              className="h-full rounded-full bg-gradient-to-r from-[#1A8BFF] to-[#007AFF]"
                             />
                           </div>
                         </Link>
@@ -697,33 +715,35 @@ export default function AdminDashboard() {
               )}
 
               {/* Quick Admin Links */}
-              <div className="mt-5 grid grid-cols-1 gap-2.5 border-t border-slate-200/70 pt-4 sm:grid-cols-2">
-                <Link
-                  to="/admin/orders"
-                  className="inline-flex items-center justify-between rounded-xl border border-[#0071E3]/20 bg-[#0071E3]/[0.07] px-3.5 py-2.5 text-xs font-semibold text-[#0071E3] transition hover:bg-[#0071E3]/12"
-                >
-                  <span>Open Order Queue</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-                <Link
-                  to="/admin/services"
-                  className="inline-flex items-center justify-between rounded-xl border border-slate-200/85 bg-white/85 px-3.5 py-2.5 text-xs font-semibold text-[#1D1D1F] transition hover:bg-white"
-                >
-                  <span>Manage Services</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-[#0071E3]" />
-                </Link>
+              <div className="mt-auto pt-5">
+                <div className="grid grid-cols-1 gap-2.5 border-t border-slate-200/70 pt-4 sm:grid-cols-2">
+                  <Link
+                    to="/admin/orders"
+                    className="inline-flex items-center justify-between rounded-xl border border-[#007AFF]/20 bg-[#007AFF]/[0.08] px-3.5 py-2.5 text-xs font-semibold text-[#007AFF] transition-all hover:bg-[#007AFF]/12 active:scale-[0.97]"
+                  >
+                    <span>Open Order Queue</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                  <Link
+                    to="/admin/services"
+                    className="inline-flex items-center justify-between rounded-xl border border-slate-200/85 bg-white/85 px-3.5 py-2.5 text-xs font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97]"
+                  >
+                    <span>Manage Services</span>
+                    <ArrowRight className="h-3.5 w-3.5 text-[#007AFF]" />
+                  </Link>
+                </div>
               </div>
             </section>
 
-            {/* RIGHT: Recent Orders / Priority Queue */}
+            {/* RIGHT: Recent Active Orders */}
             <section
               aria-label="Recent Active Orders"
-              className="glass-panel min-w-0 rounded-[24px] p-5 sm:p-6 lg:col-span-7"
+              className="glass-panel flex min-w-0 flex-col rounded-3xl p-5 sm:p-6 lg:col-span-7"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-4">
                 <div>
                   <h2 className="font-display text-base font-bold tracking-tight text-[#1D1D1F]">
-                    Recent Priority Queue
+                    Recent Active Orders
                   </h2>
                   <p className="mt-0.5 text-xs text-[#6E6E73]">
                     Orders currently pending, in shop processing, or out for
@@ -732,7 +752,7 @@ export default function AdminDashboard() {
                 </div>
                 <Link
                   to="/admin/orders"
-                  className="inline-flex items-center gap-1 rounded-xl bg-[#0071E3]/10 px-3 py-1.5 text-xs font-semibold text-[#0071E3] transition hover:bg-[#0071E3]/15"
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#007AFF]/10 px-3 py-1.5 text-xs font-semibold text-[#007AFF] transition-all hover:bg-[#007AFF]/15 active:scale-[0.97]"
                 >
                   Manage all
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -746,8 +766,8 @@ export default function AdminDashboard() {
                   ))}
                 </div>
               ) : recentActiveOrders.length === 0 ? (
-                <div className="mt-5 rounded-[20px] border border-dashed border-slate-300/80 bg-white/55 px-4 py-12 text-center">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600">
+                <div className="mt-5 rounded-2xl border border-dashed border-slate-300/80 bg-white/55 px-4 py-12 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#10B981]/12 text-[#10B981]">
                     <CheckCircle2 className="h-6 w-6" />
                   </div>
                   <p className="font-display mt-3 text-sm font-bold text-[#1D1D1F]">
@@ -773,7 +793,7 @@ export default function AdminDashboard() {
                           <div className="flex flex-wrap items-center gap-2">
                             <Link
                               to={`/orders/${order.id}`}
-                              className="rounded-xl border border-slate-200/85 bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs transition hover:border-[#0071E3]/35 hover:text-[#0071E3]"
+                              className="rounded-xl border border-slate-200/85 bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs transition hover:border-[#007AFF]/35 hover:text-[#007AFF] active:scale-[0.97]"
                             >
                               {order.tracking_code}
                             </Link>
@@ -799,13 +819,13 @@ export default function AdminDashboard() {
                           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6E6E73]">
                             <span className="inline-flex items-center gap-1 font-medium text-[#3A3A3C]">
                               {order.service_mode === 'pickup_delivery' ? (
-                                <Truck className="h-3.5 w-3.5 text-[#0071E3]" />
+                                <Truck className="h-3.5 w-3.5 text-[#007AFF]" />
                               ) : (
-                                <Store className="h-3.5 w-3.5 text-indigo-600" />
+                                <Store className="h-3.5 w-3.5 text-[#007AFF]" />
                               )}
                               {SERVICE_MODE_LABELS[order.service_mode]}
                             </span>
-                            <span className="font-mono text-[11px]">
+                            <span className="font-sans text-[11px] tabular-nums">
                               &middot; {formatShortDate(order.pickup_date)}
                             </span>
                             {order.assigned_rider?.trim() && (
@@ -817,15 +837,15 @@ export default function AdminDashboard() {
                         </div>
 
                         <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end sm:gap-1.5">
-                          <span className="font-mono text-sm font-extrabold text-[#1D1D1F]">
+                          <span className="font-sans text-sm font-extrabold tracking-tight text-[#1D1D1F] tabular-nums">
                             {formatPHP(order.total_amount)}
                           </span>
                           <Link
                             to={`/orders/${order.id}`}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0071E3]/10 px-3 py-1.5 text-xs font-semibold text-[#0071E3] transition hover:bg-[#0071E3]/15"
+                            className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold active:scale-[0.97]"
                           >
-                            <Navigation className="h-3 w-3" />
-                            View Order
+                            <Navigation className="h-3.5 w-3.5" />
+                            View Tracker
                           </Link>
                         </div>
                       </div>

@@ -474,7 +474,7 @@ export default function AdminOrdersPage() {
   );
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F5F5F7] pb-16 text-[#1D1D1F]">
+    <div className="min-h-screen overflow-x-clip bg-transparent pb-16 text-[#1D1D1F]">
       <Navbar />
 
       <PageTransition>
@@ -483,7 +483,7 @@ export default function AdminOrdersPage() {
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <span className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1D1D1F]">
-                <ClipboardList className="h-3.5 w-3.5 text-[#0071E3]" />
+                <ClipboardList className="h-3.5 w-3.5 text-[#007AFF]" />
                 Admin Operations
               </span>
               <h1 className="font-display mt-3 text-3xl font-extrabold tracking-[-0.03em] text-[#1D1D1F] sm:text-4xl">
@@ -495,8 +495,8 @@ export default function AdminOrdersPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 font-mono text-xs font-bold text-[#1D1D1F]">
+            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+              <span className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 font-sans text-xs font-bold text-[#1D1D1F] tabular-nums">
                 {filteredOrders.length}
                 <span className="font-sans font-medium text-[#6E6E73]">
                   {filteredOrders.length === 1 ? 'order' : 'orders'}
@@ -507,10 +507,10 @@ export default function AdminOrdersPage() {
                 type="button"
                 onClick={() => void fetchAllOrders(true)}
                 disabled={loading || refreshing}
-                className="glass-pill inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+                className="glass-pill inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <RefreshCw
-                  className={`h-4 w-4 text-[#0071E3] ${
+                  className={`h-4 w-4 text-[#007AFF] ${
                     loading || refreshing ? 'animate-spin' : ''
                   }`}
                 />
@@ -522,7 +522,7 @@ export default function AdminOrdersPage() {
           {/* Frosted-Glass Filter Toolbar */}
           <section
             aria-label="Filter Order Queue"
-            className="glass-panel mt-7 rounded-[20px] p-4"
+            className="glass-panel mt-7 rounded-3xl p-4 sm:p-5"
           >
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
               <div className="relative sm:col-span-2 lg:col-span-4">
@@ -533,7 +533,7 @@ export default function AdminOrdersPage() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search code, customer, phone, or notes..."
                   aria-label="Search by order code, customer name, phone, or notes"
-                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-3.5 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-3.5 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none"
                 />
               </div>
 
@@ -545,7 +545,7 @@ export default function AdminOrdersPage() {
                     setStatusFilter(e.target.value as OrderStatus | '')
                   }
                   aria-label="Filter by order status"
-                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-7 pl-10 text-sm font-medium text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-7 pl-10 text-sm font-medium text-[#1D1D1F] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none"
                 >
                   <option value="">All Statuses</option>
                   {ORDER_STATUSES.map((st) => (
@@ -563,7 +563,7 @@ export default function AdminOrdersPage() {
                     setModeFilter(e.target.value as ServiceMode | '')
                   }
                   aria-label="Filter by fulfillment type"
-                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 px-3 py-2.5 text-sm font-medium text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 px-3 py-2.5 text-sm font-medium text-[#1D1D1F] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none"
                 >
                   <option value="">All Fulfillment</option>
                   <option value="pickup_delivery">Pick-Up &amp; Delivery</option>
@@ -578,7 +578,7 @@ export default function AdminOrdersPage() {
                     setPaymentFilter(e.target.value as PaymentStatus | '')
                   }
                   aria-label="Filter by payment status"
-                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 px-3 py-2.5 text-sm font-medium text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 px-3 py-2.5 text-sm font-medium text-[#1D1D1F] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none"
                 >
                   <option value="">All Payments</option>
                   <option value="unpaid">Unpaid</option>
@@ -591,7 +591,7 @@ export default function AdminOrdersPage() {
                   <button
                     type="button"
                     onClick={handleResetFilters}
-                    className="inline-flex w-full items-center justify-center gap-1 rounded-xl border border-slate-200/85 bg-white/95 px-3 py-2.5 text-xs font-semibold text-[#1D1D1F] transition hover:bg-white"
+                    className="inline-flex w-full items-center justify-center gap-1 rounded-xl border border-slate-200/85 bg-white/95 px-3 py-2.5 text-xs font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97]"
                   >
                     <X className="h-3.5 w-3.5" />
                     Reset
@@ -603,7 +603,7 @@ export default function AdminOrdersPage() {
                     disabled={loading || refreshing}
                     title="Refresh order queue"
                     aria-label="Refresh order queue"
-                    className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-slate-200/85 bg-white/85 text-[#0071E3] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-slate-200/85 bg-white/85 text-[#007AFF] transition-all hover:bg-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <RefreshCw
                       className={`h-4 w-4 ${
@@ -620,15 +620,15 @@ export default function AdminOrdersPage() {
               <button
                 type="button"
                 onClick={() => setStatusFilter('')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all active:scale-[0.97] ${
                   statusFilter === ''
-                    ? 'bg-[#0071E3] text-white shadow-[0_4px_12px_rgba(0,113,227,0.28)]'
+                    ? 'bg-[#007AFF] text-white shadow-[0_4px_12px_rgba(0,122,255,0.28)]'
                     : 'bg-white/80 text-[#3A3A3C] ring-1 ring-slate-200/80 hover:bg-white hover:text-[#1D1D1F]'
                 }`}
               >
                 All
                 <span
-                  className={`font-mono text-[11px] ${
+                  className={`font-sans text-[11px] tabular-nums ${
                     statusFilter === '' ? 'text-white/90' : 'text-[#6E6E73]'
                   }`}
                 >
@@ -644,9 +644,9 @@ export default function AdminOrdersPage() {
                     key={st}
                     type="button"
                     onClick={() => setStatusFilter(active ? '' : st)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all active:scale-[0.97] ${
                       active
-                        ? 'bg-[#0071E3] text-white shadow-[0_4px_12px_rgba(0,113,227,0.28)]'
+                        ? 'bg-[#007AFF] text-white shadow-[0_4px_12px_rgba(0,122,255,0.28)]'
                         : 'bg-white/80 text-[#3A3A3C] ring-1 ring-slate-200/80 hover:bg-white hover:text-[#1D1D1F]'
                     }`}
                   >
@@ -657,7 +657,7 @@ export default function AdminOrdersPage() {
                     />
                     {meta.label}
                     <span
-                      className={`font-mono text-[11px] ${
+                      className={`font-sans text-[11px] tabular-nums ${
                         active ? 'text-white/90' : 'text-[#6E6E73]'
                       }`}
                     >
@@ -674,7 +674,7 @@ export default function AdminOrdersPage() {
             {loading ? (
               <>
                 {/* Desktop Loading Skeleton Table */}
-                <div className="glass-panel hidden overflow-hidden rounded-[24px] lg:block">
+                <div className="glass-panel hidden overflow-hidden rounded-3xl lg:block">
                   <div className="border-b border-slate-200/70 bg-white/55 px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
                     Loading laundry order queue...
                   </div>
@@ -686,13 +686,13 @@ export default function AdminOrdersPage() {
                 {/* Mobile Loading Skeleton Cards */}
                 <div className="space-y-4 lg:hidden">
                   {Array.from({ length: 4 }).map((_, idx) => (
-                    <CardSkeleton key={idx} className="rounded-[20px]" />
+                    <CardSkeleton key={idx} className="rounded-3xl" />
                   ))}
                 </div>
               </>
             ) : orders.length === 0 ? (
-              <div className="glass-panel rounded-[24px] px-6 py-16 text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3]">
+              <div className="glass-panel rounded-3xl px-6 py-16 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF]">
                   <ClipboardList className="h-7 w-7" />
                 </div>
                 <h2 className="font-display mt-4 text-lg font-bold text-[#1D1D1F]">
@@ -704,7 +704,7 @@ export default function AdminOrdersPage() {
                 </p>
               </div>
             ) : filteredOrders.length === 0 ? (
-              <div className="glass-panel rounded-[24px] px-6 py-14 text-center">
+              <div className="glass-panel rounded-3xl px-6 py-14 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-200/70 text-[#6E6E73]">
                   <Search className="h-5 w-5" />
                 </div>
@@ -718,7 +718,7 @@ export default function AdminOrdersPage() {
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="btn-apple-blue mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
+                  className="btn-apple-blue mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold active:scale-[0.97]"
                 >
                   Clear All Filters
                 </button>
@@ -726,7 +726,7 @@ export default function AdminOrdersPage() {
             ) : (
               <>
                 {/* Desktop Table (lg+, zero horizontal overflow) */}
-                <div className="glass-panel hidden overflow-hidden rounded-[24px] lg:block">
+                <div className="glass-panel hidden overflow-hidden rounded-3xl lg:block">
                   <div className="overflow-x-auto">
                   <table className="w-full table-auto divide-y divide-slate-200/70 text-left text-sm">
                     <thead className="bg-white/55 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]">
@@ -780,14 +780,14 @@ export default function AdminOrdersPage() {
                             <td className="px-3 py-4 whitespace-nowrap xl:px-5">
                               <Link
                                 to={`/orders/${order.id}`}
-                                className="inline-block rounded-xl border border-slate-200/85 bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs transition hover:border-[#0071E3]/40 hover:text-[#0071E3]"
+                                className="inline-block rounded-xl border border-slate-200/85 bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs transition hover:border-[#007AFF]/40 hover:text-[#007AFF] active:scale-[0.97]"
                               >
                                 {order.tracking_code}
                               </Link>
-                              <p className="mt-1.5 font-mono text-[11px] text-[#6E6E73]">
+                              <p className="mt-1.5 font-sans text-[11px] text-[#6E6E73] tabular-nums">
                                 {formatShortDate(order.created_at)}
                               </p>
-                              <p className="text-[11px] font-medium text-[#6E6E73]">
+                              <p className="text-[11px] font-medium text-[#6E6E73] tabular-nums">
                                 {order.items.length}{' '}
                                 {order.items.length === 1 ? 'item' : 'items'}
                               </p>
@@ -799,7 +799,7 @@ export default function AdminOrdersPage() {
                                 {order.customerName}
                               </p>
                               {order.customerPhone && (
-                                <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-[#6E6E73]">
+                                <p className="mt-0.5 flex items-center gap-1 font-sans text-[11px] text-[#6E6E73] tabular-nums">
                                   <Phone className="h-3 w-3 shrink-0" />
                                   <span className="truncate">
                                     {order.customerPhone}
@@ -808,7 +808,7 @@ export default function AdminOrdersPage() {
                               )}
                               <p className="mt-1 flex items-center gap-1 text-[11px] text-[#6E6E73]">
                                 <Calendar className="h-3 w-3 shrink-0" />
-                                <span className="truncate font-mono">
+                                <span className="truncate font-sans tabular-nums">
                                   {formatShortDate(order.pickup_date)}
                                   {decodedNotes.preferredTime
                                     ? ` · ${formatTime24To12(decodedNotes.preferredTime)}`
@@ -821,9 +821,9 @@ export default function AdminOrdersPage() {
                             <td className="max-w-[135px] px-3 py-4 xl:max-w-[220px] xl:px-5">
                               <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1D1D1F]">
                                 {order.service_mode === 'pickup_delivery' ? (
-                                  <Truck className="h-3.5 w-3.5 shrink-0 text-[#0071E3]" />
+                                  <Truck className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
                                 ) : (
-                                  <Store className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                                  <Store className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
                                 )}
                                 <span className="truncate">
                                   {SERVICE_MODE_LABELS[order.service_mode]}
@@ -839,7 +839,7 @@ export default function AdminOrdersPage() {
                                 </p>
                               )}
                               {order.estimated_delivery_at && (
-                                <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-[#6E6E73]">
+                                <p className="mt-0.5 flex items-center gap-1 font-sans text-[11px] text-[#6E6E73] tabular-nums">
                                   <Clock className="h-3 w-3 shrink-0" />
                                   <span className="truncate">
                                     {formatDateTime(
@@ -866,7 +866,7 @@ export default function AdminOrdersPage() {
                                       e.target.value as OrderStatus,
                                     )
                                   }
-                                  className={`max-w-[138px] cursor-pointer appearance-none truncate rounded-full py-1.5 pr-7 pl-6 text-xs font-semibold transition focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 xl:max-w-none ${statusMeta.badgeClass}`}
+                                  className={`max-w-[138px] cursor-pointer appearance-none truncate rounded-full py-1.5 pr-7 pl-6 text-xs font-semibold transition focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 xl:max-w-none ${statusMeta.badgeClass}`}
                                 >
                                   {ORDER_STATUSES.map((st) => (
                                     <option
@@ -895,7 +895,7 @@ export default function AdminOrdersPage() {
                                   void handleInlinePaymentToggle(order)
                                 }
                                 title={`Click to mark as ${order.payment_status === 'paid' ? 'Unpaid' : 'Paid'}`}
-                                className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60 ${paymentMeta.badgeClass}`}
+                                className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-all hover:brightness-95 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 ${paymentMeta.badgeClass}`}
                               >
                                 {isPaymentBusy ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -910,7 +910,7 @@ export default function AdminOrdersPage() {
                             </td>
 
                             {/* Total */}
-                            <td className="px-3 py-4 text-right font-mono text-sm font-extrabold whitespace-nowrap text-[#1D1D1F] xl:px-5">
+                            <td className="px-3 py-4 text-right font-sans text-sm font-extrabold tracking-tight whitespace-nowrap text-[#1D1D1F] tabular-nums xl:px-5">
                               {formatPHP(order.total_amount)}
                             </td>
 
@@ -921,7 +921,7 @@ export default function AdminOrdersPage() {
                                   type="button"
                                   onClick={() => openManageModal(order)}
                                   title="Manage order details"
-                                  className="btn-apple-blue inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold xl:px-3"
+                                  className="btn-apple-blue inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold active:scale-[0.97] xl:px-3"
                                 >
                                   <Settings2 className="h-3.5 w-3.5" />
                                   <span className="hidden xl:inline">
@@ -930,9 +930,9 @@ export default function AdminOrdersPage() {
                                 </button>
                                 <Link
                                   to={`/orders/${order.id}`}
-                                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-[#1D1D1F] transition hover:bg-white"
+                                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97]"
                                 >
-                                  <Eye className="h-3.5 w-3.5 text-[#0071E3]" />
+                                  <Eye className="h-3.5 w-3.5 text-[#007AFF]" />
                                   <span>View</span>
                                 </Link>
                                 <button
@@ -940,7 +940,7 @@ export default function AdminOrdersPage() {
                                   onClick={() => setDeletingOrder(order)}
                                   aria-label={`Delete order ${order.tracking_code}`}
                                   title={`Delete order ${order.tracking_code}`}
-                                  className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white/95 px-2 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 xl:px-2.5"
+                                  className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white/95 px-2 py-1.5 text-xs font-semibold text-rose-600 transition-all hover:bg-rose-50 active:scale-[0.97] xl:px-2.5"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                   <span className="hidden 2xl:inline">
@@ -972,13 +972,13 @@ export default function AdminOrdersPage() {
                     return (
                       <article
                         key={order.id}
-                        className="glass-panel rounded-[20px] p-5"
+                        className="glass-panel rounded-3xl p-5"
                       >
                         {/* Top Row: Code + Inline Status Select */}
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <Link
                             to={`/orders/${order.id}`}
-                            className="rounded-xl border border-slate-200/85 bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs"
+                            className="rounded-xl border border-slate-200/85 bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs transition hover:border-[#007AFF]/40 hover:text-[#007AFF] active:scale-[0.97]"
                           >
                             {order.tracking_code}
                           </Link>
@@ -997,7 +997,7 @@ export default function AdminOrdersPage() {
                                   e.target.value as OrderStatus,
                                 )
                               }
-                              className={`cursor-pointer appearance-none rounded-full py-1 pr-7 pl-6 text-xs font-semibold transition focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none disabled:opacity-60 ${statusMeta.badgeClass}`}
+                              className={`cursor-pointer appearance-none rounded-full py-1 pr-7 pl-6 text-xs font-semibold transition focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none disabled:opacity-60 ${statusMeta.badgeClass}`}
                             >
                               {ORDER_STATUSES.map((st) => (
                                 <option
@@ -1019,13 +1019,13 @@ export default function AdminOrdersPage() {
 
                         {/* Customer & Fulfillment */}
                         <div className="mt-3.5 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                          <div className="flex min-w-0 items-center gap-1.5 text-[#1D1D1F]">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[#1D1D1F]">
                             <UserIcon className="h-3.5 w-3.5 shrink-0 text-[#6E6E73]" />
                             <span className="truncate font-bold">
                               {order.customerName}
                             </span>
                             {order.customerPhone && (
-                              <span className="shrink-0 font-mono text-[11px] text-[#6E6E73]">
+                              <span className="shrink-0 font-sans text-[11px] text-[#6E6E73] tabular-nums">
                                 &middot; {order.customerPhone}
                               </span>
                             )}
@@ -1033,16 +1033,16 @@ export default function AdminOrdersPage() {
 
                           <div className="flex items-center gap-1.5 text-[#3A3A3C]">
                             {order.service_mode === 'pickup_delivery' ? (
-                              <Truck className="h-3.5 w-3.5 shrink-0 text-[#0071E3]" />
+                              <Truck className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
                             ) : (
-                              <Store className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                              <Store className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
                             )}
                             <span className="font-semibold">
                               {SERVICE_MODE_LABELS[order.service_mode]}
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-1.5 font-mono text-[11px] text-[#6E6E73]">
+                          <div className="flex items-center gap-1.5 font-sans text-[11px] text-[#6E6E73] tabular-nums">
                             <Calendar className="h-3.5 w-3.5 shrink-0" />
                             <span>
                               {formatShortDate(order.pickup_date)}
@@ -1059,7 +1059,7 @@ export default function AdminOrdersPage() {
                               onClick={() =>
                                 void handleInlinePaymentToggle(order)
                               }
-                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition disabled:opacity-60 ${paymentMeta.badgeClass}`}
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-all active:scale-[0.97] disabled:opacity-60 ${paymentMeta.badgeClass}`}
                             >
                               {isPaymentBusy ? (
                                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -1078,8 +1078,8 @@ export default function AdminOrdersPage() {
                         {/* Address & Rider Info */}
                         {order.service_mode === 'pickup_delivery' &&
                           order.pickup_address && (
-                            <div className="mt-3 flex items-start gap-2 rounded-xl border border-slate-200/70 bg-white/80 px-3 py-2 text-xs text-[#3A3A3C]">
-                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0071E3]" />
+                            <div className="mt-3 flex items-start gap-2 rounded-2xl border border-slate-200/70 bg-white/80 px-3 py-2 text-xs text-[#3A3A3C]">
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
                               <span className="break-words">
                                 {order.pickup_address}
                               </span>
@@ -1095,7 +1095,7 @@ export default function AdminOrdersPage() {
                               'Pending assignment'}
                           </span>
                           {order.estimated_delivery_at && (
-                            <span className="font-mono text-[11px] text-[#6E6E73]">
+                            <span className="font-sans text-[11px] text-[#6E6E73] tabular-nums">
                               <strong className="font-sans font-semibold text-[#1D1D1F]">
                                 ETA:
                               </strong>{' '}
@@ -1106,19 +1106,22 @@ export default function AdminOrdersPage() {
 
                         {/* Items Preview */}
                         {order.items.length > 0 && (
-                          <ul className="mt-3 divide-y divide-slate-200/60 rounded-xl border border-slate-200/75 bg-white/75 px-3 py-1.5 text-xs">
+                          <ul className="mt-3 divide-y divide-slate-200/60 rounded-2xl border border-slate-200/75 bg-white/75 px-3.5 py-1.5 text-xs">
                             {order.items.map((item) => (
                               <li
                                 key={item.id}
                                 className="flex items-center justify-between gap-2 py-1.5"
                               >
                                 <span className="min-w-0 truncate font-medium text-[#1D1D1F]">
-                                  {item.serviceName} &times; {item.quantity}{' '}
-                                  {item.unitType
-                                    ? UNIT_TYPE_LABELS[item.unitType].short
-                                    : ''}
+                                  {item.serviceName}{' '}
+                                  <span className="text-[#6E6E73] tabular-nums">
+                                    &times; {item.quantity}{' '}
+                                    {item.unitType
+                                      ? UNIT_TYPE_LABELS[item.unitType].short
+                                      : ''}
+                                  </span>
                                 </span>
-                                <span className="shrink-0 font-mono font-semibold text-[#1D1D1F]">
+                                <span className="shrink-0 font-sans font-semibold tracking-tight text-[#1D1D1F] tabular-nums">
                                   {formatPHP(item.subtotal)}
                                 </span>
                               </li>
@@ -1132,7 +1135,7 @@ export default function AdminOrdersPage() {
                             <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]">
                               Total
                             </span>
-                            <span className="font-mono text-base font-extrabold text-[#1D1D1F]">
+                            <span className="font-sans text-base font-extrabold tracking-tight text-[#1D1D1F] tabular-nums">
                               {formatPHP(order.total_amount)}
                             </span>
                           </div>
@@ -1141,23 +1144,23 @@ export default function AdminOrdersPage() {
                             <button
                               type="button"
                               onClick={() => openManageModal(order)}
-                              className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
+                              className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold active:scale-[0.97]"
                             >
                               <Settings2 className="h-3.5 w-3.5" />
                               Manage
                             </button>
                             <Link
                               to={`/orders/${order.id}`}
-                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#1D1D1F] transition hover:bg-white"
+                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97]"
                             >
-                              <Eye className="h-3.5 w-3.5 text-[#0071E3]" />
+                              <Eye className="h-3.5 w-3.5 text-[#007AFF]" />
                               View
                             </Link>
                             <button
                               type="button"
                               onClick={() => setDeletingOrder(order)}
                               aria-label={`Delete order ${order.tracking_code}`}
-                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition-all hover:bg-rose-50 active:scale-[0.97]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               Delete

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -129,6 +129,7 @@ const FALLBACK_TESTIMONIALS: readonly CustomerTestimonial[] = [
 
 export default function LandingPage() {
   const { user, profile, loading } = useAuth();
+  const heroSectionRef = useRef<HTMLElement | null>(null);
   const [testimonials, setTestimonials] = useState<
     readonly CustomerTestimonial[]
   >(FALLBACK_TESTIMONIALS);
@@ -207,18 +208,21 @@ export default function LandingPage() {
   }, [isAdmin]);
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F5F5F7] text-[#1D1D1F]">
+    <div className="min-h-screen overflow-x-clip bg-transparent text-[#1D1D1F]">
       {/* ====================================================================
           FULL-VIEWPORT HERO LOCK (Navbar + Hero fill 100vh; zero fold peeking)
       ==================================================================== */}
-      <section className="relative flex min-h-screen flex-col justify-between overflow-x-clip bg-[#F5F5F7]">
+      <section
+        ref={heroSectionRef}
+        className="relative flex min-h-screen flex-col justify-between overflow-x-clip bg-transparent"
+      >
         {/* Subtle Studio Ambient Glow Behind Right Washer Stage */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'radial-gradient(circle at 70% 52%, rgba(99, 102, 241, 0.08), rgba(10, 132, 255, 0.05) 38%, transparent 68%)',
+              'radial-gradient(circle at 70% 52%, rgba(99, 102, 241, 0.06), rgba(0, 122, 255, 0.06) 38%, transparent 68%)',
           }}
         />
 
@@ -236,8 +240,8 @@ export default function LandingPage() {
           >
             {/* Top Pill */}
             <motion.div variants={FADE_UP_ITEM}>
-              <span className="inline-flex items-center gap-2 rounded-full border border-slate-200/70 bg-white/95 px-4 py-1.5 text-[14px] font-medium text-[#1D1D1F] shadow-[0_4px_14px_rgba(15,23,42,0.05)]">
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#0071E3]" />
+              <span className="glass-pill inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[14px] font-medium text-[#1D1D1F]">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
                 <span>3D Anatomy &amp; Disassembly View</span>
               </span>
             </motion.div>
@@ -250,11 +254,11 @@ export default function LandingPage() {
               FreshPress Laundry{' '}
               <br className="hidden sm:inline" />
               Shop —{' '}
-              <span className="bg-gradient-to-r from-[#0A84FF] to-[#0066CC] bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#1A8BFF] to-[#007AFF] bg-clip-text text-transparent">
                 Pick-Up &amp;
               </span>{' '}
               <br className="hidden sm:inline" />
-              <span className="bg-gradient-to-r from-[#0A84FF] to-[#0066CC] bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#1A8BFF] to-[#007AFF] bg-clip-text text-transparent">
                 Order Tracker
               </span>
             </motion.h1>
@@ -278,7 +282,7 @@ export default function LandingPage() {
                 <>
                   <Link
                     to={dashboardRoute}
-                    className="btn-apple-blue inline-flex items-center justify-center gap-2 rounded-[14px] px-7 py-3.5 text-[16px] font-semibold"
+                    className="btn-apple-blue inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-[16px] font-semibold active:scale-[0.97]"
                   >
                     <LayoutDashboard className="h-4 w-4" />
                     <span>Go to Dashboard</span>
@@ -286,7 +290,7 @@ export default function LandingPage() {
                   </Link>
                   <Link
                     to={isAdmin ? '/admin/orders' : '/customer/book'}
-                    className="inline-flex items-center justify-center gap-2 rounded-[14px] border border-slate-200/80 bg-white/95 px-7 py-3.5 text-[16px] font-semibold text-[#1D1D1F] shadow-[0_6px_20px_rgba(15,23,42,0.06)] transition-all hover:bg-white"
+                    className="glass-pill inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-[16px] font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97]"
                   >
                     <span>
                       {isAdmin ? 'Open Order Queue' : 'Book Laundry'}
@@ -297,14 +301,14 @@ export default function LandingPage() {
                 <>
                   <Link
                     to="/login"
-                    className="btn-apple-blue inline-flex items-center justify-center gap-2 rounded-[14px] px-7 py-3.5 text-[16px] font-semibold"
+                    className="btn-apple-blue inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-[16px] font-semibold active:scale-[0.97]"
                   >
                     <span>Sign In</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                   <Link
                     to="/register"
-                    className="inline-flex items-center justify-center gap-2 rounded-[14px] border border-slate-200/80 bg-white/95 px-7 py-3.5 text-[16px] font-semibold text-[#1D1D1F] shadow-[0_6px_20px_rgba(15,23,42,0.06)] transition-all hover:bg-white"
+                    className="glass-pill inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-[16px] font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97]"
                   >
                     <Plus className="h-4 w-4 text-[#1D1D1F]" />
                     <span>Create Account</span>
@@ -323,9 +327,9 @@ export default function LandingPage() {
                 return (
                   <span
                     key={badge.label}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200/70 bg-white/95 px-4 py-2 text-[13.5px] font-medium text-[#1D1D1F] shadow-[0_4px_14px_rgba(15,23,42,0.04)]"
+                    className="glass-pill inline-flex items-center gap-2 rounded-xl px-4 py-2 text-[13.5px] font-medium text-[#1D1D1F]"
                   >
-                    <Icon className="h-4 w-4 shrink-0 text-[#6E6E73]" />
+                    <Icon className="h-4 w-4 shrink-0 text-[#007AFF]" />
                     <span>{badge.label}</span>
                   </span>
                 );
@@ -335,7 +339,7 @@ export default function LandingPage() {
 
           {/* Right Hero Column: Large Transparent Washer Stage & Clean Dock */}
           <div className="relative flex w-full min-w-0 flex-col items-center justify-center lg:col-span-7">
-            <InteractiveWasherHero />
+            <InteractiveWasherHero heroRef={heroSectionRef} />
           </div>
         </div>
       </section>
@@ -360,7 +364,7 @@ export default function LandingPage() {
               variants={FADE_UP_ITEM}
               className="mx-auto max-w-2xl text-center"
             >
-              <span className="glass-pill inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold text-[#0071E3]">
+              <span className="glass-pill inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold text-[#007AFF]">
                 How It Works
               </span>
               <h2
@@ -382,14 +386,14 @@ export default function LandingPage() {
                   <motion.li
                     key={step.number}
                     variants={FADE_UP_ITEM}
-                    className="glass-panel group flex min-w-0 flex-col justify-between rounded-3xl p-6 transition duration-300 hover:-translate-y-0.5 hover:bg-white/90"
+                    className="glass-panel group flex min-w-0 flex-col justify-between rounded-3xl p-6 transition duration-300 hover:-translate-y-0.5 hover:bg-white/85"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3] transition group-hover:bg-[#0071E3] group-hover:text-white">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF] transition group-hover:bg-[#007AFF] group-hover:text-white">
                           <Icon className="h-5 w-5" />
                         </div>
-                        <span className="font-mono text-xs font-semibold tracking-wider text-slate-400">
+                        <span className="font-sans text-xs font-semibold tracking-wider text-slate-400 tabular-nums">
                           STEP {step.number}
                         </span>
                       </div>
@@ -424,7 +428,7 @@ export default function LandingPage() {
               variants={FADE_UP_ITEM}
               className="mx-auto max-w-2xl text-center"
             >
-              <span className="glass-pill inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold text-[#0071E3]">
+              <span className="glass-pill inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold text-[#007AFF]">
                 Core Features
               </span>
               <h2
@@ -445,9 +449,9 @@ export default function LandingPage() {
                   <motion.article
                     key={feature.title}
                     variants={FADE_UP_ITEM}
-                    className="glass-panel flex min-w-0 items-start gap-4 rounded-3xl p-6 transition duration-300 hover:bg-white/90 sm:p-7"
+                    className="glass-panel flex min-w-0 items-start gap-4 rounded-3xl p-6 transition duration-300 hover:bg-white/85 sm:p-7"
                   >
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3]">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF]">
                       <Icon className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
@@ -481,7 +485,7 @@ export default function LandingPage() {
               variants={FADE_UP_ITEM}
               className="mx-auto max-w-2xl text-center"
             >
-              <span className="glass-pill inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold text-[#0071E3]">
+              <span className="glass-pill inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold text-[#007AFF]">
                 Customer Reviews
               </span>
               <h2
@@ -537,7 +541,7 @@ export default function LandingPage() {
                     <p className="mt-0.5 truncate text-xs text-[#6E6E73]">
                       {item.roleOrArea}
                     </p>
-                    <span className="mt-3 inline-flex max-w-full items-center rounded-full bg-[#0071E3]/[0.08] px-3 py-1 text-[11.5px] font-semibold text-[#0066CC]">
+                    <span className="mt-3 inline-flex max-w-full items-center rounded-full bg-[#007AFF]/[0.09] px-3 py-1 text-[11.5px] font-semibold text-[#007AFF]">
                       <span className="truncate">{item.serviceTag}</span>
                     </span>
                   </div>
@@ -552,7 +556,7 @@ export default function LandingPage() {
             >
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -top-20 left-1/2 -z-10 h-56 w-96 -translate-x-1/2 rounded-full bg-[#0A84FF]/12 blur-3xl"
+                className="pointer-events-none absolute -top-20 left-1/2 -z-10 h-56 w-96 -translate-x-1/2 rounded-full bg-[#007AFF]/12 blur-3xl"
               />
               <h2 className="font-display text-2xl font-extrabold tracking-[-0.025em] text-[#1D1D1F] sm:text-3xl">
                 Experience Smarter Laundry Pick-Up &amp; Tracking
@@ -567,7 +571,7 @@ export default function LandingPage() {
                 {isLoggedIn ? (
                   <Link
                     to={dashboardRoute}
-                    className="btn-apple-blue inline-flex items-center justify-center gap-2 rounded-[14px] px-7 py-3.5 text-[15px] font-semibold"
+                    className="btn-apple-blue inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-[15px] font-semibold active:scale-[0.97]"
                   >
                     <LayoutDashboard className="h-4 w-4" />
                     <span>Go to Dashboard</span>
@@ -577,14 +581,14 @@ export default function LandingPage() {
                   <>
                     <Link
                       to="/login"
-                      className="btn-apple-blue inline-flex items-center justify-center gap-2 rounded-[14px] px-7 py-3.5 text-[15px] font-semibold"
+                      className="btn-apple-blue inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-[15px] font-semibold active:scale-[0.97]"
                     >
                       <span>Sign In</span>
                       <ArrowRight className="h-4 w-4" />
                     </Link>
                     <Link
                       to="/register"
-                      className="inline-flex items-center justify-center gap-2 rounded-[14px] border border-slate-200/80 bg-white/95 px-7 py-3.5 text-[15px] font-semibold text-[#1D1D1F] shadow-[0_6px_18px_rgba(15,23,42,0.06)] transition-all hover:bg-white"
+                      className="glass-pill inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-[15px] font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97]"
                     >
                       <Plus className="h-4 w-4 text-[#1D1D1F]" />
                       <span>Create Account</span>
@@ -600,10 +604,10 @@ export default function LandingPage() {
       {/* ====================================================================
           CLEAN MINIMAL FOOTER
       ==================================================================== */}
-      <footer className="border-t border-slate-200/75 bg-white/55 backdrop-blur-md">
+      <footer className="border-t border-white/60 bg-white/60 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto flex w-[calc(100%-32px)] max-w-[1600px] flex-col items-center justify-between gap-4 py-8 text-center sm:flex-row sm:text-left lg:w-[92%]">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#1B8DFF] to-[#0066E3] text-white">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white">
               <Shirt className="h-4 w-4" />
             </div>
             <div>
@@ -617,30 +621,30 @@ export default function LandingPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium text-[#3A3A3C]">
-            <a href="#how-it-works" className="transition hover:text-[#0066CC]">
+            <a href="#how-it-works" className="transition hover:text-[#007AFF]">
               How It Works
             </a>
-            <a href="#features" className="transition hover:text-[#0066CC]">
+            <a href="#features" className="transition hover:text-[#007AFF]">
               Features
             </a>
-            <a href="#testimonials" className="transition hover:text-[#0066CC]">
+            <a href="#testimonials" className="transition hover:text-[#007AFF]">
               Testimonials
             </a>
             {isLoggedIn ? (
               <Link
                 to={dashboardRoute}
-                className="font-semibold text-[#0066CC] hover:underline"
+                className="font-semibold text-[#007AFF] hover:underline"
               >
                 Dashboard
               </Link>
             ) : (
               <>
-                <Link to="/login" className="transition hover:text-[#0066CC]">
+                <Link to="/login" className="transition hover:text-[#007AFF]">
                   Sign In
                 </Link>
                 <Link
                   to="/register"
-                  className="transition hover:text-[#0066CC]"
+                  className="transition hover:text-[#007AFF]"
                 >
                   Create Account
                 </Link>

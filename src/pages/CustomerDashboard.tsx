@@ -347,7 +347,7 @@ export default function CustomerDashboard() {
   const hasActiveFilters = Boolean(searchCode.trim() || statusFilter);
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F5F5F7] text-[#1D1D1F] pb-16">
+    <div className="min-h-screen overflow-x-clip bg-transparent text-[#1D1D1F] pb-16">
       <Navbar />
 
       <PageTransition>
@@ -356,7 +356,7 @@ export default function CustomerDashboard() {
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <span className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1D1D1F]">
-                <PackageSearch className="h-3.5 w-3.5 text-[#0071E3]" />
+                <PackageSearch className="h-3.5 w-3.5 text-[#007AFF]" />
                 Customer Portal
               </span>
               <h1 className="font-display mt-3 text-3xl font-extrabold tracking-[-0.03em] text-[#1D1D1F] sm:text-4xl">
@@ -371,24 +371,24 @@ export default function CustomerDashboard() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => void fetchOrders()}
                 disabled={loadingOrders}
-                className="glass-pill inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+                className="glass-pill inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loadingOrders ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#007AFF]" />
                 ) : (
-                  <RefreshCw className="h-4 w-4 text-[#0071E3]" />
+                  <RefreshCw className="h-4 w-4 text-[#007AFF]" />
                 )}
                 Refresh
               </button>
 
               <Link
                 to="/customer/book"
-                className="btn-apple-blue inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-semibold"
+                className="btn-apple-blue inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-semibold active:scale-[0.97]"
               >
                 <Plus className="h-4 w-4" />
                 Book Laundry
@@ -405,7 +405,7 @@ export default function CustomerDashboard() {
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.22, ease: APPLE_EASE }}
                 role={feedback.type === 'error' ? 'alert' : 'status'}
-                className={`glass-panel mt-6 flex items-start justify-between gap-3 rounded-2xl px-4 py-3.5 text-sm ${
+                className={`glass-panel mt-6 flex items-start justify-between gap-3 rounded-3xl px-5 py-3.5 text-sm ${
                   feedback.type === 'error'
                     ? 'border-rose-200/85 text-rose-800'
                     : 'border-emerald-200/85 text-emerald-800'
@@ -423,7 +423,7 @@ export default function CustomerDashboard() {
                   type="button"
                   onClick={() => setFeedback(null)}
                   aria-label="Dismiss alert"
-                  className="rounded-lg p-1 opacity-70 transition hover:bg-black/5 hover:opacity-100"
+                  className="rounded-xl p-1 opacity-70 transition hover:bg-black/5 hover:opacity-100 active:scale-[0.97]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -438,34 +438,34 @@ export default function CustomerDashboard() {
           >
             {loadingOrders ? (
               <>
-                <StatSkeleton />
-                <StatSkeleton />
-                <StatSkeleton />
-                <StatSkeleton />
+                <StatSkeleton className="rounded-3xl" />
+                <StatSkeleton className="rounded-3xl" />
+                <StatSkeleton className="rounded-3xl" />
+                <StatSkeleton className="rounded-3xl" />
               </>
             ) : (
               <>
-                <div className="glass-panel rounded-[20px] p-4 sm:p-5">
+                <div className="glass-panel rounded-3xl p-4 sm:p-5">
                   <p className="text-xs font-semibold text-[#6E6E73]">Total Orders</p>
-                  <p className="mt-2 font-mono text-2xl font-extrabold tracking-tight text-[#1D1D1F] sm:text-3xl">
+                  <p className="mt-2 font-sans text-2xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums sm:text-3xl">
                     {summaryStats.total}
                   </p>
                 </div>
-                <div className="glass-panel rounded-[20px] p-4 sm:p-5">
+                <div className="glass-panel rounded-3xl p-4 sm:p-5">
                   <p className="text-xs font-semibold text-amber-700">Pending</p>
-                  <p className="mt-2 font-mono text-2xl font-extrabold tracking-tight text-amber-700 sm:text-3xl">
+                  <p className="mt-2 font-sans text-2xl font-extrabold tracking-tight text-amber-700 tabular-nums sm:text-3xl">
                     {summaryStats.pending}
                   </p>
                 </div>
-                <div className="glass-panel rounded-[20px] p-4 sm:p-5">
-                  <p className="text-xs font-semibold text-[#0071E3]">In Progress</p>
-                  <p className="mt-2 font-mono text-2xl font-extrabold tracking-tight text-[#0071E3] sm:text-3xl">
+                <div className="glass-panel rounded-3xl p-4 sm:p-5">
+                  <p className="text-xs font-semibold text-[#007AFF]">In Progress</p>
+                  <p className="mt-2 font-sans text-2xl font-extrabold tracking-tight text-[#007AFF] tabular-nums sm:text-3xl">
                     {summaryStats.active}
                   </p>
                 </div>
-                <div className="glass-panel rounded-[20px] p-4 sm:p-5">
+                <div className="glass-panel rounded-3xl p-4 sm:p-5">
                   <p className="text-xs font-semibold text-emerald-700">Completed</p>
-                  <p className="mt-2 font-mono text-2xl font-extrabold tracking-tight text-emerald-700 sm:text-3xl">
+                  <p className="mt-2 font-sans text-2xl font-extrabold tracking-tight text-emerald-700 tabular-nums sm:text-3xl">
                     {summaryStats.completed}
                   </p>
                 </div>
@@ -476,7 +476,7 @@ export default function CustomerDashboard() {
           {/* Compact Frosted-Glass Search & Status Filter Toolbar */}
           <section
             aria-label="Filter Orders"
-            className="glass-panel mt-6 rounded-[20px] p-3.5 sm:p-4"
+            className="glass-panel mt-6 rounded-3xl p-3.5 sm:p-4"
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="relative flex-1">
@@ -487,7 +487,7 @@ export default function CustomerDashboard() {
                   onChange={(e) => setSearchCode(e.target.value)}
                   placeholder="Search by order code (e.g., LND-...)..."
                   aria-label="Search orders by order code"
-                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-4 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-4 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 focus:outline-none"
                 />
               </div>
 
@@ -499,7 +499,7 @@ export default function CustomerDashboard() {
                     setStatusFilter(e.target.value as OrderStatus | '')
                   }
                   aria-label="Filter orders by status"
-                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-8 pl-10 text-sm font-medium text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-8 pl-10 text-sm font-medium text-[#1D1D1F] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 focus:outline-none"
                 >
                   <option value="">All Statuses</option>
                   {ORDER_STATUSES.map((st) => (
@@ -517,7 +517,7 @@ export default function CustomerDashboard() {
                     setSearchCode('');
                     setStatusFilter('');
                   }}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200/85 bg-white/90 px-3.5 py-2.5 text-xs font-semibold text-[#3A3A3C] transition hover:bg-white hover:text-[#1D1D1F]"
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200/85 bg-white/90 px-3.5 py-2.5 text-xs font-semibold text-[#3A3A3C] transition-all hover:bg-white hover:text-[#1D1D1F] active:scale-[0.97]"
                 >
                   <X className="h-3.5 w-3.5" />
                   Reset
@@ -531,12 +531,12 @@ export default function CustomerDashboard() {
             {loadingOrders ? (
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, idx) => (
-                  <CardSkeleton key={idx} />
+                  <CardSkeleton key={idx} className="rounded-3xl" />
                 ))}
               </div>
             ) : orders.length === 0 ? (
-              <div className="glass-panel rounded-[26px] px-6 py-16 text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3] ring-1 ring-[#0071E3]/20">
+              <div className="glass-panel rounded-3xl px-6 py-16 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF] ring-1 ring-[#007AFF]/20">
                   <Shirt className="h-7 w-7" />
                 </div>
                 <h2 className="font-display mt-4 text-xl font-bold tracking-tight text-[#1D1D1F]">
@@ -548,14 +548,14 @@ export default function CustomerDashboard() {
                 </p>
                 <Link
                   to="/customer/book"
-                  className="btn-apple-blue mt-6 inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold"
+                  className="btn-apple-blue mt-6 inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold active:scale-[0.97]"
                 >
                   <ShoppingBag className="h-4 w-4" />
                   Book Your First Laundry Order
                 </Link>
               </div>
             ) : filteredOrders.length === 0 ? (
-              <div className="glass-panel rounded-[24px] px-6 py-14 text-center">
+              <div className="glass-panel rounded-3xl px-6 py-14 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-200/70 text-[#6E6E73]">
                   <Search className="h-5 w-5" />
                 </div>
@@ -571,7 +571,7 @@ export default function CustomerDashboard() {
                     setSearchCode('');
                     setStatusFilter('');
                   }}
-                  className="btn-apple-blue mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
+                  className="btn-apple-blue mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold active:scale-[0.97]"
                 >
                   Clear Filters
                 </button>
@@ -604,7 +604,7 @@ export default function CustomerDashboard() {
                           : { y: -3, transition: SPRING_SNAPPY }
                       }
                       onClick={() => navigate(`/orders/${order.id}`)}
-                      className="glass-panel group flex cursor-pointer flex-col justify-between rounded-[24px] p-5 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)] sm:p-6"
+                      className="glass-panel group flex cursor-pointer flex-col justify-between rounded-3xl p-5 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)] sm:p-6"
                     >
                       <div>
                         {/* Card Top Row: Tracking Code + Status Pill */}
@@ -612,7 +612,7 @@ export default function CustomerDashboard() {
                           <Link
                             to={`/orders/${order.id}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center rounded-xl border border-slate-200/80 bg-white/95 px-3 py-1 font-mono text-xs font-bold tracking-tight text-[#1D1D1F] shadow-2xs transition group-hover:border-[#0071E3]/35 group-hover:text-[#0071E3]"
+                            className="inline-flex items-center rounded-xl border border-slate-200/80 bg-white/95 px-3 py-1 font-mono text-xs font-bold tracking-tight text-[#1D1D1F] shadow-2xs transition group-hover:border-[#007AFF]/35 group-hover:text-[#007AFF] active:scale-[0.97]"
                           >
                             {order.tracking_code}
                           </Link>
@@ -631,16 +631,16 @@ export default function CustomerDashboard() {
                         <div className="mt-4 grid grid-cols-1 gap-2 text-xs text-[#3A3A3C] sm:grid-cols-2">
                           <div className="flex items-center gap-1.5 font-semibold text-[#1D1D1F]">
                             {order.service_mode === 'pickup_delivery' ? (
-                              <Truck className="h-3.5 w-3.5 shrink-0 text-[#0071E3]" />
+                              <Truck className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
                             ) : (
-                              <Store className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                              <Store className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
                             )}
                             <span className="truncate">
                               {SERVICE_MODE_LABELS[order.service_mode]}
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-1.5 text-[#3A3A3C]">
+                          <div className="flex items-center gap-1.5 text-[#3A3A3C] tabular-nums">
                             <Calendar className="h-3.5 w-3.5 shrink-0 text-[#6E6E73]" />
                             <span className="truncate">
                               {formatShortDate(order.pickup_date)}
@@ -658,7 +658,7 @@ export default function CustomerDashboard() {
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-1.5 text-[#6E6E73]">
+                          <div className="flex items-center gap-1.5 text-[#6E6E73] tabular-nums">
                             {decodedNotes.preferredTime ? (
                               <>
                                 <Clock className="h-3.5 w-3.5 shrink-0 text-[#6E6E73]" />
@@ -673,8 +673,8 @@ export default function CustomerDashboard() {
                         {/* Address Snippet */}
                         {order.service_mode === 'pickup_delivery' &&
                           order.pickup_address && (
-                            <div className="mt-3 flex items-start gap-2 rounded-xl border border-slate-200/70 bg-white/75 px-3 py-2 text-xs text-[#3A3A3C]">
-                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0071E3]" />
+                            <div className="mt-3 flex items-start gap-2 rounded-2xl border border-slate-200/70 bg-white/75 px-3 py-2 text-xs text-[#3A3A3C]">
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
                               <span className="line-clamp-2 break-words">
                                 {order.pickup_address}
                               </span>
@@ -693,7 +693,7 @@ export default function CustomerDashboard() {
                           <div className="mt-3.5 rounded-2xl border border-slate-200/70 bg-white/70 px-3.5 py-2.5">
                             <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]">
                               <span>Services</span>
-                              <span className="rounded-full bg-[#0071E3]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#0071E3]">
+                              <span className="rounded-full bg-[#007AFF]/10 px-2 py-0.5 font-sans text-[10px] font-bold text-[#007AFF] tabular-nums">
                                 {order.items.length}{' '}
                                 {order.items.length === 1 ? 'item' : 'items'}
                               </span>
@@ -706,20 +706,20 @@ export default function CustomerDashboard() {
                                 >
                                   <span className="min-w-0 truncate font-medium text-[#1D1D1F]">
                                     {item.serviceName}{' '}
-                                    <span className="text-[#6E6E73]">
+                                    <span className="text-[#6E6E73] tabular-nums">
                                       &times; {item.quantity}{' '}
                                       {item.unitType
                                         ? UNIT_TYPE_LABELS[item.unitType].short
                                         : ''}
                                     </span>
                                   </span>
-                                  <span className="shrink-0 font-mono font-semibold text-[#1D1D1F]">
+                                  <span className="shrink-0 font-sans font-semibold tracking-tight text-[#1D1D1F] tabular-nums">
                                     {formatPHP(item.subtotal)}
                                   </span>
                                 </li>
                               ))}
                               {order.items.length > 3 && (
-                                <li className="pt-1.5 text-[11px] font-medium text-[#0071E3]">
+                                <li className="pt-1.5 text-[11px] font-medium text-[#007AFF]">
                                   +{order.items.length - 3} more{' '}
                                   {order.items.length - 3 === 1 ? 'service' : 'services'}
                                 </li>
@@ -735,7 +735,7 @@ export default function CustomerDashboard() {
                           <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]">
                             Total
                           </span>
-                          <span className="font-mono text-lg font-extrabold tracking-tight text-[#1D1D1F]">
+                          <span className="font-sans text-lg font-extrabold tracking-tight text-[#1D1D1F] tabular-nums">
                             {formatPHP(order.total_amount)}
                           </span>
                         </div>
@@ -746,7 +746,7 @@ export default function CustomerDashboard() {
                         >
                           <Link
                             to={`/orders/${order.id}`}
-                            className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+                            className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold active:scale-[0.97]"
                           >
                             <Navigation className="h-3.5 w-3.5" />
                             View Tracker
@@ -757,15 +757,15 @@ export default function CustomerDashboard() {
                               <button
                                 type="button"
                                 onClick={() => openEditModal(order)}
-                                className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2 text-xs font-semibold text-[#1D1D1F] shadow-2xs transition hover:bg-white"
+                                className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2 text-xs font-semibold text-[#1D1D1F] shadow-2xs transition-all hover:bg-white active:scale-[0.97]"
                               >
-                                <Pencil className="h-3.5 w-3.5 text-[#0071E3]" />
+                                <Pencil className="h-3.5 w-3.5 text-[#007AFF]" />
                                 Edit
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setCancellingOrder(order)}
-                                className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white/95 px-3 py-2 text-xs font-semibold text-rose-600 shadow-2xs transition hover:bg-rose-50"
+                                className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white/95 px-3 py-2 text-xs font-semibold text-rose-600 shadow-2xs transition-all hover:bg-rose-50 active:scale-[0.97]"
                               >
                                 <XCircle className="h-3.5 w-3.5" />
                                 Cancel
