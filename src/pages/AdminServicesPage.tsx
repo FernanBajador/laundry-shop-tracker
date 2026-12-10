@@ -23,7 +23,7 @@ import PageTransition from '../components/ui/PageTransition';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/ToastProvider';
 import { supabase } from '../lib/supabase';
-import type { Service, ServiceCategory, UnitType } from '../types/database';
+import type { Service, ServiceCategory } from '../types/database';
 import { formatPHP } from '../utils/orders';
 import {
   FADE_UP_ITEM,
@@ -38,12 +38,6 @@ interface CategoryWithCount extends ServiceCategory {
 interface ServiceWithCategory extends Service {
   categoryName: string;
 }
-
-const UNIT_LABEL: Record<UnitType, string> = {
-  kg: 'per kg',
-  piece: 'per piece',
-  load: 'per load',
-};
 
 export default function AdminServicesPage() {
   const { toast } = useToast();
@@ -155,7 +149,7 @@ export default function AdminServicesPage() {
         id: row.id,
         category_id: row.category_id,
         name: row.name,
-        unit_type: row.unit_type,
+        unit_type: 'kg',
         price_per_unit: Number(row.price_per_unit),
         is_active: row.is_active,
         created_at: row.created_at,
@@ -307,7 +301,7 @@ export default function AdminServicesPage() {
         .update({
           name: values.name,
           category_id: values.category_id,
-          unit_type: values.unit_type,
+          unit_type: 'kg',
           price_per_unit: values.price_per_unit,
           is_active: values.is_active,
         })
@@ -328,14 +322,14 @@ export default function AdminServicesPage() {
       setServiceModalOpen(false);
       toast.success(
         'Service Updated',
-        `Saved "${values.name}" (${formatPHP(values.price_per_unit)} ${UNIT_LABEL[values.unit_type]}).`,
+        `Saved "${values.name}" (${formatPHP(values.price_per_unit)} / kg).`,
       );
       await Promise.all([fetchServices(), fetchCategories()]);
     } else {
       const { error } = await supabase.from('services').insert({
         name: values.name,
         category_id: values.category_id,
-        unit_type: values.unit_type,
+        unit_type: 'kg',
         price_per_unit: values.price_per_unit,
         is_active: values.is_active,
       });
@@ -355,7 +349,7 @@ export default function AdminServicesPage() {
       setServiceModalOpen(false);
       toast.success(
         'Service Added',
-        `Added "${values.name}" (${formatPHP(values.price_per_unit)} ${UNIT_LABEL[values.unit_type]}) to the catalog.`,
+        `Added "${values.name}" (${formatPHP(values.price_per_unit)} / kg) to the catalog.`,
       );
       await Promise.all([fetchServices(), fetchCategories()]);
     }
@@ -715,12 +709,12 @@ export default function AdminServicesPage() {
                           </h3>
 
                           {/* Rate Display in Clean Tabular Sans */}
-                          <div className="mt-3 flex items-baseline gap-2">
+                          <div className="mt-3 flex items-baseline gap-1.5">
                             <span className="font-sans text-2xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums">
                               {formatPHP(service.price_per_unit)}
                             </span>
-                            <span className="rounded-xl bg-white/85 px-2.5 py-0.5 font-sans text-xs font-semibold text-[#6E6E73] ring-1 ring-slate-200/80">
-                              {UNIT_LABEL[service.unit_type]}
+                            <span className="font-sans text-sm font-semibold text-[#6E6E73]">
+                              / kg
                             </span>
                           </div>
                         </div>
@@ -831,7 +825,7 @@ export default function AdminServicesPage() {
         title="Delete Laundry Service?"
         description={
           deletingService
-            ? `Are you sure you want to permanently delete "${deletingService.name}" (${formatPHP(deletingService.price_per_unit)} ${UNIT_LABEL[deletingService.unit_type]})? If this service is already linked to past orders, you will need to deactivate it instead.`
+            ? `Are you sure you want to permanently delete "${deletingService.name}" (${formatPHP(deletingService.price_per_unit)} / kg)? If this service is already linked to past orders, you will need to deactivate it instead.`
             : ''
         }
         confirmLabel="Delete Service"

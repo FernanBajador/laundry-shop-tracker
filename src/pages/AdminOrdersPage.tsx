@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  AlertTriangle,
+  Banknote,
   Calendar,
   CheckCircle2,
   ChevronDown,
@@ -13,6 +15,7 @@ import {
   Phone,
   Receipt,
   RefreshCw,
+  Scale,
   Search,
   Settings2,
   Store,
@@ -28,6 +31,9 @@ import ManageOrderModal, {
   type AdminOrderRecord,
   type ManageOrderSubmitPayload,
 } from '../components/admin/ManageOrderModal';
+import WeighVerifyModal, {
+  type WeighVerifySubmitPayload,
+} from '../components/admin/WeighVerifyModal';
 import PageTransition from '../components/ui/PageTransition';
 import ReceiptViewerModal from '../components/ui/ReceiptViewerModal';
 import { CardSkeleton, TableRowSkeleton } from '../components/ui/Skeleton';
@@ -36,6 +42,8 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import {
   ORDER_STATUSES,
+  PAYMENT_STATUSES,
+  type OrderPayment,
   type OrderStatus,
   type PaymentStatus,
   type ServiceMode,
@@ -46,13 +54,18 @@ import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_META,
   SERVICE_MODE_LABELS,
-  UNIT_TYPE_LABELS,
   decodeSpecialInstructions,
   formatDateTime,
+  formatKg,
   formatPHP,
   formatShortDate,
   formatTime24To12,
+  getOrderBalanceSummary,
   getPaymentDisplayMeta,
+  hasPendingCodBalanceSettlement,
+  isOrderReleaseBlocked,
+  mapOrderMethodToLedgerMethod,
+  normalizePaymentStatus,
 } from '../utils/orders';
 
 function parseInitialStatusParam(raw: string | null): OrderStatus | '' {
@@ -63,7 +76,12 @@ function parseInitialStatusParam(raw: string | null): OrderStatus | '' {
 }
 
 function parseInitialPaymentParam(raw: string | null): PaymentStatus | '' {
-  if (raw === 'paid' || raw === 'unpaid') return raw;
+  if (!raw) return '';
+  const lower = raw.trim().toLowerCase();
+  if (lower === 'unpaid') return 'Unpaid';
+  if (lower === 'partial') return 'Partial';
+  if (lower === 'paid') return 'Paid';
+  if (lower === 'refund due') return 'Refund Due';
   return '';
 }
 
@@ -112,10 +130,20 @@ export default function AdminOrdersPage() {
   const [savingOrder, setSavingOrder] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
+  // Weigh & Verify Modal State
+  const [weighingOrder, setWeighingOrder] = useState<AdminOrderRecord | null>(
+    null,
+  );
+  const [savingWeighIn, setSavingWeighIn] = useState(false);
+  const [weighError, setWeighError] = useState<string | null>(null);
+
   // GCash Receipt Viewer Modal State
-  const [viewingReceiptOrder, setViewingReceiptOrder] =
-    useState<AdminOrderRecord | null>(null);
+  const [viewingReceiptTarget, setViewingReceiptTarget] = useState<{
+    order: AdminOrderRecord;
+    payment: OrderPayment | null;
+  } | null>(null);
   const [approvingReceipt, setApprovingReceipt] = useState(false);
+  const [rejectingReceipt, setRejectingReceipt] = useState(false);
 
   const fetchAllOrders = useCallback(
     async (isRefresh = false) => {
@@ -140,6 +168,10 @@ export default function AdminOrdersPage() {
           payment_status,
           payment_receipt_url,
           payment_reference,
+          weight_verified,
+          weight_verified_at,
+          weight_adjustment_note,
+          amount_paid,
           total_amount,
           estimated_delivery_at,
           assigned_rider,
@@ -161,6 +193,21 @@ export default function AdminOrdersPage() {
               name,
               unit_type
             )
+          ),
+          order_payments (
+            id,
+            order_id,
+            submitted_by,
+            payment_method,
+            payment_type,
+            amount,
+            reference_number,
+            receipt_url,
+            status,
+            verified_by,
+            verified_at,
+            notes,
+            created_at
           )
         `,
         )
@@ -209,6 +256,17 @@ export default function AdminOrdersPage() {
           };
         });
 
+        const rawPayments = (row.order_payments ?? []) as unknown as OrderPayment[];
+        const payments: OrderPayment[] = rawPayments
+          .map((p) => ({
+            ...p,
+            amount: Number(p.amount),
+          }))
+          .sort(
+            (a, b) =>
+              new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+          );
+
         return {
           id: row.id,
           tracking_code: row.tracking_code,
@@ -218,9 +276,13 @@ export default function AdminOrdersPage() {
           pickup_date: row.pickup_date,
           status: row.status,
           payment_method: row.payment_method,
-          payment_status: row.payment_status,
+          payment_status: normalizePaymentStatus(row.payment_status),
           payment_receipt_url: row.payment_receipt_url ?? null,
           payment_reference: row.payment_reference ?? null,
+          weight_verified: Boolean(row.weight_verified),
+          weight_verified_at: row.weight_verified_at ?? null,
+          weight_adjustment_note: row.weight_adjustment_note ?? null,
+          amount_paid: Number(row.amount_paid ?? 0),
           total_amount: Number(row.total_amount),
           estimated_delivery_at: row.estimated_delivery_at,
           assigned_rider: row.assigned_rider,
@@ -229,6 +291,7 @@ export default function AdminOrdersPage() {
           customerName: profileObj?.full_name ?? 'Unknown Customer',
           customerPhone: profileObj?.phone ?? null,
           items,
+          payments,
         };
       });
 
@@ -294,12 +357,42 @@ export default function AdminOrdersPage() {
     setModalError(null);
   };
 
-  // Inline Status Update (triggers trg_log_order_status_change audit log in DB)
+  const openWeighModal = (order: AdminOrderRecord) => {
+    setWeighingOrder(order);
+    setWeighError(null);
+  };
+
+  const getPrimaryReceiptPayment = (
+    order: AdminOrderRecord,
+  ): OrderPayment | null => {
+    const pendingWithReceipt = [...order.payments]
+      .reverse()
+      .find((p) => p.status === 'Pending' && Boolean(p.receipt_url?.trim()));
+    if (pendingWithReceipt) return pendingWithReceipt;
+    const anyWithReceipt = [...order.payments]
+      .reverse()
+      .find((p) => Boolean(p.receipt_url?.trim()));
+    return anyWithReceipt ?? null;
+  };
+
+  // Inline Status Update (with Delivery & Release Hold Safeguard)
   const handleInlineStatusChange = async (
     order: AdminOrderRecord,
     nextStatus: OrderStatus,
   ) => {
     if (nextStatus === order.status) return;
+
+    if (
+      isOrderReleaseBlocked(order, order.payments) &&
+      (nextStatus === 'out_for_delivery' || nextStatus === 'completed')
+    ) {
+      toast.error(
+        'Delivery Hold Active',
+        `Settle Partial Balance or log COD collection before releasing ${order.tracking_code}.`,
+      );
+      return;
+    }
+
     setUpdatingStatusId(order.id);
 
     const { error } = await supabase
@@ -328,69 +421,350 @@ export default function AdminOrdersPage() {
     );
   };
 
-  // Inline Payment Status Toggle
+  // Quick Cash/COD Collection or Payment Status Reconciliation
   const handleInlinePaymentToggle = async (order: AdminOrderRecord) => {
-    const nextPayment: PaymentStatus =
-      order.payment_status === 'paid' ? 'unpaid' : 'paid';
-    setUpdatingPaymentId(order.id);
+    if (!user) return;
+    const currentStatus = normalizePaymentStatus(order.payment_status);
 
-    const { error } = await supabase
-      .from('orders')
-      .update({ payment_status: nextPayment })
-      .eq('id', order.id);
+    // If Partial or Refund Due, direct to settle via ledger or record exact remaining cash
+    if (currentStatus === 'Partial') {
+      const { remainingBalance } = getOrderBalanceSummary(order);
+      if (remainingBalance <= 0) return;
+      setUpdatingPaymentId(order.id);
 
-    setUpdatingPaymentId(null);
+      const pendingCod = hasPendingCodBalanceSettlement(order.payments);
+      if (pendingCod) {
+        const pendingRow = order.payments.find(
+          (p) =>
+            p.status === 'Pending' &&
+            p.payment_method === 'COD' &&
+            p.payment_type === 'Balance Adjustment',
+        );
+        if (pendingRow) {
+          const { error } = await supabase
+            .from('order_payments')
+            .update({
+              status: 'Approved',
+              verified_by: user.id,
+              verified_at: new Date().toISOString(),
+            })
+            .eq('id', pendingRow.id);
 
-    if (error) {
-      toast.error(
-        `Payment Update Failed (${order.tracking_code})`,
-        error.message,
+          setUpdatingPaymentId(null);
+          if (error) {
+            toast.error('COD Settlement Failed', error.message);
+            return;
+          }
+          toast.success(
+            'COD Balance Approved',
+            `Recorded ${formatPHP(pendingRow.amount)} COD balance collected for ${order.tracking_code}.`,
+          );
+          await fetchAllOrders(true);
+          return;
+        }
+      }
+
+      const { error } = await supabase.from('order_payments').insert({
+        order_id: order.id,
+        submitted_by: user.id,
+        payment_method: order.service_mode === 'walk_in' ? 'Cash' : 'COD',
+        payment_type: 'Balance Adjustment',
+        amount: remainingBalance,
+        status: 'Approved',
+        verified_by: user.id,
+        verified_at: new Date().toISOString(),
+        notes: 'Balance collected at shop counter / delivery.',
+      });
+
+      setUpdatingPaymentId(null);
+      if (error) {
+        toast.error('Balance Collection Failed', error.message);
+        return;
+      }
+
+      toast.success(
+        'Balance Settled',
+        `Recorded ${formatPHP(remainingBalance)} collected for ${order.tracking_code}.`,
+      );
+      await fetchAllOrders(true);
+      return;
+    }
+
+    if (currentStatus === 'Refund Due') {
+      toast.info(
+        'Refund Due',
+        `Open ${order.tracking_code} to record the refund payout in the Payment Ledger.`,
       );
       return;
     }
 
-    setOrders((prev) =>
-      prev.map((item) =>
-        item.id === order.id ? { ...item, payment_status: nextPayment } : item,
-      ),
-    );
+    setUpdatingPaymentId(order.id);
+
+    if (currentStatus === 'Unpaid') {
+      // If there is a pending payment entry, approve it; otherwise insert an Approved initial payment
+      const pendingEntry = order.payments.find((p) => p.status === 'Pending');
+      if (pendingEntry) {
+        const { error } = await supabase
+          .from('order_payments')
+          .update({
+            status: 'Approved',
+            verified_by: user.id,
+            verified_at: new Date().toISOString(),
+          })
+          .eq('id', pendingEntry.id);
+
+        setUpdatingPaymentId(null);
+        if (error) {
+          toast.error('Payment Approval Failed', error.message);
+          return;
+        }
+      } else if (order.total_amount > 0) {
+        const { error } = await supabase.from('order_payments').insert({
+          order_id: order.id,
+          submitted_by: user.id,
+          payment_method: mapOrderMethodToLedgerMethod(order.payment_method),
+          payment_type: 'Initial',
+          amount: order.total_amount,
+          status: 'Approved',
+          verified_by: user.id,
+          verified_at: new Date().toISOString(),
+          notes: 'Marked paid via Admin Order Queue.',
+        });
+
+        setUpdatingPaymentId(null);
+        if (error) {
+          toast.error('Payment Update Failed', error.message);
+          return;
+        }
+      } else {
+        const { error } = await supabase
+          .from('orders')
+          .update({ payment_status: 'Paid' })
+          .eq('id', order.id);
+
+        setUpdatingPaymentId(null);
+        if (error) {
+          toast.error('Payment Update Failed', error.message);
+          return;
+        }
+      }
+
+      toast.success(
+        'Payment Marked Paid',
+        `Order ${order.tracking_code} is now Paid.`,
+      );
+      await fetchAllOrders(true);
+      return;
+    }
+
+    // Paid -> revert approved entries? Better: warn and direct to ledger if multiple payments exist
+    if (order.payments.filter((p) => p.status === 'Approved').length > 1) {
+      setUpdatingPaymentId(null);
+      toast.info(
+        'Manage Multi-Payment Ledger',
+        `Open ${order.tracking_code} to adjust individual payment entries.`,
+      );
+      return;
+    }
+
+    const approvedSingle = order.payments.find((p) => p.status === 'Approved');
+    if (approvedSingle) {
+      const { error } = await supabase
+        .from('order_payments')
+        .update({ status: 'Pending', verified_by: null, verified_at: null })
+        .eq('id', approvedSingle.id);
+      setUpdatingPaymentId(null);
+      if (error) {
+        toast.error('Payment Update Failed', error.message);
+        return;
+      }
+    } else {
+      const { error } = await supabase
+        .from('orders')
+        .update({ payment_status: 'Unpaid', amount_paid: 0 })
+        .eq('id', order.id);
+      setUpdatingPaymentId(null);
+      if (error) {
+        toast.error('Payment Update Failed', error.message);
+        return;
+      }
+    }
+
     toast.success(
-      `Payment ${nextPayment === 'paid' ? 'Marked Paid' : 'Marked Unpaid'}`,
-      `Order ${order.tracking_code} is now ${PAYMENT_STATUS_META[nextPayment].label}.`,
+      'Payment Marked Unpaid',
+      `Order ${order.tracking_code} is now Unpaid.`,
     );
+    await fetchAllOrders(true);
   };
 
-  // One-Click GCash Receipt Approval from ReceiptViewerModal
+  // Approve Receipt Payment from ReceiptViewerModal (updates order_payments so trigger reconciles)
   const handleApproveReceiptPayment = async () => {
-    if (!viewingReceiptOrder) return;
-    const target = viewingReceiptOrder;
+    if (!viewingReceiptTarget || !user) return;
+    const { order, payment } = viewingReceiptTarget;
     setApprovingReceipt(true);
 
-    const { error } = await supabase
-      .from('orders')
-      .update({ payment_status: 'paid' })
-      .eq('id', target.id);
+    let errMsg: string | null = null;
+    if (payment) {
+      const { error } = await supabase
+        .from('order_payments')
+        .update({
+          status: 'Approved',
+          verified_by: user.id,
+          verified_at: new Date().toISOString(),
+        })
+        .eq('id', payment.id);
+      if (error) errMsg = error.message;
+    } else if (order.total_amount > 0) {
+      const { error } = await supabase.from('order_payments').insert({
+        order_id: order.id,
+        submitted_by: order.customer_id,
+        payment_method: 'GCash',
+        payment_type: 'Initial',
+        amount: order.total_amount,
+        reference_number: order.payment_reference ?? null,
+        receipt_url: order.payment_receipt_url ?? null,
+        status: 'Approved',
+        verified_by: user.id,
+        verified_at: new Date().toISOString(),
+        notes: 'Approved via receipt viewer.',
+      });
+      if (error) errMsg = error.message;
+    } else {
+      const { error } = await supabase
+        .from('orders')
+        .update({ payment_status: 'Paid' })
+        .eq('id', order.id);
+      if (error) errMsg = error.message;
+    }
 
     setApprovingReceipt(false);
 
-    if (error) {
-      toast.error(
-        `Approval Failed (${target.tracking_code})`,
-        error.message,
-      );
+    if (errMsg) {
+      toast.error(`Approval Failed (${order.tracking_code})`, errMsg);
       return;
     }
 
-    setOrders((prev) =>
-      prev.map((item) =>
-        item.id === target.id ? { ...item, payment_status: 'paid' } : item,
-      ),
-    );
-    setViewingReceiptOrder(null);
+    setViewingReceiptTarget(null);
     toast.success(
       'Payment Approved',
-      'GCash payment approved and marked as Paid',
+      `GCash payment approved for ${order.tracking_code}. Order balance reconciled.`,
     );
+    await fetchAllOrders(true);
+  };
+
+  const handleRejectReceiptPayment = async () => {
+    if (!viewingReceiptTarget?.payment || !user) return;
+    const { order, payment } = viewingReceiptTarget;
+    setRejectingReceipt(true);
+
+    const { error } = await supabase
+      .from('order_payments')
+      .update({
+        status: 'Rejected',
+        verified_by: user.id,
+        verified_at: new Date().toISOString(),
+      })
+      .eq('id', payment.id);
+
+    setRejectingReceipt(false);
+
+    if (error) {
+      toast.error(`Rejection Failed (${order.tracking_code})`, error.message);
+      return;
+    }
+
+    setViewingReceiptTarget(null);
+    toast.info(
+      'Receipt Rejected',
+      `Marked receipt on ${order.tracking_code} as Rejected. Customer can re-upload.`,
+    );
+    await fetchAllOrders(true);
+  };
+
+  // Save Weigh & Verify Load updates
+  const handleSaveWeighVerification = async (
+    payload: WeighVerifySubmitPayload,
+  ) => {
+    if (!weighingOrder || !user) return;
+    setSavingWeighIn(true);
+    setWeighError(null);
+
+    // 1. Update modified order_items quantities (DB generated subtotal recomputes automatically)
+    const changedItems = payload.updatedItems.filter((item) => item.changed);
+    if (changedItems.length > 0) {
+      const results = await Promise.all(
+        changedItems.map((item) =>
+          supabase
+            .from('order_items')
+            .update({ quantity: item.quantity })
+            .eq('id', item.id),
+        ),
+      );
+      const failed = results.find((res) => res.error);
+      if (failed?.error) {
+        setSavingWeighIn(false);
+        setWeighError(`Failed to update weighed items: ${failed.error.message}`);
+        toast.error('Weigh-In Failed', failed.error.message);
+        return;
+      }
+    }
+
+    // 2. Update parent orders row (BEFORE UPDATE trigger auto-reconciles payment_status & amount_paid)
+    const nowIso = new Date().toISOString();
+    const { error: orderErr } = await supabase
+      .from('orders')
+      .update({
+        total_amount: payload.newTotal,
+        weight_verified: true,
+        weight_verified_at: nowIso,
+        weight_adjustment_note: payload.note || null,
+      })
+      .eq('id', payload.orderId);
+
+    if (orderErr) {
+      setSavingWeighIn(false);
+      setWeighError(`Failed to save weigh-in verification: ${orderErr.message}`);
+      toast.error('Weigh-In Failed', orderErr.message);
+      return;
+    }
+
+    // 3. Insert audit entry into order_status_logs
+    const summaryParts: string[] = [
+      `Shop weigh-in verified: total updated from ${formatPHP(payload.originalTotal)} to ${formatPHP(payload.newTotal)}.`,
+    ];
+    if (payload.amountPaid > 0 && payload.remainingBalance > 0) {
+      summaryParts.push(
+        `Remaining balance due: ${formatPHP(payload.remainingBalance)} (Partial).`,
+      );
+    } else if (payload.refundDue > 0) {
+      summaryParts.push(
+        `Overpaid by ${formatPHP(payload.refundDue)} (Refund Due).`,
+      );
+    }
+    if (payload.note) {
+      summaryParts.push(`Note: ${payload.note}`);
+    }
+
+    await supabase.from('order_status_logs').insert({
+      order_id: payload.orderId,
+      status: weighingOrder.status,
+      updated_by: user.id,
+      location_note: 'Shop Weigh-In Scale',
+      notes: summaryParts.join(' '),
+    });
+
+    const code = weighingOrder.tracking_code;
+    setSavingWeighIn(false);
+    setWeighingOrder(null);
+    toast.success(
+      `Weigh-In Verified (${code})`,
+      payload.amountPaid > 0 && payload.remainingBalance > 0
+        ? `New total ${formatPHP(payload.newTotal)} — Balance due ${formatPHP(payload.remainingBalance)}.`
+        : payload.refundDue > 0
+          ? `New total ${formatPHP(payload.newTotal)} — Refund due ${formatPHP(payload.refundDue)}.`
+          : `Final load verified at ${formatPHP(payload.newTotal)}.`,
+    );
+    await fetchAllOrders(true);
   };
 
   // Confirm Delete Order (cascades order_items, order_status_logs, order_reviews)
@@ -626,8 +1000,11 @@ export default function AdminOrdersPage() {
                   className="block w-full rounded-xl border border-slate-200/85 bg-white/85 px-3 py-2.5 text-sm font-medium text-[#1D1D1F] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none"
                 >
                   <option value="">All Payments</option>
-                  <option value="unpaid">Unpaid</option>
-                  <option value="paid">Paid</option>
+                  {PAYMENT_STATUSES.map((ps) => (
+                    <option key={ps} value={ps}>
+                      {PAYMENT_STATUS_META[ps].label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -808,12 +1185,29 @@ export default function AdminOrdersPage() {
                     <tbody className="divide-y divide-slate-200/60 bg-white/40">
                       {filteredOrders.map((order) => {
                         const statusMeta = ORDER_STATUS_META[order.status];
-                        const paymentMeta = getPaymentDisplayMeta(order);
+                        const paymentMeta = getPaymentDisplayMeta(
+                          order,
+                          order.payments,
+                        );
                         const decodedNotes = decodeSpecialInstructions(
                           order.special_instructions,
                         );
                         const isStatusBusy = updatingStatusId === order.id;
                         const isPaymentBusy = updatingPaymentId === order.id;
+                        const releaseBlocked = isOrderReleaseBlocked(
+                          order,
+                          order.payments,
+                        );
+                        const pendingCodBalance = hasPendingCodBalanceSettlement(
+                          order.payments,
+                        );
+                        const primaryReceiptPayment =
+                          getPrimaryReceiptPayment(order);
+                        const hasAnyReceipt = Boolean(
+                          primaryReceiptPayment?.receipt_url ||
+                            order.payment_receipt_url,
+                        );
+                        const balanceInfo = getOrderBalanceSummary(order);
 
                         return (
                           <tr
@@ -835,6 +1229,12 @@ export default function AdminOrdersPage() {
                                 {order.items.length}{' '}
                                 {order.items.length === 1 ? 'item' : 'items'}
                               </p>
+                              {order.weight_verified && (
+                                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                                  <Scale className="h-2.5 w-2.5" />
+                                  Weight Verified
+                                </span>
+                              )}
                             </td>
 
                             {/* Customer */}
@@ -896,42 +1296,76 @@ export default function AdminOrdersPage() {
 
                             {/* Inline Status Update Control */}
                             <td className="px-3 py-4 whitespace-nowrap xl:px-5">
-                              <div className="relative inline-flex items-center">
-                                <span
-                                  className={`pointer-events-none absolute left-2.5 h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
-                                />
-                                <select
-                                  aria-label={`Update status for ${order.tracking_code}`}
-                                  disabled={isStatusBusy}
-                                  value={order.status}
-                                  onChange={(e) =>
-                                    void handleInlineStatusChange(
-                                      order,
-                                      e.target.value as OrderStatus,
-                                    )
+                              <div className="flex flex-col items-start gap-1.5">
+                                <div
+                                  className="relative inline-flex items-center"
+                                  title={
+                                    releaseBlocked
+                                      ? 'Settle Partial Balance or log COD collection before release'
+                                      : undefined
                                   }
-                                  className={`max-w-[138px] cursor-pointer appearance-none truncate rounded-full py-1.5 pr-7 pl-6 text-xs font-semibold transition focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 xl:max-w-none ${statusMeta.badgeClass}`}
                                 >
-                                  {ORDER_STATUSES.map((st) => (
-                                    <option
-                                      key={st}
-                                      value={st}
-                                      className="bg-white text-[#1D1D1F]"
-                                    >
-                                      {ORDER_STATUS_META[st].label}
-                                    </option>
-                                  ))}
-                                </select>
-                                {isStatusBusy ? (
-                                  <Loader2 className="pointer-events-none absolute right-2 h-3 w-3 animate-spin" />
-                                ) : (
-                                  <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 opacity-70" />
+                                  <span
+                                    className={`pointer-events-none absolute left-2.5 h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
+                                  />
+                                  <select
+                                    aria-label={`Update status for ${order.tracking_code}`}
+                                    disabled={isStatusBusy}
+                                    value={order.status}
+                                    onChange={(e) =>
+                                      void handleInlineStatusChange(
+                                        order,
+                                        e.target.value as OrderStatus,
+                                      )
+                                    }
+                                    className={`max-w-[148px] cursor-pointer appearance-none truncate rounded-full py-1.5 pr-7 pl-6 text-xs font-semibold transition focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 xl:max-w-none ${statusMeta.badgeClass}`}
+                                  >
+                                    {ORDER_STATUSES.map((st) => {
+                                      const optBlocked =
+                                        releaseBlocked &&
+                                        (st === 'out_for_delivery' ||
+                                          st === 'completed');
+                                      return (
+                                        <option
+                                          key={st}
+                                          value={st}
+                                          disabled={optBlocked}
+                                          className="bg-white text-[#1D1D1F]"
+                                        >
+                                          {ORDER_STATUS_META[st].label}
+                                          {optBlocked ? ' (Held)' : ''}
+                                        </option>
+                                      );
+                                    })}
+                                  </select>
+                                  {isStatusBusy ? (
+                                    <Loader2 className="pointer-events-none absolute right-2 h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 opacity-70" />
+                                  )}
+                                </div>
+
+                                {releaseBlocked && (
+                                  <span
+                                    title="Settle Partial Balance or log COD collection before release"
+                                    className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 ring-1 ring-inset ring-rose-600/20"
+                                  >
+                                    <AlertTriangle className="h-2.5 w-2.5" />
+                                    Delivery Held
+                                  </span>
+                                )}
+
+                                {pendingCodBalance && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-inset ring-amber-600/25 tabular-nums">
+                                    <Banknote className="h-2.5 w-2.5" />
+                                    Collect {formatPHP(pendingCodBalance.amount)} COD
+                                  </span>
                                 )}
                               </div>
                             </td>
 
                             {/* Inline Payment Status Toggle & Receipt Review */}
-                            <td className="max-w-[165px] px-3 py-4 xl:max-w-none xl:px-5">
+                            <td className="max-w-[180px] px-3 py-4 xl:max-w-none xl:px-5">
                               <div className="flex flex-col items-start gap-1.5">
                                 <button
                                   type="button"
@@ -939,12 +1373,18 @@ export default function AdminOrdersPage() {
                                   onClick={() =>
                                     void handleInlinePaymentToggle(order)
                                   }
-                                  title={`Click to mark as ${order.payment_status === 'paid' ? 'Unpaid' : 'Paid'}`}
-                                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-all hover:brightness-95 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 ${paymentMeta.badgeClass}`}
+                                  title={
+                                    order.payment_status === 'Partial'
+                                      ? 'Click to record remaining balance collected'
+                                      : order.payment_status === 'Refund Due'
+                                        ? 'Open order to record refund payout'
+                                        : `Click to mark as ${order.payment_status === 'Paid' ? 'Unpaid' : 'Paid'}`
+                                  }
+                                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap tabular-nums transition-all hover:brightness-95 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 ${paymentMeta.badgeClass}`}
                                 >
                                   {isPaymentBusy ? (
                                     <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : order.payment_status === 'paid' ? (
+                                  ) : order.payment_status === 'Paid' ? (
                                     <CheckCircle2 className="h-3 w-3" />
                                   ) : null}
                                   {paymentMeta.label}
@@ -952,10 +1392,15 @@ export default function AdminOrdersPage() {
                                 <p className="truncate text-[11px] text-[#6E6E73]">
                                   {PAYMENT_METHOD_LABELS[order.payment_method]}
                                 </p>
-                                {order.payment_receipt_url && (
+                                {hasAnyReceipt && (
                                   <button
                                     type="button"
-                                    onClick={() => setViewingReceiptOrder(order)}
+                                    onClick={() =>
+                                      setViewingReceiptTarget({
+                                        order,
+                                        payment: primaryReceiptPayment,
+                                      })
+                                    }
                                     className="inline-flex items-center gap-1 rounded-full border border-[#007AFF]/25 bg-[#007AFF]/[0.08] px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#007AFF] transition-all hover:bg-[#007AFF]/15 active:scale-[0.97]"
                                   >
                                     <Receipt className="h-3 w-3" />
@@ -968,11 +1413,40 @@ export default function AdminOrdersPage() {
                             {/* Total */}
                             <td className="px-3 py-4 text-right font-sans text-sm font-extrabold tracking-tight whitespace-nowrap text-[#1D1D1F] tabular-nums xl:px-5">
                               {formatPHP(order.total_amount)}
+                              {balanceInfo.amountPaid > 0 &&
+                                order.payment_status !== 'Paid' && (
+                                  <span className="mt-0.5 block text-[11px] font-semibold text-emerald-700 tabular-nums">
+                                    Paid {formatPHP(balanceInfo.amountPaid)}
+                                  </span>
+                                )}
+                              {order.payment_status === 'Partial' &&
+                                balanceInfo.remainingBalance > 0 && (
+                                  <span className="mt-0.5 block text-[11px] font-bold text-rose-600 tabular-nums">
+                                    Bal {formatPHP(balanceInfo.remainingBalance)}
+                                  </span>
+                                )}
+                              {order.payment_status === 'Refund Due' &&
+                                balanceInfo.refundDue > 0 && (
+                                  <span className="mt-0.5 block text-[11px] font-bold text-sky-700 tabular-nums">
+                                    Refund {formatPHP(balanceInfo.refundDue)}
+                                  </span>
+                                )}
                             </td>
 
                             {/* Actions */}
                             <td className="px-3 py-4 text-right whitespace-nowrap xl:px-5">
                               <div className="inline-flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openWeighModal(order)}
+                                  title="Weigh & verify actual shop load"
+                                  className="inline-flex items-center gap-1 rounded-xl border border-[#007AFF]/25 bg-[#007AFF]/[0.08] px-2.5 py-1.5 text-xs font-semibold text-[#007AFF] transition-all hover:bg-[#007AFF]/15 active:scale-[0.97]"
+                                >
+                                  <Scale className="h-3.5 w-3.5" />
+                                  <span className="hidden 2xl:inline">
+                                    Weigh &amp; Verify
+                                  </span>
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => openManageModal(order)}
@@ -1017,12 +1491,29 @@ export default function AdminOrdersPage() {
                 <div className="space-y-4 lg:hidden">
                   {filteredOrders.map((order) => {
                     const statusMeta = ORDER_STATUS_META[order.status];
-                    const paymentMeta = getPaymentDisplayMeta(order);
+                    const paymentMeta = getPaymentDisplayMeta(
+                      order,
+                      order.payments,
+                    );
                     const decodedNotes = decodeSpecialInstructions(
                       order.special_instructions,
                     );
                     const isStatusBusy = updatingStatusId === order.id;
                     const isPaymentBusy = updatingPaymentId === order.id;
+                    const releaseBlocked = isOrderReleaseBlocked(
+                      order,
+                      order.payments,
+                    );
+                    const pendingCodBalance = hasPendingCodBalanceSettlement(
+                      order.payments,
+                    );
+                    const primaryReceiptPayment =
+                      getPrimaryReceiptPayment(order);
+                    const hasAnyReceipt = Boolean(
+                      primaryReceiptPayment?.receipt_url ||
+                        order.payment_receipt_url,
+                    );
+                    const balanceInfo = getOrderBalanceSummary(order);
 
                     return (
                       <article
@@ -1031,14 +1522,29 @@ export default function AdminOrdersPage() {
                       >
                         {/* Top Row: Code + Inline Status Select */}
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <Link
-                            to={`/orders/${order.id}`}
-                            className="rounded-xl border border-slate-200/85 bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs transition hover:border-[#007AFF]/40 hover:text-[#007AFF] active:scale-[0.97]"
-                          >
-                            {order.tracking_code}
-                          </Link>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Link
+                              to={`/orders/${order.id}`}
+                              className="rounded-xl border border-slate-200/85 bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs transition hover:border-[#007AFF]/40 hover:text-[#007AFF] active:scale-[0.97]"
+                            >
+                              {order.tracking_code}
+                            </Link>
+                            {order.weight_verified && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                                <Scale className="h-2.5 w-2.5" />
+                                Verified
+                              </span>
+                            )}
+                          </div>
 
-                          <div className="relative inline-flex items-center">
+                          <div
+                            className="relative inline-flex items-center"
+                            title={
+                              releaseBlocked
+                                ? 'Settle Partial Balance or log COD collection before release'
+                                : undefined
+                            }
+                          >
                             <span
                               className={`pointer-events-none absolute left-2.5 h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
                             />
@@ -1054,15 +1560,23 @@ export default function AdminOrdersPage() {
                               }
                               className={`cursor-pointer appearance-none rounded-full py-1 pr-7 pl-6 text-xs font-semibold transition focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none disabled:opacity-60 ${statusMeta.badgeClass}`}
                             >
-                              {ORDER_STATUSES.map((st) => (
-                                <option
-                                  key={st}
-                                  value={st}
-                                  className="bg-white text-[#1D1D1F]"
-                                >
-                                  {ORDER_STATUS_META[st].label}
-                                </option>
-                              ))}
+                              {ORDER_STATUSES.map((st) => {
+                                const optBlocked =
+                                  releaseBlocked &&
+                                  (st === 'out_for_delivery' ||
+                                    st === 'completed');
+                                return (
+                                  <option
+                                    key={st}
+                                    value={st}
+                                    disabled={optBlocked}
+                                    className="bg-white text-[#1D1D1F]"
+                                  >
+                                    {ORDER_STATUS_META[st].label}
+                                    {optBlocked ? ' (Held)' : ''}
+                                  </option>
+                                );
+                              })}
                             </select>
                             {isStatusBusy ? (
                               <Loader2 className="pointer-events-none absolute right-2 h-3 w-3 animate-spin" />
@@ -1071,6 +1585,26 @@ export default function AdminOrdersPage() {
                             )}
                           </div>
                         </div>
+
+                        {releaseBlocked && (
+                          <div className="mt-2.5 flex items-center gap-1.5 rounded-xl border border-rose-200/80 bg-rose-50/85 px-3 py-1.5 text-[11px] font-semibold text-rose-800">
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+                            <span>
+                              Delivery Held — Settle Partial Balance or log COD
+                              collection before release
+                            </span>
+                          </div>
+                        )}
+
+                        {pendingCodBalance && (
+                          <div className="mt-2.5 flex items-center gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/85 px-3 py-1.5 text-[11px] font-bold text-amber-800 tabular-nums">
+                            <Banknote className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                            <span>
+                              Collect {formatPHP(pendingCodBalance.amount)} COD
+                              Balance on Delivery
+                            </span>
+                          </div>
+                        )}
 
                         {/* Customer & Fulfillment */}
                         <div className="mt-3.5 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
@@ -1118,7 +1652,7 @@ export default function AdminOrdersPage() {
                             >
                               {isPaymentBusy ? (
                                 <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : order.payment_status === 'paid' ? (
+                              ) : order.payment_status === 'Paid' ? (
                                 <CheckCircle2 className="h-3 w-3" />
                               ) : null}
                               {paymentMeta.label}
@@ -1127,10 +1661,15 @@ export default function AdminOrdersPage() {
                               &middot;{' '}
                               {PAYMENT_METHOD_LABELS[order.payment_method]}
                             </span>
-                            {order.payment_receipt_url && (
+                            {hasAnyReceipt && (
                               <button
                                 type="button"
-                                onClick={() => setViewingReceiptOrder(order)}
+                                onClick={() =>
+                                  setViewingReceiptTarget({
+                                    order,
+                                    payment: primaryReceiptPayment,
+                                  })
+                                }
                                 className="inline-flex items-center gap-1 rounded-full border border-[#007AFF]/25 bg-[#007AFF]/[0.08] px-2.5 py-0.5 text-[11px] font-semibold text-[#007AFF] transition-all hover:bg-[#007AFF]/15 active:scale-[0.97]"
                               >
                                 <Receipt className="h-3 w-3" />
@@ -1180,10 +1719,7 @@ export default function AdminOrdersPage() {
                                 <span className="min-w-0 truncate font-medium text-[#1D1D1F]">
                                   {item.serviceName}{' '}
                                   <span className="text-[#6E6E73] tabular-nums">
-                                    &times; {item.quantity}{' '}
-                                    {item.unitType
-                                      ? UNIT_TYPE_LABELS[item.unitType].short
-                                      : ''}
+                                    &times; {formatKg(item.quantity)}
                                   </span>
                                 </span>
                                 <span className="shrink-0 font-sans font-semibold tracking-tight text-[#1D1D1F] tabular-nums">
@@ -1203,9 +1739,35 @@ export default function AdminOrdersPage() {
                             <span className="font-sans text-base font-extrabold tracking-tight text-[#1D1D1F] tabular-nums">
                               {formatPHP(order.total_amount)}
                             </span>
+                            {balanceInfo.amountPaid > 0 &&
+                              order.payment_status !== 'Paid' && (
+                                <span className="block text-[11px] font-semibold text-emerald-700 tabular-nums">
+                                  Paid {formatPHP(balanceInfo.amountPaid)}
+                                </span>
+                              )}
+                            {order.payment_status === 'Partial' &&
+                              balanceInfo.remainingBalance > 0 && (
+                                <span className="block text-[11px] font-bold text-rose-600 tabular-nums">
+                                  Bal {formatPHP(balanceInfo.remainingBalance)}
+                                </span>
+                              )}
+                            {order.payment_status === 'Refund Due' &&
+                              balanceInfo.refundDue > 0 && (
+                                <span className="block text-[11px] font-bold text-sky-700 tabular-nums">
+                                  Refund {formatPHP(balanceInfo.refundDue)}
+                                </span>
+                              )}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openWeighModal(order)}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-[#007AFF]/25 bg-[#007AFF]/[0.08] px-3 py-1.5 text-xs font-semibold text-[#007AFF] transition-all hover:bg-[#007AFF]/15 active:scale-[0.97]"
+                            >
+                              <Scale className="h-3.5 w-3.5" />
+                              Weigh &amp; Verify
+                            </button>
                             <button
                               type="button"
                               onClick={() => openManageModal(order)}
@@ -1254,18 +1816,50 @@ export default function AdminOrdersPage() {
         }}
       />
 
+      {/* Weigh & Verify Load Modal */}
+      <WeighVerifyModal
+        open={Boolean(weighingOrder)}
+        order={weighingOrder}
+        customerName={weighingOrder?.customerName}
+        items={weighingOrder?.items ?? []}
+        saving={savingWeighIn}
+        serverError={weighError}
+        onSubmit={handleSaveWeighVerification}
+        onClose={() => {
+          if (!savingWeighIn) setWeighingOrder(null);
+        }}
+      />
+
       {/* GCash Receipt Viewer Modal */}
       <ReceiptViewerModal
-        open={Boolean(viewingReceiptOrder)}
-        receiptPath={viewingReceiptOrder?.payment_receipt_url}
-        orderCode={viewingReceiptOrder?.tracking_code ?? ''}
-        amount={viewingReceiptOrder?.total_amount ?? 0}
-        referenceNumber={viewingReceiptOrder?.payment_reference}
-        paymentStatus={viewingReceiptOrder?.payment_status ?? 'unpaid'}
+        open={Boolean(viewingReceiptTarget)}
+        receiptPath={
+          viewingReceiptTarget?.payment?.receipt_url ??
+          viewingReceiptTarget?.order.payment_receipt_url
+        }
+        orderCode={viewingReceiptTarget?.order.tracking_code ?? ''}
+        amount={
+          viewingReceiptTarget?.payment?.amount ??
+          viewingReceiptTarget?.order.total_amount ??
+          0
+        }
+        referenceNumber={
+          viewingReceiptTarget?.payment?.reference_number ??
+          viewingReceiptTarget?.order.payment_reference
+        }
+        paymentStatus={viewingReceiptTarget?.order.payment_status ?? 'Unpaid'}
+        paymentType={viewingReceiptTarget?.payment?.payment_type}
+        entryStatus={viewingReceiptTarget?.payment?.status}
         approving={approvingReceipt}
+        rejecting={rejectingReceipt}
         onApprovePayment={handleApproveReceiptPayment}
+        onRejectPayment={
+          viewingReceiptTarget?.payment ? handleRejectReceiptPayment : undefined
+        }
         onClose={() => {
-          if (!approvingReceipt) setViewingReceiptOrder(null);
+          if (!approvingReceipt && !rejectingReceipt) {
+            setViewingReceiptTarget(null);
+          }
         }}
       />
 

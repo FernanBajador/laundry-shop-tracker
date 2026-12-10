@@ -30,12 +30,12 @@ CREATE TABLE IF NOT EXISTS public.service_categories (
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 3) Laundry Services
+-- 3) Laundry Services (Standardized strictly per kilogram)
 CREATE TABLE IF NOT EXISTS public.services (
     id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     category_id    UUID NOT NULL REFERENCES public.service_categories(id) ON DELETE RESTRICT,
     name           TEXT NOT NULL CHECK (char_length(trim(name)) > 0),
-    unit_type      TEXT NOT NULL CHECK (unit_type IN ('kg', 'piece', 'load')),
+    unit_type      TEXT NOT NULL DEFAULT 'kg' CHECK (unit_type = 'kg'),
     price_per_unit NUMERIC(10, 2) NOT NULL CHECK (price_per_unit > 0),
     is_active      BOOLEAN NOT NULL DEFAULT TRUE,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -64,24 +64,33 @@ CREATE TABLE IF NOT EXISTS public.orders (
                               'completed',
                               'cancelled'
                           )),
-    payment_method        TEXT NOT NULL DEFAULT 'cod'
-                          CHECK (payment_method IN ('cod', 'gcash', 'cash_walkin')),
-    payment_status        TEXT NOT NULL DEFAULT 'unpaid'
-                          CHECK (payment_status IN ('unpaid', 'paid')),
-    payment_receipt_url   TEXT,
-    payment_reference     TEXT,
-    total_amount          NUMERIC(10, 2) NOT NULL DEFAULT 0.00
-                          CHECK (total_amount >= 0),
+    payment_method         TEXT NOT NULL DEFAULT 'cod'
+                           CHECK (payment_method IN ('cod', 'gcash', 'cash_walkin')),
+    payment_status         TEXT NOT NULL DEFAULT 'Unpaid'
+                           CHECK (payment_status IN ('Unpaid', 'Partial', 'Paid', 'Refund Due')),
+    payment_receipt_url    TEXT,
+    payment_reference      TEXT,
+    weight_verified        BOOLEAN NOT NULL DEFAULT false,
+    weight_verified_at     TIMESTAMPTZ,
+    weight_adjustment_note TEXT,
+    amount_paid            NUMERIC(10, 2) NOT NULL DEFAULT 0.00
+                           CHECK (amount_paid >= 0),
+    total_amount           NUMERIC(10, 2) NOT NULL DEFAULT 0.00
+                           CHECK (total_amount >= 0),
     estimated_delivery_at TIMESTAMPTZ,
     assigned_rider        TEXT,
     special_instructions  TEXT,
     created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Ensure GCash receipt columns exist on pre-existing databases
+-- Ensure GCash receipt, weigh-in verification & amount_paid columns exist on pre-existing databases
 ALTER TABLE public.orders
-    ADD COLUMN IF NOT EXISTS payment_receipt_url TEXT,
-    ADD COLUMN IF NOT EXISTS payment_reference   TEXT;
+    ADD COLUMN IF NOT EXISTS payment_receipt_url    TEXT,
+    ADD COLUMN IF NOT EXISTS payment_reference      TEXT,
+    ADD COLUMN IF NOT EXISTS weight_verified        BOOLEAN NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS weight_verified_at     TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS weight_adjustment_note TEXT,
+    ADD COLUMN IF NOT EXISTS amount_paid            NUMERIC(10, 2) NOT NULL DEFAULT 0.00;
 
 -- 5) Order Items (M:N Junction between Orders and Services)
 CREATE TABLE IF NOT EXISTS public.order_items (
@@ -123,6 +132,25 @@ CREATE TABLE IF NOT EXISTS public.order_reviews (
     rating      INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
     comment     TEXT,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 8) Order Payments Ledger (3NF multi-payment & balance settlement ledger)
+CREATE TABLE IF NOT EXISTS public.order_payments (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id         UUID NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
+    submitted_by     UUID NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+    payment_method   TEXT NOT NULL CHECK (payment_method IN ('GCash', 'COD', 'Cash')),
+    payment_type     TEXT NOT NULL DEFAULT 'Initial'
+                     CHECK (payment_type IN ('Initial', 'Balance Adjustment', 'Refund')),
+    amount           NUMERIC(10, 2) NOT NULL CHECK (amount > 0),
+    reference_number TEXT,
+    receipt_url      TEXT,
+    status           TEXT NOT NULL DEFAULT 'Pending'
+                     CHECK (status IN ('Pending', 'Approved', 'Rejected')),
+    verified_by      UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    verified_at      TIMESTAMPTZ,
+    notes            TEXT,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- ============================================================================
@@ -172,6 +200,19 @@ CREATE INDEX IF NOT EXISTS idx_order_status_logs_order_changed
 -- order_reviews
 CREATE INDEX IF NOT EXISTS idx_order_reviews_customer_id
     ON public.order_reviews (customer_id);
+
+-- order_payments
+CREATE INDEX IF NOT EXISTS idx_order_payments_order_id
+    ON public.order_payments (order_id);
+
+CREATE INDEX IF NOT EXISTS idx_order_payments_order_created
+    ON public.order_payments (order_id, created_at ASC);
+
+CREATE INDEX IF NOT EXISTS idx_order_payments_status
+    ON public.order_payments (status);
+
+CREATE INDEX IF NOT EXISTS idx_order_payments_submitted_by
+    ON public.order_payments (submitted_by);
 
 -- ============================================================================
 -- 3. HELPER FUNCTIONS
@@ -341,6 +382,117 @@ CREATE TRIGGER trg_log_order_status_change
     FOR EACH ROW
     EXECUTE FUNCTION public.log_order_status_change();
 
+-- Trigger 3: Reconcile orders.amount_paid & orders.payment_status on ledger/weigh-in changes
+CREATE OR REPLACE FUNCTION public.reconcile_order_payment_status()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_target_order_id UUID;
+    v_total_amount    NUMERIC(10, 2);
+    v_net_paid        NUMERIC(10, 2);
+    v_next_status     TEXT;
+BEGIN
+    IF TG_TABLE_NAME = 'orders' THEN
+        IF OLD.total_amount IS NOT DISTINCT FROM NEW.total_amount THEN
+            RETURN NEW;
+        END IF;
+
+        SELECT COALESCE(
+            SUM(
+                CASE
+                    WHEN op.payment_type = 'Refund' THEN -op.amount
+                    ELSE op.amount
+                END
+            ),
+            0.00
+        )
+        INTO v_net_paid
+        FROM public.order_payments op
+        WHERE op.order_id = NEW.id
+          AND op.status = 'Approved';
+
+        v_net_paid := GREATEST(ROUND(v_net_paid, 2), 0.00);
+        v_total_amount := GREATEST(ROUND(COALESCE(NEW.total_amount, 0.00), 2), 0.00);
+
+        IF v_net_paid <= 0 THEN
+            v_next_status := 'Unpaid';
+        ELSIF v_net_paid < v_total_amount THEN
+            v_next_status := 'Partial';
+        ELSIF v_net_paid > v_total_amount THEN
+            v_next_status := 'Refund Due';
+        ELSE
+            v_next_status := 'Paid';
+        END IF;
+
+        NEW.amount_paid := v_net_paid;
+        NEW.payment_status := v_next_status;
+        RETURN NEW;
+    END IF;
+
+    v_target_order_id := COALESCE(NEW.order_id, OLD.order_id);
+
+    SELECT o.total_amount
+    INTO v_total_amount
+    FROM public.orders o
+    WHERE o.id = v_target_order_id;
+
+    IF FOUND THEN
+        SELECT COALESCE(
+            SUM(
+                CASE
+                    WHEN op.payment_type = 'Refund' THEN -op.amount
+                    ELSE op.amount
+                END
+            ),
+            0.00
+        )
+        INTO v_net_paid
+        FROM public.order_payments op
+        WHERE op.order_id = v_target_order_id
+          AND op.status = 'Approved';
+
+        v_net_paid := GREATEST(ROUND(v_net_paid, 2), 0.00);
+        v_total_amount := GREATEST(ROUND(COALESCE(v_total_amount, 0.00), 2), 0.00);
+
+        IF v_net_paid <= 0 THEN
+            v_next_status := 'Unpaid';
+        ELSIF v_net_paid < v_total_amount THEN
+            v_next_status := 'Partial';
+        ELSIF v_net_paid > v_total_amount THEN
+            v_next_status := 'Refund Due';
+        ELSE
+            v_next_status := 'Paid';
+        END IF;
+
+        UPDATE public.orders
+        SET amount_paid    = v_net_paid,
+            payment_status = v_next_status
+        WHERE id = v_target_order_id
+          AND (
+              amount_paid IS DISTINCT FROM v_net_paid
+              OR payment_status IS DISTINCT FROM v_next_status
+          );
+    END IF;
+
+    RETURN COALESCE(NEW, OLD);
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_reconcile_order_payments ON public.order_payments;
+CREATE TRIGGER trg_reconcile_order_payments
+    AFTER INSERT OR UPDATE OR DELETE ON public.order_payments
+    FOR EACH ROW
+    EXECUTE FUNCTION public.reconcile_order_payment_status();
+
+DROP TRIGGER IF EXISTS trg_reconcile_order_total_change ON public.orders;
+CREATE TRIGGER trg_reconcile_order_total_change
+    BEFORE UPDATE OF total_amount ON public.orders
+    FOR EACH ROW
+    EXECUTE FUNCTION public.reconcile_order_payment_status();
+
 -- ============================================================================
 -- 5. SQL VIEW: Dashboard Summary
 -- ============================================================================
@@ -357,7 +509,7 @@ SELECT
         AS out_for_delivery,
     COUNT(*) FILTER (WHERE o.status = 'completed')::BIGINT
         AS completed_orders,
-    COUNT(*) FILTER (WHERE o.payment_status = 'unpaid' AND o.status <> 'cancelled')::BIGINT
+    COUNT(*) FILTER (WHERE o.payment_status IN ('Unpaid', 'Partial') AND o.status <> 'cancelled')::BIGINT
         AS unpaid_orders,
     COUNT(*)::BIGINT
         AS total_orders,
@@ -383,6 +535,7 @@ ALTER TABLE public.orders             ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.order_items        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.order_status_logs  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.order_reviews      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.order_payments     ENABLE ROW LEVEL SECURITY;
 
 -- ----------------------------------------------------------------------------
 -- 6.1 profiles Policies
@@ -506,7 +659,8 @@ CREATE POLICY "orders_insert_own_or_admin"
         OR (
             auth.uid() = customer_id
             AND status = 'pending'
-            AND payment_status = 'unpaid'
+            AND payment_status = 'Unpaid'
+            AND amount_paid = 0
         )
     );
 
@@ -524,7 +678,7 @@ CREATE POLICY "orders_update_own_pending_or_admin"
         OR (
             auth.uid() = customer_id
             AND status IN ('pending', 'cancelled')
-            AND payment_status = 'unpaid'
+            AND payment_status = 'Unpaid'
         )
     );
 
@@ -710,6 +864,59 @@ CREATE POLICY "order_reviews_delete_own_or_admin"
     TO authenticated
     USING (auth.uid() = customer_id OR public.is_admin());
 
+-- ----------------------------------------------------------------------------
+-- 6.8 order_payments Policies
+-- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "order_payments_select_own_or_admin" ON public.order_payments;
+CREATE POLICY "order_payments_select_own_or_admin"
+    ON public.order_payments
+    FOR SELECT
+    TO authenticated
+    USING (
+        public.is_admin()
+        OR EXISTS (
+            SELECT 1
+            FROM public.orders o
+            WHERE o.id = order_payments.order_id
+              AND o.customer_id = auth.uid()
+        )
+    );
+
+DROP POLICY IF EXISTS "order_payments_insert_own_pending_or_admin" ON public.order_payments;
+CREATE POLICY "order_payments_insert_own_pending_or_admin"
+    ON public.order_payments
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        public.is_admin()
+        OR (
+            submitted_by = auth.uid()
+            AND status = 'Pending'
+            AND payment_type IN ('Initial', 'Balance Adjustment')
+            AND EXISTS (
+                SELECT 1
+                FROM public.orders o
+                WHERE o.id = order_payments.order_id
+                  AND o.customer_id = auth.uid()
+            )
+        )
+    );
+
+DROP POLICY IF EXISTS "order_payments_update_admin_only" ON public.order_payments;
+CREATE POLICY "order_payments_update_admin_only"
+    ON public.order_payments
+    FOR UPDATE
+    TO authenticated
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "order_payments_delete_admin_only" ON public.order_payments;
+CREATE POLICY "order_payments_delete_admin_only"
+    ON public.order_payments
+    FOR DELETE
+    TO authenticated
+    USING (public.is_admin());
+
 -- ============================================================================
 -- 7. ANONYMIZED STARTER SEED DATA
 --    4 Service Categories & 7 Services (Idempotent)
@@ -742,29 +949,29 @@ VALUES
     (
         (SELECT id FROM public.service_categories WHERE name = 'Dry Cleaning'),
         'Suit / Blazer Dry Clean',
-        'piece',
-        250.00,
+        'kg',
+        90.00,
         TRUE
     ),
     (
         (SELECT id FROM public.service_categories WHERE name = 'Dry Cleaning'),
         'Delicate Dress / Gown Clean',
-        'piece',
-        320.00,
+        'kg',
+        90.00,
         TRUE
     ),
     (
         (SELECT id FROM public.service_categories WHERE name = 'Bulky Items'),
         'Comforter / Duvet Wash',
-        'piece',
-        220.00,
+        'kg',
+        75.00,
         TRUE
     ),
     (
         (SELECT id FROM public.service_categories WHERE name = 'Bulky Items'),
         'Bedsheet & Blanket Bundle',
-        'load',
-        180.00,
+        'kg',
+        65.00,
         TRUE
     ),
     (
@@ -788,5 +995,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.orders TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.order_items TO authenticated;
 GRANT SELECT, INSERT ON public.order_status_logs TO authenticated;
 GRANT SELECT, INSERT ON public.order_reviews TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.order_payments TO authenticated;
 GRANT SELECT ON public.laundry_dashboard_summary TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;

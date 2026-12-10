@@ -14,6 +14,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Scale,
   Search,
   Shirt,
   ShoppingBag,
@@ -42,12 +43,14 @@ import {
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
   SERVICE_MODE_LABELS,
-  UNIT_TYPE_LABELS,
   decodeSpecialInstructions,
+  formatKg,
   formatPHP,
   formatShortDate,
   formatTime24To12,
+  getOrderBalanceSummary,
   getPaymentDisplayMeta,
+  normalizePaymentStatus,
 } from '../utils/orders';
 import {
   APPLE_EASE,
@@ -136,6 +139,10 @@ export default function CustomerDashboard() {
         payment_status,
         payment_receipt_url,
         payment_reference,
+        weight_verified,
+        weight_verified_at,
+        weight_adjustment_note,
+        amount_paid,
         total_amount,
         estimated_delivery_at,
         assigned_rider,
@@ -205,9 +212,13 @@ export default function CustomerDashboard() {
         pickup_date: row.pickup_date,
         status: row.status,
         payment_method: row.payment_method,
-        payment_status: row.payment_status,
+        payment_status: normalizePaymentStatus(row.payment_status),
         payment_receipt_url: row.payment_receipt_url ?? null,
         payment_reference: row.payment_reference ?? null,
+        weight_verified: Boolean(row.weight_verified),
+        weight_verified_at: row.weight_verified_at ?? null,
+        weight_adjustment_note: row.weight_adjustment_note ?? null,
+        amount_paid: Number(row.amount_paid ?? 0),
         total_amount: Number(row.total_amount),
         estimated_delivery_at: row.estimated_delivery_at,
         assigned_rider: row.assigned_rider,
@@ -591,12 +602,13 @@ export default function CustomerDashboard() {
                 {filteredOrders.map((order) => {
                   const statusMeta = ORDER_STATUS_META[order.status];
                   const paymentMeta = getPaymentDisplayMeta(order);
+                  const balanceInfo = getOrderBalanceSummary(order);
                   const decodedNotes = decodeSpecialInstructions(
                     order.special_instructions,
                   );
                   const isPendingEditable =
                     order.status === 'pending' &&
-                    order.payment_status === 'unpaid';
+                    order.payment_status === 'Unpaid';
 
                   return (
                     <motion.article
@@ -653,10 +665,22 @@ export default function CustomerDashboard() {
 
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
-                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${paymentMeta.badgeClass}`}
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${paymentMeta.badgeClass}`}
                             >
-                              {paymentMeta.label}
+                              {order.payment_status === 'Partial' &&
+                              balanceInfo.remainingBalance > 0
+                                ? `Partial — Balance Due: ${formatPHP(balanceInfo.remainingBalance)}`
+                                : order.payment_status === 'Refund Due' &&
+                                    balanceInfo.refundDue > 0
+                                  ? `Refund Due: ${formatPHP(balanceInfo.refundDue)}`
+                                  : paymentMeta.label}
                             </span>
+                            {order.weight_verified && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                                <Scale className="h-2.5 w-2.5" />
+                                Weight Verified
+                              </span>
+                            )}
                             <span className="truncate text-[#6E6E73]">
                               {PAYMENT_METHOD_LABELS[order.payment_method]}
                             </span>
@@ -711,10 +735,7 @@ export default function CustomerDashboard() {
                                   <span className="min-w-0 truncate font-medium text-[#1D1D1F]">
                                     {item.serviceName}{' '}
                                     <span className="text-[#6E6E73] tabular-nums">
-                                      &times; {item.quantity}{' '}
-                                      {item.unitType
-                                        ? UNIT_TYPE_LABELS[item.unitType].short
-                                        : ''}
+                                      &times; {formatKg(item.quantity)}
                                     </span>
                                   </span>
                                   <span className="shrink-0 font-sans font-semibold tracking-tight text-[#1D1D1F] tabular-nums">

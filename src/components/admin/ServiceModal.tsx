@@ -1,10 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { AlertCircle, Loader2, Pencil, PlusCircle, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Loader2,
+  Lock,
+  Pencil,
+  PlusCircle,
+  Scale,
+  X,
+} from 'lucide-react';
 import type { Service, ServiceCategory, UnitType } from '../../types/database';
 import { SPRING_SNAPPY } from '../../utils/motion';
-
-const UNIT_TYPES: readonly UnitType[] = ['kg', 'piece', 'load'];
 
 export interface ServiceFormValues {
   name: string;
@@ -35,7 +41,6 @@ export default function ServiceModal({
 }: ServiceModalProps) {
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [unitType, setUnitType] = useState<UnitType>('kg');
   const [priceInput, setPriceInput] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -45,7 +50,6 @@ export default function ServiceModal({
     if (!open) return;
     setName(editingService?.name ?? '');
     setCategoryId(editingService?.category_id ?? categories[0]?.id ?? '');
-    setUnitType(editingService?.unit_type ?? 'kg');
     setPriceInput(
       editingService ? String(Number(editingService.price_per_unit)) : '',
     );
@@ -82,25 +86,20 @@ export default function ServiceModal({
       return;
     }
 
-    if (!UNIT_TYPES.includes(unitType)) {
-      setValidationError('Unit type must be kg, piece, or load.');
-      return;
-    }
-
     const parsedPrice = Number(priceInput);
     if (
       !priceInput.trim() ||
       !Number.isFinite(parsedPrice) ||
       parsedPrice <= 0
     ) {
-      setValidationError('Price per unit must be a positive number greater than 0.');
+      setValidationError('Rate per kg must be a positive number greater than 0.');
       return;
     }
 
     await onSubmit({
       name: trimmedName,
       category_id: categoryId,
-      unit_type: unitType,
+      unit_type: 'kg',
       price_per_unit: Math.round(parsedPrice * 100) / 100,
       is_active: isActive,
     });
@@ -235,23 +234,19 @@ export default function ServiceModal({
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label
-                    htmlFor="service-unit-type"
-                    className="block text-xs font-semibold uppercase tracking-wider text-[#6E6E73]"
+                  <span className="block text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
+                    Billing Unit
+                  </span>
+                  <div
+                    aria-label="Billing unit locked to per kilogram"
+                    className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-[#007AFF]/25 bg-[#007AFF]/[0.07] px-3.5 py-2.5 text-sm font-semibold text-[#1D1D1F]"
                   >
-                    Unit type <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    id="service-unit-type"
-                    required
-                    value={unitType}
-                    onChange={(e) => setUnitType(e.target.value as UnitType)}
-                    className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 text-sm font-medium text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
-                  >
-                    <option value="kg">Per Kilogram (kg)</option>
-                    <option value="piece">Per Piece (piece)</option>
-                    <option value="load">Per Load (load)</option>
-                  </select>
+                    <span className="inline-flex items-center gap-2">
+                      <Scale className="h-4 w-4 shrink-0 text-[#007AFF]" />
+                      <span>per kg (Kilogram)</span>
+                    </span>
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-[#007AFF]/80" />
+                  </div>
                 </div>
 
                 <div>
@@ -259,10 +254,10 @@ export default function ServiceModal({
                     htmlFor="service-price"
                     className="block text-xs font-semibold uppercase tracking-wider text-[#6E6E73]"
                   >
-                    Price per unit (₱) <span className="text-rose-500">*</span>
+                    Rate per kg (₱ / kg) <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative mt-1.5">
-                    <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 font-mono text-sm font-bold text-[#6E6E73]">
+                    <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 font-sans text-sm font-bold text-[#6E6E73]">
                       ₱
                     </span>
                     <input
@@ -273,9 +268,12 @@ export default function ServiceModal({
                       required
                       value={priceInput}
                       onChange={(e) => setPriceInput(e.target.value)}
-                      placeholder="0.00"
-                      className="block w-full rounded-xl border border-slate-200/90 bg-white/95 py-2.5 pr-3.5 pl-8 font-mono text-sm font-semibold text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                      placeholder="45.00"
+                      className="block w-full rounded-xl border border-slate-200/90 bg-white/95 py-2.5 pr-12 pl-8 font-sans text-sm font-semibold text-[#1D1D1F] placeholder:text-[#6E6E73] tabular-nums transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none"
                     />
+                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs font-semibold text-[#6E6E73]">
+                      / kg
+                    </span>
                   </div>
                 </div>
               </div>

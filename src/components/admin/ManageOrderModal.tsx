@@ -20,6 +20,7 @@ import {
 import {
   ORDER_STATUSES,
   type Order,
+  type OrderPayment,
   type OrderStatus,
   type PaymentStatus,
   type UnitType,
@@ -28,12 +29,16 @@ import {
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
   SERVICE_MODE_LABELS,
-  UNIT_TYPE_LABELS,
   decodeAssignedRider,
   encodeAssignedRider,
+  formatKg,
   formatPHP,
   fromDateTimeLocalInputValue,
   getNextOrderStage,
+  getOrderBalanceSummary,
+  hasPendingCodBalanceSettlement,
+  isOrderReleaseBlocked,
+  normalizePaymentStatus,
   roundCurrency,
   toDateTimeLocalInputValue,
 } from '../../utils/orders';
@@ -53,6 +58,7 @@ export interface AdminOrderRecord extends Order {
   customerName: string;
   customerPhone: string | null;
   items: AdminOrderLineItem[];
+  payments: OrderPayment[];
 }
 
 export interface ManageOrderSubmitPayload {
@@ -92,29 +98,22 @@ interface EditableItemState {
 
 function validateItemQuantity(
   raw: string,
-  unitType: UnitType | null,
 ): { valid: boolean; value: number; error?: string } {
   const trimmed = raw.trim();
   if (!trimmed) {
-    return { valid: false, value: 0, error: 'Required (> 0)' };
+    return { valid: false, value: 0, error: 'Required (> 0 kg)' };
   }
   const parsed = Number(trimmed);
   if (!Number.isFinite(parsed) || parsed <= 0) {
-    return { valid: false, value: 0, error: 'Must be > 0' };
+    return { valid: false, value: 0, error: 'Must be > 0 kg' };
   }
   if (parsed > 9999) {
     return { valid: false, value: 0, error: 'Exceeds max limit' };
   }
-  if (unitType === 'kg' || unitType === null) {
-    if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
-      return { valid: false, value: 0, error: 'Max 2 decimals (e.g., 3.25)' };
-    }
-    return { valid: true, value: roundCurrency(parsed) };
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
+    return { valid: false, value: 0, error: 'Max 2 decimals (e.g., 3.25)' };
   }
-  if (!Number.isInteger(parsed) || !/^\d+$/.test(trimmed)) {
-    return { valid: false, value: 0, error: `Whole ${unitType}s only` };
-  }
-  return { valid: true, value: parsed };
+  return { valid: true, value: roundCurrency(parsed) };
 }
 
 export default function ManageOrderModal({
@@ -130,7 +129,7 @@ export default function ManageOrderModal({
   const [riderName, setRiderName] = useState('');
   const [riderContact, setRiderContact] = useState('');
   const [etaLocal, setEtaLocal] = useState('');
-  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('unpaid');
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('Unpaid');
   const [editableItems, setEditableItems] = useState<EditableItemState[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
@@ -143,7 +142,7 @@ export default function ManageOrderModal({
     setRiderName(decodedRider.riderName);
     setRiderContact(decodedRider.riderContact);
     setEtaLocal(toDateTimeLocalInputValue(order.estimated_delivery_at));
-    setPaymentStatus(order.payment_status);
+    setPaymentStatus(normalizePaymentStatus(order.payment_status));
     setEditableItems(
       order.items.map((item) => ({
         id: item.id,
@@ -181,6 +180,22 @@ export default function ManageOrderModal({
 
   const isVisible = open && Boolean(order);
   const nextStage = order ? getNextOrderStage(status) : null;
+  const releaseBlocked = order
+    ? isOrderReleaseBlocked({ payment_status: paymentStatus }, order.payments)
+    : false;
+  const pendingCodBalance = order
+    ? hasPendingCodBalanceSettlement(order.payments)
+    : null;
+  const balanceSummary = order
+    ? getOrderBalanceSummary({
+        total_amount: recalculatedTotal,
+        amount_paid: order.amount_paid,
+        payment_status: paymentStatus,
+      })
+    : null;
+  const nextStageBlocked =
+    releaseBlocked &&
+    (nextStage === 'out_for_delivery' || nextStage === 'completed');
   const displayError = validationError ?? serverError;
   const totalDelta = order
     ? roundCurrency(recalculatedTotal - order.total_amount)
@@ -191,7 +206,7 @@ export default function ManageOrderModal({
     setEditableItems((prev) =>
       prev.map((item) => {
         if (item.id !== itemId) return item;
-        const check = validateItemQuantity(rawValue, item.unitType);
+        const check = validateItemQuantity(rawValue);
         return {
           ...item,
           rawInput: rawValue,
@@ -203,6 +218,15 @@ export default function ManageOrderModal({
 
   const handleAdvanceNextStage = () => {
     if (!nextStage) return;
+    if (
+      releaseBlocked &&
+      (nextStage === 'out_for_delivery' || nextStage === 'completed')
+    ) {
+      setValidationError(
+        'Settle Partial Balance or log COD collection before releasing this order for delivery or completion.',
+      );
+      return;
+    }
     setStatus(nextStage);
     setValidationError(null);
   };
@@ -219,10 +243,10 @@ export default function ManageOrderModal({
     }> = [];
 
     for (const item of editableItems) {
-      const check = validateItemQuantity(item.rawInput, item.unitType);
+      const check = validateItemQuantity(item.rawInput);
       if (!check.valid) {
         setValidationError(
-          `Invalid quantity for "${item.serviceName}": ${check.error}`,
+          `Invalid weight (kg) for "${item.serviceName}": ${check.error}`,
         );
         return;
       }
@@ -231,6 +255,16 @@ export default function ManageOrderModal({
         quantity: check.value,
         changed: check.value !== item.originalQuantity,
       });
+    }
+
+    if (
+      releaseBlocked &&
+      (status === 'out_for_delivery' || status === 'completed')
+    ) {
+      setValidationError(
+        'Settle Partial Balance or log COD collection before advancing to Out for Delivery or Completed.',
+      );
+      return;
     }
 
     const etaIso = etaLocal.trim()
@@ -358,15 +392,45 @@ export default function ManageOrderModal({
                   {nextStage && (
                     <button
                       type="button"
-                      disabled={saving}
+                      disabled={saving || nextStageBlocked}
+                      title={
+                        nextStageBlocked
+                          ? 'Settle Partial Balance or log COD collection before release'
+                          : undefined
+                      }
                       onClick={handleAdvanceNextStage}
-                      className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                      className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Advance to {ORDER_STATUS_META[nextStage].label}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   )}
                 </div>
+
+                {releaseBlocked && balanceSummary && (
+                  <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200/85 bg-rose-50/85 px-3 py-2 text-xs text-rose-800">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    <span>
+                      <strong>Delivery Hold Active:</strong> Settle Partial
+                      Balance ({formatPHP(balanceSummary.remainingBalance)}) or
+                      log COD collection before releasing to Out for Delivery or
+                      Completed.
+                    </span>
+                  </div>
+                )}
+
+                {!releaseBlocked && pendingCodBalance && (
+                  <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200/85 bg-amber-50/85 px-3 py-2 text-xs text-amber-800">
+                    <Banknote className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <span>
+                      <strong>Rider COD Instruction:</strong> Collect{' '}
+                      <span className="font-bold tabular-nums">
+                        {formatPHP(pendingCodBalance.amount)}
+                      </span>{' '}
+                      COD Balance on Delivery.
+                    </span>
+                  </div>
+                )}
 
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
@@ -375,13 +439,19 @@ export default function ManageOrderModal({
                       disabled={saving}
                       value={status}
                       onChange={(e) => setStatus(e.target.value as OrderStatus)}
-                      className="block w-full rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 text-sm font-semibold text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                      className="block w-full rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 text-sm font-semibold text-[#1D1D1F] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/30 focus:outline-none"
                     >
-                      {ORDER_STATUSES.map((st) => (
-                        <option key={st} value={st}>
-                          {ORDER_STATUS_META[st].label}
-                        </option>
-                      ))}
+                      {ORDER_STATUSES.map((st) => {
+                        const optDisabled =
+                          releaseBlocked &&
+                          (st === 'out_for_delivery' || st === 'completed');
+                        return (
+                          <option key={st} value={st} disabled={optDisabled}>
+                            {ORDER_STATUS_META[st].label}
+                            {optDisabled ? ' (Held — Partial Balance)' : ''}
+                          </option>
+                        );
+                      })}
                     </select>
                     {status !== order.status && (
                       <p className="mt-1.5 text-[11px] font-medium text-[#0071E3]">
@@ -507,34 +577,39 @@ export default function ManageOrderModal({
                     )
                   </div>
 
-                  <div className="inline-flex rounded-xl border border-slate-200/85 bg-slate-100/80 p-1">
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => setPaymentStatus('unpaid')}
-                      aria-pressed={paymentStatus === 'unpaid'}
-                      className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-                        paymentStatus === 'unpaid'
-                          ? 'bg-amber-500 text-white shadow-2xs'
-                          : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                      }`}
-                    >
-                      Unpaid
-                    </button>
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => setPaymentStatus('paid')}
-                      aria-pressed={paymentStatus === 'paid'}
-                      className={`inline-flex items-center gap-1 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-                        paymentStatus === 'paid'
-                          ? 'bg-emerald-600 text-white shadow-2xs'
-                          : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                      }`}
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Paid
-                    </button>
+                  <div className="inline-flex flex-wrap rounded-xl border border-slate-200/85 bg-slate-100/80 p-1">
+                    {(['Unpaid', 'Partial', 'Paid', 'Refund Due'] as PaymentStatus[]).map(
+                      (ps) => {
+                        const active = paymentStatus === ps;
+                        const activeClass =
+                          ps === 'Paid'
+                            ? 'bg-emerald-600 text-white shadow-2xs'
+                            : ps === 'Partial'
+                              ? 'bg-rose-600 text-white shadow-2xs'
+                              : ps === 'Refund Due'
+                                ? 'bg-sky-600 text-white shadow-2xs'
+                                : 'bg-amber-500 text-white shadow-2xs';
+                        return (
+                          <button
+                            key={ps}
+                            type="button"
+                            disabled={saving}
+                            onClick={() => setPaymentStatus(ps)}
+                            aria-pressed={active}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+                              active
+                                ? activeClass
+                                : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                            }`}
+                          >
+                            {ps === 'Paid' && (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            )}
+                            {ps}
+                          </button>
+                        );
+                      },
+                    )}
                   </div>
                 </div>
               </div>
@@ -543,11 +618,11 @@ export default function ManageOrderModal({
               <div className="rounded-2xl border border-slate-200/80 bg-white/75 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#6E6E73]">
-                    <Scale className="h-4 w-4 text-[#0071E3]" />
-                    Actual Item Quantities &amp; Recalculated Total
+                    <Scale className="h-4 w-4 text-[#007AFF]" />
+                    Actual Load Weights (kg) &amp; Recalculated Total
                   </div>
                   <span className="text-[11px] text-[#6E6E73]">
-                    Adjust weighed kg / piece counts at the shop
+                    Adjust shop scale weights in kg
                   </span>
                 </div>
 
@@ -558,15 +633,7 @@ export default function ManageOrderModal({
                 ) : (
                   <div className="mt-3 space-y-2.5">
                     {editableItems.map((item) => {
-                      const isKg =
-                        item.unitType === 'kg' || item.unitType === null;
-                      const unitShort = item.unitType
-                        ? UNIT_TYPE_LABELS[item.unitType].short
-                        : 'unit';
-                      const validation = validateItemQuantity(
-                        item.rawInput,
-                        item.unitType,
-                      );
+                      const validation = validateItemQuantity(item.rawInput);
                       const lineSubtotal = roundCurrency(
                         item.quantity * item.unit_price,
                       );
@@ -580,11 +647,11 @@ export default function ManageOrderModal({
                             <p className="break-words text-sm font-semibold text-[#1D1D1F]">
                               {item.serviceName}
                             </p>
-                            <p className="font-mono text-xs text-[#6E6E73]">
-                              {formatPHP(item.unit_price)} / {unitShort}
+                            <p className="font-sans text-xs text-[#6E6E73] tabular-nums">
+                              {formatPHP(item.unit_price)} / kg
                               {item.quantity !== item.originalQuantity && (
-                                <span className="ml-2 font-sans font-semibold text-[#0071E3]">
-                                  (was {item.originalQuantity} {unitShort})
+                                <span className="ml-2 font-sans font-semibold text-[#007AFF]">
+                                  (was {formatKg(item.originalQuantity)})
                                 </span>
                               )}
                             </p>
@@ -595,23 +662,23 @@ export default function ManageOrderModal({
                               <div className="relative">
                                 <input
                                   type="number"
-                                  inputMode={isKg ? 'decimal' : 'numeric'}
-                                  step={isKg ? '0.1' : '1'}
-                                  min={isKg ? '0.1' : '1'}
+                                  inputMode="decimal"
+                                  step="0.1"
+                                  min="0.1"
                                   disabled={saving}
                                   value={item.rawInput}
                                   onChange={(e) =>
                                     handleItemRawChange(item.id, e.target.value)
                                   }
-                                  aria-label={`${item.serviceName} actual quantity`}
-                                  className={`w-28 rounded-xl border bg-white py-1.5 pr-9 pl-2.5 font-mono text-xs font-bold text-[#1D1D1F] transition focus:ring-2 focus:outline-none ${
+                                  aria-label={`${item.serviceName} actual weight in kg`}
+                                  className={`w-28 rounded-xl border bg-white py-1.5 pr-9 pl-2.5 font-sans text-xs font-bold text-[#1D1D1F] tabular-nums transition focus:ring-2 focus:outline-none ${
                                     validation.valid
-                                      ? 'border-slate-200/90 focus:border-[#0071E3] focus:ring-[#0071E3]/30'
+                                      ? 'border-slate-200/90 focus:border-[#007AFF] focus:ring-[#007AFF]/30'
                                       : 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
                                   }`}
                                 />
                                 <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[11px] font-medium text-[#6E6E73]">
-                                  {unitShort}
+                                  kg
                                 </span>
                               </div>
                               {!validation.valid && validation.error && (
@@ -621,7 +688,7 @@ export default function ManageOrderModal({
                               )}
                             </div>
 
-                            <span className="min-w-[5.5rem] text-right font-mono text-sm font-bold text-[#1D1D1F]">
+                            <span className="min-w-[5.5rem] text-right font-sans text-sm font-bold text-[#1D1D1F] tabular-nums">
                               {formatPHP(lineSubtotal)}
                             </span>
                           </div>

@@ -9,11 +9,16 @@ import {
   Receipt,
   RefreshCw,
   X,
+  XCircle,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import type { PaymentStatus } from '../../types/database';
+import type {
+  OrderPaymentStatus,
+  OrderPaymentType,
+  PaymentStatus,
+} from '../../types/database';
 import { SPRING_SNAPPY } from '../../utils/motion';
-import { formatPHP } from '../../utils/orders';
+import { formatPHP, normalizePaymentStatus } from '../../utils/orders';
 import { Skeleton } from './Skeleton';
 
 export interface ReceiptViewerModalProps {
@@ -23,8 +28,13 @@ export interface ReceiptViewerModalProps {
   amount: number;
   referenceNumber?: string | null;
   paymentStatus: PaymentStatus;
+  paymentType?: OrderPaymentType;
+  entryStatus?: OrderPaymentStatus;
+  title?: string;
   approving?: boolean;
+  rejecting?: boolean;
   onApprovePayment?: () => Promise<void> | void;
+  onRejectPayment?: () => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -35,8 +45,13 @@ export default function ReceiptViewerModal({
   amount,
   referenceNumber,
   paymentStatus,
+  paymentType,
+  entryStatus,
+  title,
   approving = false,
+  rejecting = false,
   onApprovePayment,
+  onRejectPayment,
   onClose,
 }: ReceiptViewerModalProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -94,7 +109,7 @@ export default function ReceiptViewerModal({
     document.body.style.overflow = 'hidden';
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !approving) {
+      if (event.key === 'Escape' && !approving && !rejecting) {
         onClose();
       }
     };
@@ -104,10 +119,22 @@ export default function ReceiptViewerModal({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, approving, onClose]);
+  }, [open, approving, rejecting, onClose]);
 
-  const isPaid = paymentStatus === 'paid';
-  const showApproveButton = Boolean(onApprovePayment) && !isPaid;
+  const busy = approving || rejecting;
+  const normalizedOrderStatus = normalizePaymentStatus(paymentStatus);
+  const isApproved = entryStatus
+    ? entryStatus === 'Approved'
+    : normalizedOrderStatus === 'Paid';
+  const isRejected = entryStatus === 'Rejected';
+  const showApproveButton = Boolean(onApprovePayment) && !isApproved;
+  const showRejectButton =
+    Boolean(onRejectPayment) && !isApproved && !isRejected;
+  const modalHeading =
+    title ||
+    (paymentType === 'Balance Adjustment'
+      ? 'Balance Adjustment Receipt'
+      : 'GCash Payment Receipt');
 
   return (
     <AnimatePresence>
@@ -126,7 +153,7 @@ export default function ReceiptViewerModal({
             exit={{ opacity: 0 }}
             transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
             onClick={() => {
-              if (!approving) onClose();
+              if (!busy) onClose();
             }}
             aria-hidden="true"
             className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm dark:bg-black/65"
@@ -160,7 +187,7 @@ export default function ReceiptViewerModal({
                     id="receipt-viewer-modal-title"
                     className="font-display truncate text-base font-bold tracking-tight text-[#1D1D1F]"
                   >
-                    GCash Payment Receipt
+                    {modalHeading}
                   </h2>
                   <p className="mt-0.5 text-xs text-[#6E6E73]">
                     Private signed preview &middot; expires in 1 hour
@@ -170,7 +197,7 @@ export default function ReceiptViewerModal({
 
               <button
                 type="button"
-                disabled={approving}
+                disabled={busy}
                 onClick={onClose}
                 aria-label="Close receipt viewer"
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white/80 text-[#3A3A3C] transition-all hover:bg-white hover:text-[#1D1D1F] active:scale-[0.97] disabled:opacity-50"
@@ -190,20 +217,29 @@ export default function ReceiptViewerModal({
 
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                      isPaid
+                      isApproved
                         ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20'
-                        : 'bg-[#007AFF]/10 text-[#007AFF] ring-1 ring-inset ring-[#007AFF]/25'
+                        : isRejected
+                          ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20'
+                          : 'bg-[#007AFF]/10 text-[#007AFF] ring-1 ring-inset ring-[#007AFF]/25'
                     }`}
                   >
-                    {isPaid && <CheckCircle2 className="h-3 w-3" />}
-                    {isPaid ? 'Paid' : 'Pending Verification'}
+                    {isApproved && <CheckCircle2 className="h-3 w-3" />}
+                    {isRejected && <XCircle className="h-3 w-3" />}
+                    {isApproved
+                      ? 'Approved'
+                      : isRejected
+                        ? 'Rejected'
+                        : 'Pending Verification'}
                   </span>
                 </div>
 
                 <div className="mt-3.5 grid grid-cols-1 gap-3 border-t border-slate-200/65 pt-3 sm:grid-cols-2">
                   <div>
                     <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]">
-                      Order Amount
+                      {paymentType === 'Balance Adjustment'
+                        ? 'Balance Payment Amount'
+                        : 'Receipt Amount'}
                     </span>
                     <span className="mt-0.5 block font-sans text-lg font-extrabold tracking-tight text-[#1D1D1F] tabular-nums">
                       {formatPHP(amount)}
@@ -312,17 +348,38 @@ export default function ReceiptViewerModal({
             <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-200/70 bg-white/55 px-5 py-3.5 sm:px-6">
               <button
                 type="button"
-                disabled={approving}
+                disabled={busy}
                 onClick={onClose}
                 className="inline-flex items-center justify-center rounded-xl border border-slate-200/90 bg-white/95 px-4 py-2.5 text-xs font-semibold text-[#1D1D1F] shadow-2xs transition-all hover:bg-white active:scale-[0.97] disabled:opacity-50"
               >
                 Close
               </button>
 
+              {showRejectButton && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void onRejectPayment?.()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200/90 bg-white px-4 py-2.5 text-xs font-semibold text-rose-600 shadow-2xs transition-all hover:bg-rose-50 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {rejecting ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Rejecting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <XCircle className="h-3.5 w-3.5" />
+                      <span>Reject Receipt</span>
+                    </>
+                  )}
+                </button>
+              )}
+
               {showApproveButton && (
                 <button
                   type="button"
-                  disabled={approving}
+                  disabled={busy}
                   onClick={() => void onApprovePayment?.()}
                   className="btn-apple-blue inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-semibold active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
                 >
@@ -334,7 +391,11 @@ export default function ReceiptViewerModal({
                   ) : (
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>Approve &amp; Mark as Paid</span>
+                      <span>
+                        {entryStatus
+                          ? 'Approve Payment'
+                          : 'Approve & Mark as Paid'}
+                      </span>
                     </>
                   )}
                 </button>

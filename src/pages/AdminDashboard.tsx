@@ -47,6 +47,7 @@ import {
   formatPHP,
   formatShortDate,
   getPaymentDisplayMeta,
+  normalizePaymentStatus,
 } from '../utils/orders';
 import {
   APPLE_EASE,
@@ -73,6 +74,8 @@ interface RecentActiveOrder {
   payment_method: PaymentMethod;
   payment_status: PaymentStatus;
   payment_receipt_url: string | null;
+  amount_paid: number;
+  weight_verified: boolean;
   total_amount: number;
   assigned_rider: string | null;
   created_at: string;
@@ -143,6 +146,8 @@ export default function AdminDashboard() {
               payment_method,
               payment_status,
               payment_receipt_url,
+              amount_paid,
+              weight_verified,
               total_amount,
               assigned_rider,
               created_at,
@@ -241,8 +246,10 @@ export default function AdminDashboard() {
             pickup_date: row.pickup_date,
             status: row.status,
             payment_method: row.payment_method,
-            payment_status: row.payment_status,
+            payment_status: normalizePaymentStatus(row.payment_status),
             payment_receipt_url: row.payment_receipt_url ?? null,
+            amount_paid: Number(row.amount_paid ?? 0),
+            weight_verified: Boolean(row.weight_verified),
             total_amount: Number(row.total_amount),
             assigned_rider: row.assigned_rider,
             created_at: row.created_at,
@@ -551,12 +558,12 @@ export default function AdminDashboard() {
                 {/* 6. unpaid_orders */}
                 <motion.div variants={FADE_UP_ITEM} whileHover={hoverLift} className="h-full">
                   <Link
-                    to="/admin/orders?payment=unpaid"
+                    to="/admin/orders?payment=Unpaid"
                     className="glass-panel group flex h-full flex-col justify-between rounded-3xl p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
-                        Unpaid Orders
+                        Unpaid &amp; Partial
                       </span>
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-500/12 text-rose-600">
                         <Wallet className="h-5 w-5" />
@@ -567,7 +574,7 @@ export default function AdminDashboard() {
                         {summary.unpaid_orders}
                       </p>
                       <p className="mt-1.5 text-xs text-[#6E6E73]">
-                        Active/completed awaiting payment
+                        Unpaid &amp; partial balance orders
                       </p>
                     </div>
                   </Link>

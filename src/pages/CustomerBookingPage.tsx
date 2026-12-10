@@ -12,7 +12,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   Banknote,
   Calendar,
   Check,
@@ -25,6 +27,7 @@ import {
   Minus,
   Plus,
   QrCode,
+  Scale,
   Search,
   ShoppingBag,
   Smartphone,
@@ -47,14 +50,18 @@ import type {
   Service,
   ServiceCategory,
   ServiceMode,
-  UnitType,
 } from '../types/database';
 import {
-  UNIT_TYPE_LABELS,
+  GCASH_QR_SRC,
   encodeSpecialInstructions,
+  formatFileSize,
+  formatKg,
   formatPHP,
+  getOrderBalanceSummary,
   getTodayLocalISODate,
   roundCurrency,
+  sanitizeReceiptFileName,
+  validateReceiptFile,
 } from '../utils/orders';
 import {
   APPLE_EASE,
@@ -76,73 +83,43 @@ interface CartItem {
 
 type CheckoutPaymentMethod = Extract<PaymentMethod, 'cod' | 'gcash'>;
 
-const MAX_RECEIPT_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
-const ALLOWED_RECEIPT_MIME_TYPES = new Set([
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-]);
-const ALLOWED_RECEIPT_EXTENSIONS = /\.(jpe?g|png|webp)$/i;
-const GCASH_QR_SRC = `${import.meta.env.BASE_URL}images/gcash-qr.png`;
-
-function sanitizeReceiptFileName(fileName: string): string {
-  const base = fileName.split(/[\\/]/).pop() ?? 'receipt.png';
-  const cleaned = base
-    .replace(/[^a-zA-Z0-9._-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .toLowerCase();
-  return cleaned || 'receipt.png';
+interface UnsettledPartialOrder {
+  id: string;
+  tracking_code: string;
+  total_amount: number;
+  amount_paid: number;
+  remainingBalance: number;
+  weight_adjustment_note: string | null;
 }
 
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
+const WEIGHT_STEP_KG = 0.5;
 
-function getStepForUnit(unitType: UnitType): number {
-  return unitType === 'kg' ? 0.5 : 1;
-}
-
-function validateQuantityForUnit(
+function validateWeightKg(
   raw: string,
-  unitType: UnitType,
 ): { valid: boolean; value: number; error?: string } {
   const trimmed = raw.trim();
   if (!trimmed) {
-    return { valid: false, value: 0, error: 'Enter a quantity greater than 0.' };
+    return { valid: false, value: 0, error: 'Enter an estimated weight greater than 0 kg.' };
   }
 
   const parsed = Number(trimmed);
   if (!Number.isFinite(parsed) || parsed <= 0) {
-    return { valid: false, value: 0, error: 'Quantity must be greater than 0.' };
+    return { valid: false, value: 0, error: 'Weight must be greater than 0 kg.' };
   }
 
   if (parsed > 9999) {
-    return { valid: false, value: 0, error: 'Quantity exceeds maximum limit.' };
+    return { valid: false, value: 0, error: 'Weight exceeds maximum limit.' };
   }
 
-  if (unitType === 'kg') {
-    if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
-      return {
-        valid: false,
-        value: 0,
-        error: 'Weight (kg) supports up to 2 decimal places (e.g., 2.5).',
-      };
-    }
-    return { valid: true, value: roundCurrency(parsed) };
-  }
-
-  if (!Number.isInteger(parsed) || !/^\d+$/.test(trimmed)) {
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
     return {
       valid: false,
       value: 0,
-      error: `Services billed per ${unitType} require whole numbers (1, 2, 3...).`,
+      error: 'Weight (kg) supports up to 2 decimal places (e.g., 7.5 or 15).',
     };
   }
 
-  return { valid: true, value: parsed };
+  return { valid: true, value: roundCurrency(parsed) };
 }
 
 export default function CustomerBookingPage() {
@@ -156,6 +133,11 @@ export default function CustomerBookingPage() {
   const [services, setServices] = useState<CatalogService[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
+
+  // Unsettled Weigh-In Balance Account Lock state
+  const [unsettledOrder, setUnsettledOrder] =
+    useState<UnsettledPartialOrder | null>(null);
+  const [checkingBalanceLock, setCheckingBalanceLock] = useState(true);
 
   // Filter & Search state
   const [searchQuery, setSearchQuery] = useState('');
@@ -251,7 +233,7 @@ export default function CustomerBookingPage() {
         id: row.id,
         category_id: row.category_id,
         name: row.name,
-        unit_type: row.unit_type,
+        unit_type: 'kg',
         price_per_unit: Number(row.price_per_unit),
         is_active: row.is_active,
         created_at: row.created_at,
@@ -268,6 +250,59 @@ export default function CustomerBookingPage() {
   useEffect(() => {
     void loadCatalog();
   }, [loadCatalog]);
+
+  // Check if customer has any active order with an unsettled Partial weigh-in balance
+  useEffect(() => {
+    let active = true;
+    const checkPartialOrders = async () => {
+      if (!user) {
+        if (active) setCheckingBalanceLock(false);
+        return;
+      }
+      setCheckingBalanceLock(true);
+      const { data, error } = await supabase
+        .from('orders')
+        .select(
+          'id, tracking_code, total_amount, amount_paid, payment_status, status, weight_adjustment_note',
+        )
+        .eq('customer_id', user.id)
+        .eq('payment_status', 'Partial')
+        .neq('status', 'cancelled')
+        .order('created_at', { ascending: false })
+        .limit(1);
+
+      if (!active) return;
+
+      if (!error && data && data.length > 0) {
+        const row = data[0];
+        const summary = getOrderBalanceSummary({
+          total_amount: Number(row.total_amount),
+          amount_paid: Number(row.amount_paid ?? 0),
+          payment_status: row.payment_status,
+        });
+        if (summary.remainingBalance > 0) {
+          setUnsettledOrder({
+            id: row.id,
+            tracking_code: row.tracking_code,
+            total_amount: summary.total,
+            amount_paid: summary.amountPaid,
+            remainingBalance: summary.remainingBalance,
+            weight_adjustment_note: row.weight_adjustment_note ?? null,
+          });
+        } else {
+          setUnsettledOrder(null);
+        }
+      } else {
+        setUnsettledOrder(null);
+      }
+      setCheckingBalanceLock(false);
+    };
+
+    void checkPartialOrders();
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   // Filtered catalog services (instant live search + category filter)
   const filteredServices = useMemo(() => {
@@ -301,12 +336,17 @@ export default function CustomerBookingPage() {
     return counts;
   }, [services]);
 
-  // Cart totals
+  // Cart totals (PHP & Estimated Weight kg)
   const grandTotal = useMemo(() => {
     const sum = cart.reduce(
       (acc, item) => acc + roundCurrency(item.quantity * item.service.price_per_unit),
       0,
     );
+    return roundCurrency(sum);
+  }, [cart]);
+
+  const totalEstimatedWeightKg = useMemo(() => {
+    const sum = cart.reduce((acc, item) => acc + Number(item.quantity || 0), 0);
     return roundCurrency(sum);
   }, [cart]);
 
@@ -319,8 +359,7 @@ export default function CustomerBookingPage() {
     setCart((prev) => {
       const existing = prev.find((item) => item.service.id === service.id);
       if (existing) {
-        const step = getStepForUnit(service.unit_type);
-        const nextQty = roundCurrency(existing.quantity + step);
+        const nextQty = roundCurrency(existing.quantity + WEIGHT_STEP_KG);
         return prev.map((item) =>
           item.service.id === service.id
             ? { ...item, quantity: nextQty, rawInput: String(nextQty) }
@@ -341,7 +380,7 @@ export default function CustomerBookingPage() {
     if (!alreadyInCart) {
       toast.info(
         'Added to Booking Cart',
-        `${service.name} (${formatPHP(service.price_per_unit)} ${UNIT_TYPE_LABELS[service.unit_type].perUnit})`,
+        `${service.name} (${formatPHP(service.price_per_unit)} / kg)`,
       );
     }
   };
@@ -352,8 +391,9 @@ export default function CustomerBookingPage() {
     let removedServiceName: string | null = null;
 
     if (current) {
-      const step = getStepForUnit(current.service.unit_type);
-      const nextQty = roundCurrency(current.quantity + step * deltaMultiplier);
+      const nextQty = roundCurrency(
+        current.quantity + WEIGHT_STEP_KG * deltaMultiplier,
+      );
       if (nextQty <= 0) {
         removedServiceName = current.service.name;
       }
@@ -362,8 +402,9 @@ export default function CustomerBookingPage() {
     setCart((prev) =>
       prev.flatMap((item) => {
         if (item.service.id !== serviceId) return [item];
-        const step = getStepForUnit(item.service.unit_type);
-        const nextQty = roundCurrency(item.quantity + step * deltaMultiplier);
+        const nextQty = roundCurrency(
+          item.quantity + WEIGHT_STEP_KG * deltaMultiplier,
+        );
         if (nextQty <= 0) {
           return [];
         }
@@ -387,7 +428,7 @@ export default function CustomerBookingPage() {
     setCart((prev) =>
       prev.map((item) => {
         if (item.service.id !== serviceId) return item;
-        const check = validateQuantityForUnit(rawValue, item.service.unit_type);
+        const check = validateWeightKg(rawValue);
         return {
           ...item,
           rawInput: rawValue,
@@ -401,7 +442,7 @@ export default function CustomerBookingPage() {
     setCart((prev) =>
       prev.map((item) => {
         if (item.service.id !== serviceId) return item;
-        const check = validateQuantityForUnit(item.rawInput, item.service.unit_type);
+        const check = validateWeightKg(item.rawInput);
         if (check.valid) {
           return {
             ...item,
@@ -459,25 +500,10 @@ export default function CustomerBookingPage() {
 
     if (!file) return;
 
-    const hasValidType =
-      (file.type && ALLOWED_RECEIPT_MIME_TYPES.has(file.type.toLowerCase())) ||
-      ALLOWED_RECEIPT_EXTENSIONS.test(file.name);
-
-    if (!hasValidType) {
-      const msg =
-        'Unsupported file type. Please upload a JPG, JPEG, PNG, or WEBP receipt image.';
-      setReceiptError(msg);
-      toast.error('Invalid Receipt Format', msg);
-      if (receiptInputRef.current) {
-        receiptInputRef.current.value = '';
-      }
-      return;
-    }
-
-    if (file.size > MAX_RECEIPT_SIZE_BYTES) {
-      const msg = `Receipt image is too large (${formatFileSize(file.size)}). Maximum allowed size is 5 MB.`;
-      setReceiptError(msg);
-      toast.error('File Too Large', msg);
+    const validationMessage = validateReceiptFile(file);
+    if (validationMessage) {
+      setReceiptError(validationMessage);
+      toast.error('Invalid Receipt Image', validationMessage);
       if (receiptInputRef.current) {
         receiptInputRef.current.value = '';
       }
@@ -530,14 +556,21 @@ export default function CustomerBookingPage() {
       return;
     }
 
+    if (unsettledOrder) {
+      failValidation(
+        `Please settle your remaining weigh-in balance (${formatPHP(unsettledOrder.remainingBalance)}) on order ${unsettledOrder.tracking_code} before placing a new booking.`,
+      );
+      return;
+    }
+
     if (cart.length === 0) {
       failValidation('Please add at least one laundry service to your Booking Cart.');
       return;
     }
 
-    // Validate every cart line quantity against its unit_type
+    // Validate every cart line estimated weight (kg)
     for (const item of cart) {
-      const check = validateQuantityForUnit(item.rawInput, item.service.unit_type);
+      const check = validateWeightKg(item.rawInput);
       if (!check.valid) {
         failValidation(`"${item.service.name}": ${check.error}`);
         return;
@@ -614,7 +647,7 @@ export default function CustomerBookingPage() {
     const trimmedReference =
       paymentMethod === 'gcash' ? gcashReference.trim() || null : null;
 
-    // 2. Insert parent row into public.orders (keep payment_status = 'unpaid' until Admin verifies)
+    // 2. Insert parent row into public.orders (keep payment_status = 'Unpaid' until Admin verifies)
     const { data: createdOrder, error: orderError } = await supabase
       .from('orders')
       .insert({
@@ -624,9 +657,10 @@ export default function CustomerBookingPage() {
         pickup_date: pickupDate,
         status: 'pending',
         payment_method: paymentMethod,
-        payment_status: 'unpaid',
+        payment_status: 'Unpaid',
         payment_receipt_url: uploadedReceiptPath,
         payment_reference: trimmedReference,
+        amount_paid: 0,
         total_amount: grandTotal,
         special_instructions: encodeSpecialInstructions(preferredTime, careNotes),
       })
@@ -672,6 +706,28 @@ export default function CustomerBookingPage() {
       setSubmitError(errMsg);
       toast.error('Booking Failed', errMsg);
       return;
+    }
+
+    // 4. For GCash bookings with uploaded receipt, also record initial Pending row in public.order_payments
+    if (paymentMethod === 'gcash' && uploadedReceiptPath && grandTotal > 0) {
+      const { error: ledgerError } = await supabase
+        .from('order_payments')
+        .insert({
+          order_id: createdOrder.id,
+          submitted_by: user.id,
+          payment_method: 'GCash',
+          payment_type: 'Initial',
+          amount: grandTotal,
+          reference_number: trimmedReference,
+          receipt_url: uploadedReceiptPath,
+          status: 'Pending',
+          notes: 'Initial GCash payment submitted at booking checkout.',
+        });
+
+      if (ledgerError) {
+        // Non-fatal fallback: orders.payment_receipt_url still stores the receipt
+        console.warn('Could not insert initial order_payments row:', ledgerError.message);
+      }
     }
 
     const successMsg =
@@ -725,6 +781,60 @@ export default function CustomerBookingPage() {
               </p>
             </div>
           </div>
+
+          {/* Unsettled Weigh-In Balance Account Lock Banner */}
+          <AnimatePresence>
+            {unsettledOrder && (
+              <motion.div
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.24, ease: APPLE_EASE }}
+                role="alert"
+                className="glass-panel mt-6 flex flex-col gap-4 rounded-3xl border-amber-300/80 bg-amber-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600">
+                    <AlertTriangle className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-display text-sm font-bold text-[#1D1D1F]">
+                        New Bookings Paused — Unsettled Weigh-In Balance
+                      </p>
+                      <span className="rounded-lg border border-amber-300/70 bg-white/90 px-2 py-0.5 font-mono text-[11px] font-bold text-[#1D1D1F]">
+                        {unsettledOrder.tracking_code}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[#3A3A3C]">
+                      Your active order has an unsettled weigh-in balance of{' '}
+                      <strong className="font-bold text-rose-700 tabular-nums">
+                        {formatPHP(unsettledOrder.remainingBalance)}
+                      </strong>{' '}
+                      (Paid{' '}
+                      <span className="font-semibold tabular-nums">
+                        {formatPHP(unsettledOrder.amount_paid)}
+                      </span>{' '}
+                      of{' '}
+                      <span className="font-semibold tabular-nums">
+                        {formatPHP(unsettledOrder.total_amount)}
+                      </span>
+                      ). Please settle this balance via GCash or schedule COD
+                      settlement before creating a new booking.
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  to={`/orders/${unsettledOrder.id}`}
+                  className="btn-apple-blue inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold active:scale-[0.97]"
+                >
+                  <span>Settle Balance</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Success Feedback Banner */}
           <AnimatePresence>
@@ -910,7 +1020,6 @@ export default function CustomerBookingPage() {
                 >
                   {filteredServices.map((service) => {
                     const inCartItem = cartByServiceId.get(service.id);
-                    const unitMeta = UNIT_TYPE_LABELS[service.unit_type];
 
                     return (
                       <motion.article
@@ -953,11 +1062,13 @@ export default function CustomerBookingPage() {
                         <div className="mt-5 flex flex-wrap items-end justify-between gap-3 border-t border-slate-200/70 pt-4">
                           <div>
                             <p className="font-sans text-lg font-bold tracking-tight text-[#1D1D1F] tabular-nums">
-                              {formatPHP(service.price_per_unit)}
+                              {formatPHP(service.price_per_unit)}{' '}
+                              <span className="text-xs font-semibold text-[#6E6E73]">
+                                / kg
+                              </span>
                             </p>
                             <p className="text-xs font-medium text-[#6E6E73]">
-                              {unitMeta.perUnit}
-                              {service.unit_type === 'kg' ? ' · decimals ok' : ''}
+                              Est. weight (kg) &middot; 0.5 kg steps
                             </p>
                           </div>
 
@@ -967,19 +1078,19 @@ export default function CustomerBookingPage() {
                                 type="button"
                                 onClick={() => handleAdjustQuantity(service.id, -1)}
                                 disabled={submitting}
-                                aria-label={`Decrease ${service.name} quantity`}
+                                aria-label={`Decrease ${service.name} estimated weight by 0.5 kg`}
                                 className="flex h-8 w-8 items-center justify-center rounded-xl text-[#1D1D1F] transition hover:bg-slate-100 active:scale-[0.97] disabled:opacity-50"
                               >
                                 <Minus className="h-3.5 w-3.5" />
                               </button>
-                              <span className="min-w-[3.5rem] text-center font-sans text-xs font-bold text-[#1D1D1F] tabular-nums">
-                                {inCartItem.quantity} {unitMeta.short}
+                              <span className="min-w-[3.75rem] text-center font-sans text-xs font-bold text-[#1D1D1F] tabular-nums">
+                                {formatKg(inCartItem.quantity)}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => handleAdjustQuantity(service.id, 1)}
                                 disabled={submitting}
-                                aria-label={`Increase ${service.name} quantity`}
+                                aria-label={`Increase ${service.name} estimated weight by 0.5 kg`}
                                 className="btn-apple-blue flex h-8 w-8 items-center justify-center rounded-xl active:scale-[0.97] disabled:opacity-50"
                               >
                                 <Plus className="h-3.5 w-3.5" />
@@ -1059,15 +1170,10 @@ export default function CustomerBookingPage() {
                 <div className="mt-4 space-y-2.5">
                   <AnimatePresence initial={false}>
                     {cart.map((item) => {
-                      const unitMeta = UNIT_TYPE_LABELS[item.service.unit_type];
                       const lineSubtotal = roundCurrency(
                         item.quantity * item.service.price_per_unit,
                       );
-                      const qtyValidation = validateQuantityForUnit(
-                        item.rawInput,
-                        item.service.unit_type,
-                      );
-                      const isKg = item.service.unit_type === 'kg';
+                      const qtyValidation = validateWeightKg(item.rawInput);
 
                       return (
                         <motion.div
@@ -1093,7 +1199,7 @@ export default function CustomerBookingPage() {
                                 {item.service.name}
                               </p>
                               <p className="mt-0.5 font-sans text-xs text-[#6E6E73] tabular-nums">
-                                {formatPHP(item.service.price_per_unit)} {unitMeta.perUnit}
+                                {formatPHP(item.service.price_per_unit)} / kg
                               </p>
                             </div>
 
@@ -1109,53 +1215,58 @@ export default function CustomerBookingPage() {
                           </div>
 
                           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                disabled={submitting}
-                                onClick={() => handleAdjustQuantity(item.service.id, -1)}
-                                aria-label={`Decrease ${item.service.name}`}
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-[#1D1D1F] shadow-2xs transition hover:bg-slate-50 active:scale-[0.97] disabled:opacity-50"
-                              >
-                                <Minus className="h-3.5 w-3.5" />
-                              </button>
-
-                              <div className="relative">
-                                <input
-                                  type="number"
-                                  inputMode={isKg ? 'decimal' : 'numeric'}
-                                  step={isKg ? '0.1' : '1'}
-                                  min={isKg ? '0.1' : '1'}
+                            <div>
+                              <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-[#6E6E73]">
+                                Estimated Weight (kg)
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
                                   disabled={submitting}
-                                  value={item.rawInput}
-                                  onChange={(e) =>
-                                    handleRawQuantityChange(item.service.id, e.target.value)
-                                  }
-                                  onBlur={() => handleQuantityBlur(item.service.id)}
-                                  aria-label={`${item.service.name} quantity in ${unitMeta.short}`}
-                                  className={`w-24 rounded-xl border bg-white py-1.5 pr-8 pl-2.5 font-sans text-xs font-semibold text-[#1D1D1F] tabular-nums transition focus:ring-2 focus:outline-none ${
-                                    qtyValidation.valid
-                                      ? 'border-slate-200/90 focus:border-[#007AFF] focus:ring-[#007AFF]/25'
-                                      : 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
-                                  }`}
-                                />
-                                <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[11px] font-medium text-[#6E6E73]">
-                                  {unitMeta.short}
-                                </span>
-                              </div>
+                                  onClick={() => handleAdjustQuantity(item.service.id, -1)}
+                                  aria-label={`Decrease ${item.service.name} weight by 0.5 kg`}
+                                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-[#1D1D1F] shadow-2xs transition hover:bg-slate-50 active:scale-[0.97] disabled:opacity-50"
+                                >
+                                  <Minus className="h-3.5 w-3.5" />
+                                </button>
 
-                              <button
-                                type="button"
-                                disabled={submitting}
-                                onClick={() => handleAdjustQuantity(item.service.id, 1)}
-                                aria-label={`Increase ${item.service.name}`}
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-[#1D1D1F] shadow-2xs transition hover:bg-slate-50 active:scale-[0.97] disabled:opacity-50"
-                              >
-                                <Plus className="h-3.5 w-3.5" />
-                              </button>
+                                <div className="relative">
+                                  <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    step="0.5"
+                                    min="0.5"
+                                    disabled={submitting}
+                                    value={item.rawInput}
+                                    onChange={(e) =>
+                                      handleRawQuantityChange(item.service.id, e.target.value)
+                                    }
+                                    onBlur={() => handleQuantityBlur(item.service.id)}
+                                    aria-label={`${item.service.name} estimated weight in kg`}
+                                    className={`w-24 rounded-xl border bg-white py-1.5 pr-8 pl-2.5 font-sans text-xs font-semibold text-[#1D1D1F] tabular-nums transition focus:ring-2 focus:outline-none ${
+                                      qtyValidation.valid
+                                        ? 'border-slate-200/90 focus:border-[#007AFF] focus:ring-[#007AFF]/25'
+                                        : 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                                    }`}
+                                  />
+                                  <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[11px] font-medium text-[#6E6E73]">
+                                    kg
+                                  </span>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  disabled={submitting}
+                                  onClick={() => handleAdjustQuantity(item.service.id, 1)}
+                                  aria-label={`Increase ${item.service.name} weight by 0.5 kg`}
+                                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-[#1D1D1F] shadow-2xs transition hover:bg-slate-50 active:scale-[0.97] disabled:opacity-50"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
                             </div>
 
-                            <p className="font-sans text-sm font-bold tracking-tight text-[#1D1D1F] tabular-nums">
+                            <p className="self-end pb-1 font-sans text-sm font-bold tracking-tight text-[#1D1D1F] tabular-nums">
                               {formatPHP(lineSubtotal)}
                             </p>
                           </div>
@@ -1671,6 +1782,18 @@ export default function CustomerBookingPage() {
                             </p>
                           )}
                         </div>
+
+                        {/* Shop Scale Weigh-In Weight Estimate Notice */}
+                        <div className="flex items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/75 px-3 py-2.5 text-[11.5px] leading-relaxed text-[#3A3A3C]">
+                          <Scale className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                          <span>
+                            Weight entered at booking is an estimate. Final weight
+                            is verified on our shop scale before washing—if actual
+                            weight differs, any remaining balance or refund will
+                            update automatically on your live tracker (unpaid
+                            excess weight may be returned unwashed upon request).
+                          </span>
+                        </div>
                       </div>
                     </motion.div>
                   )}
@@ -1698,15 +1821,24 @@ export default function CustomerBookingPage() {
                   />
                 </div>
 
-                {/* Live Grand Total Row */}
-                <div className="rounded-2xl border border-white/70 bg-white/80 px-4 py-3.5 shadow-[0_4px_14px_rgba(15,23,42,0.04)]">
+                {/* Live Grand Total & Estimated Weight Row */}
+                <div className="space-y-2 rounded-2xl border border-white/70 bg-white/80 px-4 py-3.5 shadow-[0_4px_14px_rgba(15,23,42,0.04)]">
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-200/65 pb-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#3A3A3C]">
+                      <Scale className="h-3.5 w-3.5 text-[#007AFF]" />
+                      Total Est. Weight
+                    </span>
+                    <span className="font-sans font-bold text-[#1D1D1F] tabular-nums">
+                      {formatKg(totalEstimatedWeightKg, 1)}
+                    </span>
+                  </div>
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <span className="block text-xs font-semibold text-[#3A3A3C]">
                         Estimated Grand Total
                       </span>
                       <span className="text-[11px] text-[#6E6E73] tabular-nums">
-                        {cart.length} {cart.length === 1 ? 'line item' : 'line items'}
+                        {cart.length} {cart.length === 1 ? 'service' : 'services'}
                       </span>
                     </div>
                     <span className="font-sans text-xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums">
@@ -1718,10 +1850,18 @@ export default function CustomerBookingPage() {
                 {/* Confirm Booking CTA */}
                 <button
                   type="submit"
-                  disabled={submitting || Boolean(submitSuccess) || cart.length === 0}
+                  disabled={
+                    submitting ||
+                    checkingBalanceLock ||
+                    Boolean(unsettledOrder) ||
+                    Boolean(submitSuccess) ||
+                    cart.length === 0
+                  }
                   className="btn-apple-blue flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-semibold active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {submitting ? (
+                  {unsettledOrder ? (
+                    <span>Settle Unpaid Balance to Book Again</span>
+                  ) : submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
                       <span>
@@ -1760,7 +1900,8 @@ export default function CustomerBookingPage() {
             <div className="glass-panel flex items-center justify-between gap-3 rounded-3xl px-4 py-3 shadow-[0_14px_36px_rgba(15,23,42,0.14)]">
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold text-[#6E6E73] tabular-nums">
-                  {cart.length} {cart.length === 1 ? 'service' : 'services'} selected
+                  {cart.length} {cart.length === 1 ? 'service' : 'services'} &middot;{' '}
+                  {formatKg(totalEstimatedWeightKg, 1)}
                 </p>
                 <p className="truncate font-sans text-base font-extrabold tracking-tight text-[#1D1D1F] tabular-nums">
                   {formatPHP(grandTotal)}

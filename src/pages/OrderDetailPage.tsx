@@ -22,6 +22,7 @@ import {
   Printer,
   Receipt,
   RefreshCw,
+  Scale,
   ShoppingBag,
   Smartphone,
   Store,
@@ -31,10 +32,14 @@ import {
   XCircle,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import WeighVerifyModal, {
+  type WeighVerifySubmitPayload,
+} from '../components/admin/WeighVerifyModal';
 import ClaimStubModal, {
   type ClaimStubCustomer,
   type ClaimStubLineItem,
 } from '../components/orders/ClaimStubModal';
+import OrderPaymentsSection from '../components/orders/OrderPaymentsSection';
 import OrderReviewCard from '../components/orders/OrderReviewCard';
 import PageTransition from '../components/ui/PageTransition';
 import ReceiptViewerModal from '../components/ui/ReceiptViewerModal';
@@ -44,6 +49,7 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import type {
   Order,
+  OrderPayment,
   OrderReview,
   OrderStatus,
   OrderStatusLog,
@@ -60,13 +66,15 @@ import {
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
   SERVICE_MODE_LABELS,
-  UNIT_TYPE_LABELS,
   decodeSpecialInstructions,
   formatDateTime,
+  formatKg,
   formatPHP,
   formatShortDate,
   formatTime24To12,
+  getOrderBalanceSummary,
   getPaymentDisplayMeta,
+  normalizePaymentStatus,
 } from '../utils/orders';
 
 type ActiveStage = Exclude<OrderStatus, 'cancelled'>;
@@ -194,6 +202,7 @@ export default function OrderDetailPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [customer, setCustomer] = useState<ClaimStubCustomer | null>(null);
   const [items, setItems] = useState<ClaimStubLineItem[]>([]);
+  const [payments, setPayments] = useState<OrderPayment[]>([]);
   const [statusLogs, setStatusLogs] = useState<OrderStatusLog[]>([]);
   const [review, setReview] = useState<OrderReview | null>(null);
 
@@ -202,8 +211,14 @@ export default function OrderDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [claimStubOpen, setClaimStubOpen] = useState(false);
+  const [weighModalOpen, setWeighModalOpen] = useState(false);
+  const [savingWeighIn, setSavingWeighIn] = useState(false);
+  const [weighError, setWeighError] = useState<string | null>(null);
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
+  const [activeReceiptPayment, setActiveReceiptPayment] =
+    useState<OrderPayment | null>(null);
   const [approvingPayment, setApprovingPayment] = useState(false);
+  const [rejectingPayment, setRejectingPayment] = useState(false);
 
   const isAdmin = profile?.role === 'admin';
   const backRoute = isAdmin ? '/admin/orders' : '/customer';
@@ -225,7 +240,7 @@ export default function OrderDetailPage() {
       setError(null);
       setNotFound(false);
 
-      const [orderRes, logsRes, reviewRes] = await Promise.all([
+      const [orderRes, logsRes, reviewRes, paymentsRes] = await Promise.all([
         supabase
           .from('orders')
           .select(
@@ -241,6 +256,10 @@ export default function OrderDetailPage() {
             payment_status,
             payment_receipt_url,
             payment_reference,
+            weight_verified,
+            weight_verified_at,
+            weight_adjustment_note,
+            amount_paid,
             total_amount,
             estimated_delivery_at,
             assigned_rider,
@@ -279,6 +298,13 @@ export default function OrderDetailPage() {
           .select('id, order_id, customer_id, rating, comment, created_at')
           .eq('order_id', id)
           .maybeSingle(),
+        supabase
+          .from('order_payments')
+          .select(
+            'id, order_id, submitted_by, payment_method, payment_type, amount, reference_number, receipt_url, status, verified_by, verified_at, notes, created_at',
+          )
+          .eq('order_id', id)
+          .order('created_at', { ascending: true }),
       ]);
 
       if (orderRes.error) {
@@ -356,9 +382,13 @@ export default function OrderDetailPage() {
         pickup_date: row.pickup_date,
         status: row.status,
         payment_method: row.payment_method,
-        payment_status: row.payment_status,
+        payment_status: normalizePaymentStatus(row.payment_status),
         payment_receipt_url: row.payment_receipt_url ?? null,
         payment_reference: row.payment_reference ?? null,
+        weight_verified: Boolean(row.weight_verified),
+        weight_verified_at: row.weight_verified_at ?? null,
+        weight_adjustment_note: row.weight_adjustment_note ?? null,
+        amount_paid: Number(row.amount_paid ?? 0),
         total_amount: Number(row.total_amount),
         estimated_delivery_at: row.estimated_delivery_at,
         assigned_rider: row.assigned_rider,
@@ -372,6 +402,12 @@ export default function OrderDetailPage() {
           : null,
       );
       setItems(mappedItems);
+      setPayments(
+        (paymentsRes.data ?? []).map((p) => ({
+          ...p,
+          amount: Number(p.amount),
+        })),
+      );
       setStatusLogs(logsRes.data ?? []);
       setReview(reviewRes.data ?? null);
       setLoading(false);
@@ -419,32 +455,195 @@ export default function OrderDetailPage() {
   );
 
   const paymentDisplayMeta = useMemo(
-    () => (order ? getPaymentDisplayMeta(order) : null),
+    () => (order ? getPaymentDisplayMeta(order, payments) : null),
+    [order, payments],
+  );
+
+  const balanceSummary = useMemo(
+    () => (order ? getOrderBalanceSummary(order) : null),
     [order],
   );
 
+  const totalOrderWeightKg = useMemo(
+    () => items.reduce((acc, item) => acc + Number(item.quantity || 0), 0),
+    [items],
+  );
+
+  const openOrderReceiptModal = (payment: OrderPayment | null = null) => {
+    setActiveReceiptPayment(payment);
+    setReceiptModalOpen(true);
+  };
+
   const handleApproveGcashPayment = async () => {
-    if (!order || !isAdmin) return;
+    if (!order || !isAdmin || !user) return;
     setApprovingPayment(true);
 
-    const { error: updateError } = await supabase
-      .from('orders')
-      .update({ payment_status: 'paid' })
-      .eq('id', order.id);
+    let errMsg: string | null = null;
+    if (activeReceiptPayment) {
+      const { error: payErr } = await supabase
+        .from('order_payments')
+        .update({
+          status: 'Approved',
+          verified_by: user.id,
+          verified_at: new Date().toISOString(),
+        })
+        .eq('id', activeReceiptPayment.id);
+      if (payErr) errMsg = payErr.message;
+    } else {
+      const pendingInitial = payments.find(
+        (p) => p.status === 'Pending' && p.receipt_url === order.payment_receipt_url,
+      );
+      if (pendingInitial) {
+        const { error: payErr } = await supabase
+          .from('order_payments')
+          .update({
+            status: 'Approved',
+            verified_by: user.id,
+            verified_at: new Date().toISOString(),
+          })
+          .eq('id', pendingInitial.id);
+        if (payErr) errMsg = payErr.message;
+      } else if (order.total_amount > 0) {
+        const { error: insErr } = await supabase.from('order_payments').insert({
+          order_id: order.id,
+          submitted_by: order.customer_id,
+          payment_method: 'GCash',
+          payment_type: 'Initial',
+          amount: order.total_amount,
+          reference_number: order.payment_reference ?? null,
+          receipt_url: order.payment_receipt_url ?? null,
+          status: 'Approved',
+          verified_by: user.id,
+          verified_at: new Date().toISOString(),
+          notes: 'Approved via receipt viewer.',
+        });
+        if (insErr) errMsg = insErr.message;
+      }
+    }
 
     setApprovingPayment(false);
 
-    if (updateError) {
-      toast.error('Payment Approval Failed', updateError.message);
+    if (errMsg) {
+      toast.error('Payment Approval Failed', errMsg);
       return;
     }
 
-    setOrder((prev) => (prev ? { ...prev, payment_status: 'paid' } : prev));
     setReceiptModalOpen(false);
+    setActiveReceiptPayment(null);
     toast.success(
       'Payment Approved',
-      'GCash payment approved and marked as Paid',
+      'GCash payment approved and order balance reconciled.',
     );
+    await loadOrderDetails(true);
+  };
+
+  const handleRejectGcashPayment = async () => {
+    if (!order || !isAdmin || !user || !activeReceiptPayment) return;
+    setRejectingPayment(true);
+
+    const { error: rejErr } = await supabase
+      .from('order_payments')
+      .update({
+        status: 'Rejected',
+        verified_by: user.id,
+        verified_at: new Date().toISOString(),
+      })
+      .eq('id', activeReceiptPayment.id);
+
+    setRejectingPayment(false);
+
+    if (rejErr) {
+      toast.error('Rejection Failed', rejErr.message);
+      return;
+    }
+
+    setReceiptModalOpen(false);
+    setActiveReceiptPayment(null);
+    toast.info(
+      'Receipt Rejected',
+      'Payment receipt marked as Rejected. Customer can submit a new receipt.',
+    );
+    await loadOrderDetails(true);
+  };
+
+  const handleSaveWeighVerification = async (
+    payload: WeighVerifySubmitPayload,
+  ) => {
+    if (!order || !user || !isAdmin) return;
+    setSavingWeighIn(true);
+    setWeighError(null);
+
+    const changedItems = payload.updatedItems.filter((item) => item.changed);
+    if (changedItems.length > 0) {
+      const results = await Promise.all(
+        changedItems.map((item) =>
+          supabase
+            .from('order_items')
+            .update({ quantity: item.quantity })
+            .eq('id', item.id),
+        ),
+      );
+      const failed = results.find((res) => res.error);
+      if (failed?.error) {
+        setSavingWeighIn(false);
+        setWeighError(`Failed to update weighed items: ${failed.error.message}`);
+        toast.error('Weigh-In Failed', failed.error.message);
+        return;
+      }
+    }
+
+    const { error: orderErr } = await supabase
+      .from('orders')
+      .update({
+        total_amount: payload.newTotal,
+        weight_verified: true,
+        weight_verified_at: new Date().toISOString(),
+        weight_adjustment_note: payload.note || null,
+      })
+      .eq('id', payload.orderId);
+
+    if (orderErr) {
+      setSavingWeighIn(false);
+      setWeighError(`Failed to save weigh-in verification: ${orderErr.message}`);
+      toast.error('Weigh-In Failed', orderErr.message);
+      return;
+    }
+
+    const summaryParts: string[] = [
+      `Shop weigh-in verified: total updated from ${formatPHP(payload.originalTotal)} to ${formatPHP(payload.newTotal)}.`,
+    ];
+    if (payload.amountPaid > 0 && payload.remainingBalance > 0) {
+      summaryParts.push(
+        `Remaining balance due: ${formatPHP(payload.remainingBalance)} (Partial).`,
+      );
+    } else if (payload.refundDue > 0) {
+      summaryParts.push(
+        `Overpaid by ${formatPHP(payload.refundDue)} (Refund Due).`,
+      );
+    }
+    if (payload.note) {
+      summaryParts.push(`Note: ${payload.note}`);
+    }
+
+    await supabase.from('order_status_logs').insert({
+      order_id: payload.orderId,
+      status: order.status,
+      updated_by: user.id,
+      location_note: 'Shop Weigh-In Scale',
+      notes: summaryParts.join(' '),
+    });
+
+    setSavingWeighIn(false);
+    setWeighModalOpen(false);
+    toast.success(
+      'Weigh-In Verified',
+      payload.amountPaid > 0 && payload.remainingBalance > 0
+        ? `New total ${formatPHP(payload.newTotal)} — Balance due ${formatPHP(payload.remainingBalance)}.`
+        : payload.refundDue > 0
+          ? `New total ${formatPHP(payload.newTotal)} — Refund due ${formatPHP(payload.refundDue)}.`
+          : `Final load verified at ${formatPHP(payload.newTotal)}.`,
+    );
+    await loadOrderDetails(true);
   };
 
   return (
@@ -564,9 +763,15 @@ export default function OrderDetailPage() {
                         </span>
                         {paymentDisplayMeta && (
                           <span
-                            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold print:border print:border-black print:bg-white print:text-black print:ring-0 ${paymentDisplayMeta.badgeClass}`}
+                            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold tabular-nums print:border print:border-black print:bg-white print:text-black print:ring-0 ${paymentDisplayMeta.badgeClass}`}
                           >
                             {paymentDisplayMeta.label}
+                          </span>
+                        )}
+                        {order.weight_verified && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20 print:border print:border-black print:bg-white print:text-black print:ring-0">
+                            <Scale className="h-3.5 w-3.5" />
+                            Weight Verified
                           </span>
                         )}
                       </div>
@@ -608,9 +813,31 @@ export default function OrderDetailPage() {
                         <span className="font-sans text-xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums sm:text-2xl print:text-black">
                           {formatPHP(order.total_amount)}
                         </span>
+                        {balanceSummary &&
+                          order.payment_status === 'Partial' &&
+                          balanceSummary.remainingBalance > 0 && (
+                            <span className="font-sans text-[11px] font-bold text-rose-600 tabular-nums print:text-black">
+                              Paid {formatPHP(balanceSummary.amountPaid)} &middot;
+                              Bal {formatPHP(balanceSummary.remainingBalance)}
+                            </span>
+                          )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2.5 print:hidden">
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWeighError(null);
+                              setWeighModalOpen(true);
+                            }}
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#007AFF]/25 bg-[#007AFF]/[0.09] px-4 py-2.5 text-sm font-semibold text-[#007AFF] transition-all hover:bg-[#007AFF]/15 active:scale-[0.97] sm:flex-initial"
+                          >
+                            <Scale className="h-4 w-4" />
+                            <span>Weigh &amp; Verify</span>
+                          </button>
+                        )}
+
                         <button
                           type="button"
                           onClick={() => void loadOrderDetails(true)}
@@ -974,8 +1201,20 @@ export default function OrderDetailPage() {
                     TWO-COLUMN DETAIL GRID
                 ============================================================== */}
                 <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12 xl:gap-8">
-                  {/* LEFT COLUMN: Itemized Services, Fulfillment & Payment, Review Card */}
+                  {/* LEFT COLUMN: Balance Settlement / Ledger, Itemized Services, Fulfillment & Payment, Review Card */}
                   <div className="min-w-0 space-y-6 lg:col-span-7 xl:col-span-8">
+                    {/* 0. Weigh-In Balance Settlement, Refund Info & Payment History Ledger */}
+                    <OrderPaymentsSection
+                      order={order}
+                      payments={payments}
+                      currentUserId={user?.id ?? profile?.id ?? null}
+                      isAdmin={isAdmin}
+                      onViewPaymentReceipt={(entry) =>
+                        openOrderReceiptModal(entry)
+                      }
+                      onPaymentsChanged={() => loadOrderDetails(true)}
+                    />
+
                     {/* 1. Itemized Services Card */}
                     <section
                       aria-label="Itemized Services"
@@ -1001,10 +1240,22 @@ export default function OrderDetailPage() {
                         </div>
 
                         <span className="rounded-full bg-[#007AFF]/10 px-3 py-1 font-sans text-xs font-bold text-[#007AFF] tabular-nums print:border print:border-black print:bg-white print:text-black">
-                          {items.length}{' '}
-                          {items.length === 1 ? 'item' : 'items'}
+                          {order.weight_verified ? 'Verified' : 'Est.'}{' '}
+                          {formatKg(totalOrderWeightKg)}
                         </span>
                       </div>
+
+                      {order.weight_verified && order.weight_adjustment_note?.trim() && (
+                        <div className="mt-4 flex items-start gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/75 px-3.5 py-2.5 text-xs text-[#3A3A3C]">
+                          <Scale className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                          <div>
+                            <span className="font-bold text-[#1D1D1F]">
+                              Shop Scale Verified ({formatKg(totalOrderWeightKg)}):{' '}
+                            </span>
+                            <span>{order.weight_adjustment_note.trim()}</span>
+                          </div>
+                        </div>
+                      )}
 
                       {items.length === 0 ? (
                         <p className="py-10 text-center text-sm text-[#6E6E73]">
@@ -1024,13 +1275,15 @@ export default function OrderDetailPage() {
                                     scope="col"
                                     className="px-4 py-3 text-right"
                                   >
-                                    Qty / Weight
+                                    {order.weight_verified
+                                      ? 'Verified Weight (kg)'
+                                      : 'Est. Weight (kg)'}
                                   </th>
                                   <th
                                     scope="col"
                                     className="px-4 py-3 text-right"
                                   >
-                                    Unit Rate
+                                    Rate (₱ / kg)
                                   </th>
                                   <th
                                     scope="col"
@@ -1042,12 +1295,6 @@ export default function OrderDetailPage() {
                               </thead>
                               <tbody className="divide-y divide-slate-200/60 print:divide-slate-300">
                                 {items.map((item) => {
-                                  const unitShort = item.unitType
-                                    ? UNIT_TYPE_LABELS[item.unitType].short
-                                    : 'unit';
-                                  const perUnit = item.unitType
-                                    ? UNIT_TYPE_LABELS[item.unitType].perUnit
-                                    : 'per unit';
                                   return (
                                     <tr
                                       key={item.id}
@@ -1056,13 +1303,13 @@ export default function OrderDetailPage() {
                                       <td className="px-4 py-3.5 font-semibold text-[#1D1D1F] print:text-black">
                                         {item.serviceName}
                                       </td>
-                                      <td className="px-4 py-3.5 text-right font-sans text-[#3A3A3C] tabular-nums print:text-black">
-                                        {item.quantity} {unitShort}
+                                      <td className="px-4 py-3.5 text-right font-sans font-semibold text-[#3A3A3C] tabular-nums print:text-black">
+                                        {formatKg(item.quantity)}
                                       </td>
                                       <td className="px-4 py-3.5 text-right font-sans text-[#3A3A3C] tabular-nums print:text-black">
                                         {formatPHP(item.unit_price)}{' '}
                                         <span className="font-sans text-xs text-[#6E6E73] print:text-black">
-                                          {perUnit}
+                                          / kg
                                         </span>
                                       </td>
                                       <td className="px-4 py-3.5 text-right font-sans font-semibold tracking-tight text-[#1D1D1F] tabular-nums print:text-black">
@@ -1090,30 +1337,25 @@ export default function OrderDetailPage() {
 
                           {/* Mobile Breakdown List (< sm, zero overflow at 375px) */}
                           <div className="mt-4 space-y-2.5 sm:hidden">
-                            {items.map((item) => {
-                              const unitShort = item.unitType
-                                ? UNIT_TYPE_LABELS[item.unitType].short
-                                : 'unit';
-                              return (
-                                <div
-                                  key={item.id}
-                                  className="rounded-2xl border border-slate-200/80 bg-white/80 p-3.5 print:rounded-none print:border-black print:bg-white"
-                                >
-                                  <div className="flex items-start justify-between gap-2">
-                                    <span className="min-w-0 break-words text-sm font-semibold text-[#1D1D1F] print:text-black">
-                                      {item.serviceName}
-                                    </span>
-                                    <span className="shrink-0 font-sans text-sm font-bold tracking-tight text-[#1D1D1F] tabular-nums print:text-black">
-                                      {formatPHP(item.subtotal)}
-                                    </span>
-                                  </div>
-                                  <p className="mt-1 font-sans text-xs text-[#6E6E73] tabular-nums print:text-black">
-                                    {item.quantity} {unitShort} &times;{' '}
-                                    {formatPHP(item.unit_price)}
-                                  </p>
+                            {items.map((item) => (
+                              <div
+                                key={item.id}
+                                className="rounded-2xl border border-slate-200/80 bg-white/80 p-3.5 print:rounded-none print:border-black print:bg-white"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <span className="min-w-0 break-words text-sm font-semibold text-[#1D1D1F] print:text-black">
+                                    {item.serviceName}
+                                  </span>
+                                  <span className="shrink-0 font-sans text-sm font-bold tracking-tight text-[#1D1D1F] tabular-nums print:text-black">
+                                    {formatPHP(item.subtotal)}
+                                  </span>
                                 </div>
-                              );
-                            })}
+                                <p className="mt-1 font-sans text-xs text-[#6E6E73] tabular-nums print:text-black">
+                                  {formatKg(item.quantity)} &times;{' '}
+                                  {formatPHP(item.unit_price)} / kg
+                                </p>
+                              </div>
+                            ))}
 
                             <div className="flex items-center justify-between rounded-2xl bg-[#1D1D1F] px-4 py-3.5 text-white print:rounded-none print:border print:border-black print:bg-white print:text-black">
                               <span className="text-xs font-bold uppercase tracking-wider text-slate-300 print:text-black">
@@ -1270,6 +1512,16 @@ export default function OrderDetailPage() {
                           <p className="mt-2 font-sans text-sm font-extrabold tracking-tight text-[#1D1D1F] tabular-nums print:text-black">
                             Total: {formatPHP(order.total_amount)}
                           </p>
+                          {balanceSummary && balanceSummary.amountPaid > 0 && (
+                            <p className="mt-0.5 font-sans text-xs font-semibold text-emerald-700 tabular-nums print:text-black">
+                              Paid: {formatPHP(balanceSummary.amountPaid)}
+                              {balanceSummary.remainingBalance > 0
+                                ? ` · Balance: ${formatPHP(balanceSummary.remainingBalance)}`
+                                : balanceSummary.refundDue > 0
+                                  ? ` · Refund Due: ${formatPHP(balanceSummary.refundDue)}`
+                                  : ''}
+                            </p>
+                          )}
 
                           {order.payment_reference?.trim() && (
                             <p className="mt-1.5 break-all text-xs text-[#3A3A3C] tabular-nums print:text-black">
@@ -1284,7 +1536,7 @@ export default function OrderDetailPage() {
                             <div className="mt-3 print:hidden">
                               <button
                                 type="button"
-                                onClick={() => setReceiptModalOpen(true)}
+                                onClick={() => openOrderReceiptModal(null)}
                                 className="inline-flex items-center gap-1.5 rounded-xl border border-[#007AFF]/25 bg-[#007AFF]/[0.09] px-3 py-2 text-xs font-semibold text-[#007AFF] transition-all hover:bg-[#007AFF]/15 active:scale-[0.97]"
                               >
                                 <Receipt className="h-3.5 w-3.5" />
@@ -1468,19 +1720,50 @@ export default function OrderDetailPage() {
         />
       )}
 
+      {/* Admin Weigh & Verify Load Modal */}
+      {order && isAdmin && (
+        <WeighVerifyModal
+          open={weighModalOpen}
+          order={order}
+          customerName={customer?.full_name}
+          items={items}
+          saving={savingWeighIn}
+          serverError={weighError}
+          onSubmit={handleSaveWeighVerification}
+          onClose={() => {
+            if (!savingWeighIn) setWeighModalOpen(false);
+          }}
+        />
+      )}
+
       {/* Signed-URL GCash Payment Receipt Viewer Modal */}
       {order && (
         <ReceiptViewerModal
           open={receiptModalOpen}
-          receiptPath={order.payment_receipt_url}
+          receiptPath={
+            activeReceiptPayment?.receipt_url ?? order.payment_receipt_url
+          }
           orderCode={order.tracking_code}
-          amount={order.total_amount}
-          referenceNumber={order.payment_reference}
+          amount={activeReceiptPayment?.amount ?? order.total_amount}
+          referenceNumber={
+            activeReceiptPayment?.reference_number ?? order.payment_reference
+          }
           paymentStatus={order.payment_status}
+          paymentType={activeReceiptPayment?.payment_type}
+          entryStatus={activeReceiptPayment?.status}
           approving={approvingPayment}
+          rejecting={rejectingPayment}
           onApprovePayment={isAdmin ? handleApproveGcashPayment : undefined}
+          onRejectPayment={
+            isAdmin && activeReceiptPayment
+              ? handleRejectGcashPayment
+              : undefined
+          }
           onClose={() => {
-            if (!approvingPayment) setReceiptModalOpen(false);
+            if (!approvingPayment && !rejectingPayment) {
+              setReceiptModalOpen(false);
+              setActiveReceiptPayment(null);
+            }
           }}
         />
       )}

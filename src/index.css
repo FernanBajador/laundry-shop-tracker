@@ -403,6 +403,8 @@
 
   /* Semantic Status & Payment Badges (High-contrast OLED tints) */
   .bg-amber-50,
+  .bg-amber-50\/85,
+  .bg-amber-50\/75,
   .bg-amber-50\/70 {
     background-color: rgba(245, 158, 11, 0.16);
   }
@@ -410,9 +412,14 @@
   .text-amber-700 {
     color: #FCD34D;
   }
+  .border-amber-300\/80,
+  .border-amber-300\/75,
+  .border-amber-300\/70,
   .border-amber-200\/90,
+  .border-amber-200\/85,
+  .border-amber-200\/80,
   .border-amber-200\/70 {
-    border-color: rgba(245, 158, 11, 0.28);
+    border-color: rgba(245, 158, 11, 0.30);
   }
 
   .bg-emerald-50,
@@ -430,11 +437,20 @@
     border-color: rgba(16, 185, 129, 0.30);
   }
 
-  .bg-sky-50 {
+  .bg-sky-50,
+  .bg-sky-50\/90,
+  .bg-sky-50\/85 {
     background-color: rgba(14, 165, 233, 0.16);
   }
+  .hover\:bg-sky-100:hover {
+    background-color: rgba(14, 165, 233, 0.24);
+  }
+  .text-sky-800,
   .text-sky-700 {
     color: #7DD3FC;
+  }
+  .border-sky-200\/90 {
+    border-color: rgba(14, 165, 233, 0.30);
   }
 
   .bg-blue-50 {

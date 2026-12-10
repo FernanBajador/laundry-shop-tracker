@@ -8,12 +8,14 @@ import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_META,
   SERVICE_MODE_LABELS,
-  UNIT_TYPE_LABELS,
   decodeSpecialInstructions,
   formatDateTime,
+  formatKg,
   formatPHP,
   formatShortDate,
   formatTime24To12,
+  getOrderBalanceSummary,
+  normalizePaymentStatus,
 } from '../../utils/orders';
 
 export interface ClaimStubCustomer {
@@ -59,7 +61,9 @@ export default function ClaimStubModal({
   }, [open, onClose]);
 
   const decodedNotes = decodeSpecialInstructions(order.special_instructions);
-  const paymentMeta = PAYMENT_STATUS_META[order.payment_status];
+  const normalizedPayStatus = normalizePaymentStatus(order.payment_status);
+  const paymentMeta = PAYMENT_STATUS_META[normalizedPayStatus];
+  const balanceSummary = getOrderBalanceSummary(order);
   const statusMeta = ORDER_STATUS_META[order.status];
 
   const handlePrint = () => {
@@ -232,41 +236,64 @@ export default function ClaimStubModal({
                   Itemized Services ({items.length})
                 </p>
                 <div className="mt-2.5 space-y-2">
-                  {items.map((item) => {
-                    const unitShort = item.unitType
-                      ? UNIT_TYPE_LABELS[item.unitType].short
-                      : 'unit';
-                    return (
-                      <div
-                        key={item.id}
-                        className="flex items-start justify-between gap-3 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#1D1D1F] print:text-black">
-                            {item.serviceName}
-                          </p>
-                          <p className="font-mono text-[11px] text-[#6E6E73] print:text-black">
-                            {item.quantity} {unitShort} &times;{' '}
-                            {formatPHP(item.unit_price)}
-                          </p>
-                        </div>
-                        <span className="shrink-0 font-mono font-semibold text-[#1D1D1F] print:text-black">
-                          {formatPHP(item.subtotal)}
-                        </span>
+                  {items.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-start justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#1D1D1F] print:text-black">
+                          {item.serviceName}
+                        </p>
+                        <p className="font-sans text-[11px] text-[#6E6E73] tabular-nums print:text-black">
+                          {formatKg(item.quantity)} &times;{' '}
+                          {formatPHP(item.unit_price)} / kg
+                        </p>
                       </div>
-                    );
-                  })}
+                      <span className="shrink-0 font-sans font-semibold text-[#1D1D1F] tabular-nums print:text-black">
+                        {formatPHP(item.subtotal)}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
 
-              {/* Grand Total */}
-              <div className="mt-4 flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#3A3A3C] print:text-black">
-                  Total Amount
-                </span>
-                <span className="font-mono text-xl font-extrabold text-[#1D1D1F] print:text-black">
-                  {formatPHP(order.total_amount)}
-                </span>
+              {/* Grand Total & Balance Summary */}
+              <div className="mt-4 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#3A3A3C] print:text-black">
+                    Total Amount
+                  </span>
+                  <span className="font-sans text-xl font-extrabold tracking-tight text-[#1D1D1F] tabular-nums print:text-black">
+                    {formatPHP(order.total_amount)}
+                  </span>
+                </div>
+                {balanceSummary.amountPaid > 0 && (
+                  <div className="flex items-center justify-between text-xs text-[#6E6E73] print:text-black">
+                    <span>Amount Paid</span>
+                    <span className="font-sans font-semibold tabular-nums">
+                      {formatPHP(balanceSummary.amountPaid)}
+                    </span>
+                  </div>
+                )}
+                {normalizedPayStatus === 'Partial' &&
+                  balanceSummary.remainingBalance > 0 && (
+                    <div className="flex items-center justify-between text-xs font-bold text-rose-700 print:text-black">
+                      <span>Remaining Balance Due</span>
+                      <span className="font-sans tabular-nums">
+                        {formatPHP(balanceSummary.remainingBalance)}
+                      </span>
+                    </div>
+                  )}
+                {normalizedPayStatus === 'Refund Due' &&
+                  balanceSummary.refundDue > 0 && (
+                    <div className="flex items-center justify-between text-xs font-bold text-sky-700 print:text-black">
+                      <span>Refund / Credit Due</span>
+                      <span className="font-sans tabular-nums">
+                        {formatPHP(balanceSummary.refundDue)}
+                      </span>
+                    </div>
+                  )}
               </div>
 
               {/* Garment Care Notes (if any) */}

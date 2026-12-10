@@ -6,7 +6,7 @@
 
 export type UserRole = 'admin' | 'customer';
 
-export type UnitType = 'kg' | 'piece' | 'load';
+export type UnitType = 'kg';
 
 export type ServiceMode = 'pickup_delivery' | 'walk_in';
 
@@ -25,7 +25,20 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export type PaymentMethod = 'cod' | 'gcash' | 'cash_walkin';
 
-export type PaymentStatus = 'unpaid' | 'paid';
+export const PAYMENT_STATUSES = [
+  'Unpaid',
+  'Partial',
+  'Paid',
+  'Refund Due',
+] as const;
+
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export type LedgerPaymentMethod = 'GCash' | 'COD' | 'Cash';
+
+export type OrderPaymentType = 'Initial' | 'Balance Adjustment' | 'Refund';
+
+export type OrderPaymentStatus = 'Pending' | 'Approved' | 'Rejected';
 
 // ----------------------------------------------------------------------------
 // 7 Normalized 3NF Table Types
@@ -93,7 +106,7 @@ export type ServiceInsert = {
   id?: string;
   category_id: string;
   name: string;
-  unit_type: UnitType;
+  unit_type?: UnitType;
   price_per_unit: number;
   is_active?: boolean;
   created_at?: string;
@@ -121,6 +134,10 @@ export type Order = {
   payment_status: PaymentStatus;
   payment_receipt_url?: string | null;
   payment_reference?: string | null;
+  weight_verified?: boolean;
+  weight_verified_at?: string | null;
+  weight_adjustment_note?: string | null;
+  amount_paid?: number;
   total_amount: number;
   estimated_delivery_at: string | null;
   assigned_rider: string | null;
@@ -140,6 +157,10 @@ export type OrderInsert = {
   payment_status?: PaymentStatus;
   payment_receipt_url?: string | null;
   payment_reference?: string | null;
+  weight_verified?: boolean;
+  weight_verified_at?: string | null;
+  weight_adjustment_note?: string | null;
+  amount_paid?: number;
   total_amount?: number;
   estimated_delivery_at?: string | null;
   assigned_rider?: string | null;
@@ -159,6 +180,10 @@ export type OrderUpdate = {
   payment_status?: PaymentStatus;
   payment_receipt_url?: string | null;
   payment_reference?: string | null;
+  weight_verified?: boolean;
+  weight_verified_at?: string | null;
+  weight_adjustment_note?: string | null;
+  amount_paid?: number;
   total_amount?: number;
   estimated_delivery_at?: string | null;
   assigned_rider?: string | null;
@@ -245,6 +270,54 @@ export type OrderReviewUpdate = {
   customer_id?: string;
   rating?: number;
   comment?: string | null;
+  created_at?: string;
+};
+
+export type OrderPayment = {
+  id: string;
+  order_id: string;
+  submitted_by: string;
+  payment_method: LedgerPaymentMethod;
+  payment_type: OrderPaymentType;
+  amount: number;
+  reference_number: string | null;
+  receipt_url: string | null;
+  status: OrderPaymentStatus;
+  verified_by: string | null;
+  verified_at: string | null;
+  notes: string | null;
+  created_at: string;
+};
+
+export type OrderPaymentInsert = {
+  id?: string;
+  order_id: string;
+  submitted_by: string;
+  payment_method: LedgerPaymentMethod;
+  payment_type?: OrderPaymentType;
+  amount: number;
+  reference_number?: string | null;
+  receipt_url?: string | null;
+  status?: OrderPaymentStatus;
+  verified_by?: string | null;
+  verified_at?: string | null;
+  notes?: string | null;
+  created_at?: string;
+};
+
+export type OrderPaymentUpdate = {
+  id?: string;
+  order_id?: string;
+  submitted_by?: string;
+  payment_method?: LedgerPaymentMethod;
+  payment_type?: OrderPaymentType;
+  amount?: number;
+  reference_number?: string | null;
+  receipt_url?: string | null;
+  status?: OrderPaymentStatus;
+  verified_by?: string | null;
+  verified_at?: string | null;
+  notes?: string | null;
   created_at?: string;
 };
 
@@ -370,6 +443,34 @@ export type Database = {
           {
             foreignKeyName: 'order_reviews_customer_id_fkey';
             columns: ['customer_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      order_payments: {
+        Row: OrderPayment;
+        Insert: OrderPaymentInsert;
+        Update: OrderPaymentUpdate;
+        Relationships: [
+          {
+            foreignKeyName: 'order_payments_order_id_fkey';
+            columns: ['order_id'];
+            isOneToOne: false;
+            referencedRelation: 'orders';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'order_payments_submitted_by_fkey';
+            columns: ['submitted_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'order_payments_verified_by_fkey';
+            columns: ['verified_by'];
             isOneToOne: false;
             referencedRelation: 'profiles';
             referencedColumns: ['id'];
