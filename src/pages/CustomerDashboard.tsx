@@ -608,7 +608,7 @@ export default function CustomerDashboard() {
                           : { y: -3, transition: SPRING_SNAPPY }
                       }
                       onClick={() => navigate(`/orders/${order.id}`)}
-                      className="glass-panel group flex cursor-pointer flex-col justify-between rounded-3xl p-5 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)] sm:p-6"
+                      className="glass-panel glass-panel-dense group flex cursor-pointer flex-col justify-between rounded-3xl p-5 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)] sm:p-6"
                     >
                       <div>
                         {/* Card Top Row: Tracking Code + Status Pill */}

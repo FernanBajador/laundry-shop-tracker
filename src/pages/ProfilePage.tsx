@@ -207,7 +207,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F5F5F7] pb-16 text-[#1D1D1F]">
+    <div className="min-h-screen overflow-x-clip bg-transparent pb-16 text-[#1D1D1F]">
       <Navbar />
 
       <PageTransition>
@@ -217,17 +217,17 @@ export default function ProfilePage() {
             <div className="mb-4">
               <Link
                 to={backRoute}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0071E3] transition hover:text-[#005BB5]"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#007AFF] transition hover:text-[#0066D6] active:scale-[0.97]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 {backLabel}
               </Link>
             </div>
 
-            {/* Centered Apple Light Glass Profile Panel */}
+            {/* Centered Theme-Adaptive Profile Panel */}
             <section
               aria-label="User Profile"
-              className="glass-panel rounded-[24px] p-6 sm:p-8"
+              className="glass-panel glass-panel-dense rounded-3xl p-6 sm:p-8"
             >
               {/* Top Identity Header */}
               <div className="flex flex-col gap-5 border-b border-slate-200/75 pb-6 sm:flex-row sm:items-center sm:justify-between">
@@ -286,7 +286,7 @@ export default function ProfilePage() {
                     <Calendar className="h-3.5 w-3.5 text-[#0071E3]" />
                     Member Since
                   </dt>
-                  <dd className="mt-1.5 font-mono text-sm font-semibold text-[#1D1D1F]">
+                  <dd className="mt-1.5 font-sans text-sm font-semibold text-[#1D1D1F] tabular-nums">
                     {profile?.created_at ? (
                       <time dateTime={profile.created_at}>
                         {formatShortDate(profile.created_at)}
@@ -463,7 +463,7 @@ export default function ProfilePage() {
                           (optional)
                         </span>
                       </label>
-                      <span className="font-mono text-[11px] text-[#6E6E73]">
+                      <span className="font-sans text-[11px] text-[#6E6E73] tabular-nums">
                         {defaultAddress.length}/{MAX_ADDRESS_LENGTH}
                       </span>
                     </div>

@@ -10,6 +10,7 @@ import {
   type AnimationPlaybackControls,
 } from 'framer-motion';
 import { Layers, RotateCcw } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
 import { APPLE_EASE, SPRING_SCROLL_WASHER } from '../../utils/motion';
 
 type CalloutId = 'control' | 'door' | 'motor' | 'suspension';
@@ -96,6 +97,8 @@ interface InteractiveWasherHeroProps {
 export default function InteractiveWasherHero({
   heroRef,
 }: InteractiveWasherHeroProps) {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const prefersReducedMotion = useReducedMotion();
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -268,11 +271,23 @@ export default function InteractiveWasherHero({
         style={{ y: stageY, scale: stageScale }}
         className="relative flex aspect-[16/10] w-full max-w-[860px] select-none items-center justify-center xl:max-w-[960px]"
       >
+        {/* Dark Mode Studio Backlight Spotlight (ensures dark graphite washer silhouette pops against #0B0F17) */}
+        {isDark && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[-6%] z-0 rounded-full blur-2xl"
+            style={{
+              background:
+                'radial-gradient(circle at 50% 52%, rgba(148, 163, 184, 0.24) 0%, rgba(10, 132, 255, 0.14) 38%, transparent 72%)',
+            }}
+          />
+        )}
+
         {/* Scroll-Responsive Ambient Studio Floor Shadow */}
         <motion.div
           aria-hidden="true"
           style={{ opacity: shadowOpacity, scale: shadowScale }}
-          className="pointer-events-none absolute bottom-[6%] z-0 h-[14%] w-[64%] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(15,23,42,0.38)_0%,rgba(0,122,255,0.14)_45%,transparent_75%)] blur-2xl"
+          className="pointer-events-none absolute bottom-[6%] z-0 h-[14%] w-[64%] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(15,23,42,0.38)_0%,rgba(0,122,255,0.14)_45%,transparent_75%)] blur-2xl dark:bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.65)_0%,rgba(10,132,255,0.22)_45%,transparent_75%)]"
         />
 
         {/* Transparent PNG 1: Assembled Washer (floats directly on #F5F5F7) */}
@@ -325,6 +340,8 @@ export default function InteractiveWasherHero({
           >
             {CALLOUT_SPECS.map((spot) => {
               const isSelected = activeCallout === spot.id;
+              const accentStroke = isDark ? '#0A84FF' : '#007AFF';
+              const idleStroke = isDark ? '#64748B' : '#94A3B8';
               return (
                 <g key={spot.id}>
                   <line
@@ -332,23 +349,23 @@ export default function InteractiveWasherHero({
                     y1={spot.fromY}
                     x2={spot.targetX}
                     y2={spot.targetY}
-                    stroke={isSelected ? '#007AFF' : '#94A3B8'}
-                    strokeWidth={isSelected ? 1.5 : 1.2}
-                    strokeOpacity={isSelected ? 0.95 : 0.8}
+                    stroke={isSelected ? accentStroke : idleStroke}
+                    strokeWidth={isSelected ? 1.6 : 1.25}
+                    strokeOpacity={isSelected ? 0.98 : isDark ? 0.85 : 0.8}
                   />
                   <circle
                     cx={spot.targetX}
                     cy={spot.targetY}
                     r={isSelected ? 8 : 5.5}
-                    fill="#007AFF"
-                    fillOpacity={isSelected ? 0.22 : 0.14}
+                    fill={accentStroke}
+                    fillOpacity={isSelected ? 0.28 : 0.18}
                   />
                   <circle
                     cx={spot.targetX}
                     cy={spot.targetY}
                     r={3.5}
-                    fill="#007AFF"
-                    stroke="#FFFFFF"
+                    fill={accentStroke}
+                    stroke={isDark ? '#161B26' : '#FFFFFF'}
                     strokeWidth={1.3}
                   />
                 </g>
@@ -356,7 +373,7 @@ export default function InteractiveWasherHero({
             })}
           </svg>
 
-          {/* 4 Clean Frosted White Callout Pills + Floating Popover Tooltips */}
+          {/* 4 Clean Frosted Callout Pills + Floating Popover Tooltips */}
           {CALLOUT_SPECS.map((spot) => {
             const isSelected = activeCallout === spot.id;
 
@@ -378,10 +395,11 @@ export default function InteractiveWasherHero({
                     )
                   }
                   aria-expanded={isSelected}
-                  className={`inline-flex items-center rounded-xl border px-4 py-2 text-[13.5px] font-medium whitespace-nowrap backdrop-blur-xl backdrop-saturate-150 transition-all active:scale-[0.97] ${isSelected
-                      ? 'border-[#007AFF]/45 bg-white/95 text-[#007AFF] shadow-[0_10px_24px_rgba(0,122,255,0.16)] ring-2 ring-[#007AFF]/15'
-                      : 'border-white/65 bg-white/75 text-[#1D1D1F] shadow-[0_6px_20px_rgba(15,23,42,0.07)] hover:bg-white/95'
-                    }`}
+                  className={`inline-flex items-center rounded-xl border px-4 py-2 text-[13.5px] font-medium whitespace-nowrap transition-all active:scale-[0.97] ${
+                    isSelected
+                      ? 'border-[#007AFF]/45 bg-white/95 text-[#007AFF] shadow-[0_10px_24px_rgba(0,122,255,0.18)] ring-2 ring-[#007AFF]/15 dark:border-[#0A84FF]/55 dark:bg-[#1E2534] dark:text-[#0A84FF] dark:shadow-[0_10px_28px_rgba(10,132,255,0.28)] dark:ring-[#0A84FF]/25'
+                      : 'glass-pill text-[#1D1D1F] dark:text-[#F5F5F7]'
+                  }`}
                 >
                   <span>{spot.label}</span>
                 </button>
@@ -394,13 +412,13 @@ export default function InteractiveWasherHero({
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 3, scale: 0.97 }}
                       transition={{ duration: 0.16, ease: APPLE_EASE }}
-                      className={`pointer-events-none absolute z-30 w-64 rounded-2xl border border-white/65 bg-white/85 p-3 text-left shadow-[0_14px_34px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-xl backdrop-saturate-150 ${spot.popoverPosClass}`}
+                      className={`glass-panel pointer-events-none absolute z-30 w-64 rounded-2xl p-3 text-left ${spot.popoverPosClass}`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11.5px] font-bold text-[#1D1D1F]">
                           {spot.label}
                         </span>
-                        <span className="rounded-full bg-[#007AFF]/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#007AFF]">
+                        <span className="rounded-full bg-[#007AFF]/12 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#007AFF]">
                           {spot.tag}
                         </span>
                       </div>
@@ -437,10 +455,11 @@ export default function InteractiveWasherHero({
                   )
                 }
                 aria-pressed={isSelected}
-                className={`inline-flex items-center rounded-xl border px-3 py-1.5 text-[12px] font-medium backdrop-blur-xl backdrop-saturate-150 transition-all active:scale-[0.97] ${isSelected
-                    ? 'border-[#007AFF]/45 bg-white/95 text-[#007AFF] shadow-xs ring-2 ring-[#007AFF]/15'
-                    : 'border-white/65 bg-white/75 text-[#1D1D1F] shadow-2xs'
-                  }`}
+                className={`inline-flex items-center rounded-xl border px-3 py-1.5 text-[12px] font-medium transition-all active:scale-[0.97] ${
+                  isSelected
+                    ? 'border-[#007AFF]/45 bg-white/95 text-[#007AFF] shadow-xs ring-2 ring-[#007AFF]/15 dark:border-[#0A84FF]/55 dark:bg-[#1E2534] dark:text-[#0A84FF]'
+                    : 'glass-pill text-[#1D1D1F] dark:text-[#F5F5F7]'
+                }`}
               >
                 <span>{spot.label}</span>
               </button>
@@ -456,13 +475,13 @@ export default function InteractiveWasherHero({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -3 }}
               transition={{ duration: 0.16, ease: APPLE_EASE }}
-              className="mt-2 w-full max-w-[460px] rounded-2xl border border-white/65 bg-white/80 px-3.5 py-2.5 text-left shadow-[0_8px_24px_rgba(15,23,42,0.07)] backdrop-blur-xl backdrop-saturate-150"
+              className="glass-panel mt-2 w-full max-w-[460px] rounded-2xl px-3.5 py-2.5 text-left"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[#1D1D1F]">
                   {activeMobileSpec.label}
                 </span>
-                <span className="rounded-full bg-[#007AFF]/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#007AFF]">
+                <span className="rounded-full bg-[#007AFF]/12 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#007AFF]">
                   {activeMobileSpec.tag}
                 </span>
               </div>
@@ -477,8 +496,8 @@ export default function InteractiveWasherHero({
       {/* ====================================================================
           CLEAN SINGLE-ROW CONTROL DOCK (Exploded View Slider + Reassemble/Explode)
       ==================================================================== */}
-      <div className="z-20 mt-3 mb-4 inline-flex max-w-full flex-wrap items-center justify-center gap-4 rounded-3xl border border-white/60 bg-white/70 px-6 py-3 shadow-[0_12px_40px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-xl backdrop-saturate-150 sm:flex-nowrap sm:gap-6 lg:-mt-4">
-        {/* 1) Icon + "Exploded View" + smooth #007AFF range slider */}
+      <div className="nav-glass z-20 mt-3 mb-4 inline-flex max-w-full flex-wrap items-center justify-center gap-4 rounded-3xl px-6 py-3 sm:flex-nowrap sm:gap-6 lg:-mt-4">
+        {/* 1) Icon + "Exploded View" + smooth Apple Blue range slider */}
         <div className="flex items-center gap-2.5">
           <Layers className="h-4 w-4 shrink-0 text-[#007AFF]" />
           <label
@@ -503,7 +522,7 @@ export default function InteractiveWasherHero({
         {/* 2) Vertical Hairline Divider */}
         <span
           aria-hidden="true"
-          className="hidden h-5 w-px bg-slate-200/80 sm:block"
+          className="hidden h-5 w-px bg-slate-200/80 dark:bg-white/12 sm:block"
         />
 
         {/* 3) "Reassemble" / "Explode" Toggle Button */}
@@ -512,7 +531,7 @@ export default function InteractiveWasherHero({
           onClick={handleToggleReassemble}
           className="inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-[13.5px] font-semibold whitespace-nowrap text-[#1D1D1F] transition-all hover:text-[#007AFF] active:scale-[0.97]"
         >
-          <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
+          <RotateCcw className="h-3.5 w-3.5 text-[#6E6E73]" />
           <span>{roundedProgress === 0 ? 'Explode' : 'Reassemble'}</span>
         </button>
       </div>

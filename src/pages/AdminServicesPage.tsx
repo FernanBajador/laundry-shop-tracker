@@ -474,7 +474,7 @@ export default function AdminServicesPage() {
           ==================================================================== */}
           <section
             aria-label="Service Categories"
-            className="glass-panel mt-7 rounded-3xl p-5 sm:p-6"
+            className="glass-panel glass-panel-dense mt-7 rounded-3xl p-5 sm:p-6"
           >
             <div className="flex flex-col gap-3 border-b border-slate-200/70 pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
@@ -678,7 +678,7 @@ export default function AdminServicesPage() {
                         key={service.id}
                         variants={FADE_UP_ITEM}
                         whileHover={hoverLift}
-                        className="glass-panel flex flex-col justify-between rounded-3xl p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
+                        className="glass-panel glass-panel-dense flex flex-col justify-between rounded-3xl p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
                       >
                         <div>
                           {/* Top Row: Category Pill + Status Badge */}
@@ -744,7 +744,7 @@ export default function AdminServicesPage() {
                               }`}
                             >
                               <span
-                                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                                className={`switch-thumb-white inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
                                   service.is_active
                                     ? 'translate-x-6'
                                     : 'translate-x-1'

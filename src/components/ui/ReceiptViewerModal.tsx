@@ -129,10 +129,10 @@ export default function ReceiptViewerModal({
               if (!approving) onClose();
             }}
             aria-hidden="true"
-            className="fixed inset-0 bg-slate-900/35 backdrop-blur-sm"
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm dark:bg-black/65"
           />
 
-          {/* Modal Surface (macOS Sequoia Frosted Glass, rounded-3xl) */}
+          {/* Modal Surface (Theme-Adaptive 3-Mode Surface, rounded-3xl) */}
           <motion.div
             key="receipt-modal-card"
             initial={
@@ -147,7 +147,7 @@ export default function ReceiptViewerModal({
                 : { opacity: 0, scale: 0.96, y: 8 }
             }
             transition={SPRING_SNAPPY}
-            className="relative z-10 flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-white/60 bg-white/80 shadow-[0_24px_64px_rgba(15,23,42,0.20),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-150"
+            className="glass-panel glass-panel-dense relative z-10 flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl shadow-[0_24px_64px_rgba(15,23,42,0.22)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.65)]"
           >
             {/* Header */}
             <div className="flex items-start justify-between gap-3 border-b border-slate-200/70 px-5 py-4 sm:px-6">
@@ -222,7 +222,7 @@ export default function ReceiptViewerModal({
               </div>
 
               {/* Signed Receipt Preview Container (Nested rounded-2xl block) */}
-              <div className="overflow-hidden rounded-2xl border border-slate-200/75 bg-slate-100/70">
+              <div className="overflow-hidden rounded-2xl border border-slate-200/75 bg-slate-100/70 dark:bg-[#0B0F17]/80">
                 {loadingUrl ? (
                   <div className="space-y-3 p-4">
                     <Skeleton className="h-72 w-full rounded-xl" />

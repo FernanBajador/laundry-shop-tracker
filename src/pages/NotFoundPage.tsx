@@ -20,17 +20,7 @@ export default function NotFoundPage() {
   const dashboardRoute = profile?.role === 'admin' ? '/admin' : '/customer';
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-[#F5F5F7] text-[#1D1D1F]">
-      {/* Subtle Studio Radial Blue Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0"
-        style={{
-          background:
-            'radial-gradient(circle at 50% 42%, rgba(0, 113, 227, 0.11), rgba(10, 132, 255, 0.04) 42%, transparent 72%)',
-        }}
-      />
-
+    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-transparent text-[#1D1D1F]">
       <Navbar />
 
       <PageTransition className="relative z-10 flex flex-1 items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
@@ -38,13 +28,13 @@ export default function NotFoundPage() {
           initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 14, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: prefersReducedMotion ? 0 : 0.42, ease: APPLE_EASE }}
-          className="glass-panel w-full max-w-[440px] rounded-[24px] p-6 text-center sm:p-8"
+          className="glass-panel glass-panel-dense w-full max-w-[440px] rounded-3xl p-6 text-center sm:p-8"
         >
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3] ring-1 ring-[#0071E3]/20">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF] ring-1 ring-[#007AFF]/20">
             <Compass className="h-7 w-7" />
           </div>
 
-          <span className="glass-pill mt-4 inline-flex items-center rounded-full px-3 py-1 font-mono text-xs font-bold tracking-wider text-[#0071E3]">
+          <span className="glass-pill mt-4 inline-flex items-center rounded-full px-3 py-1 font-sans text-xs font-bold tracking-wider text-[#007AFF] tabular-nums">
             ERROR 404
           </span>
 

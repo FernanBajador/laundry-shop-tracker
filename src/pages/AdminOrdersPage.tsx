@@ -771,7 +771,7 @@ export default function AdminOrdersPage() {
             ) : (
               <>
                 {/* Desktop Table (lg+, zero horizontal overflow) */}
-                <div className="glass-panel hidden overflow-hidden rounded-3xl lg:block">
+                <div className="glass-panel glass-panel-dense hidden overflow-hidden rounded-3xl lg:block">
                   <div className="overflow-x-auto">
                   <table className="w-full table-auto divide-y divide-slate-200/70 text-left text-sm">
                     <thead className="bg-white/55 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]">
@@ -1027,7 +1027,7 @@ export default function AdminOrdersPage() {
                     return (
                       <article
                         key={order.id}
-                        className="glass-panel rounded-3xl p-5"
+                        className="glass-panel glass-panel-dense rounded-3xl p-5"
                       >
                         {/* Top Row: Code + Inline Status Select */}
                         <div className="flex flex-wrap items-center justify-between gap-2">

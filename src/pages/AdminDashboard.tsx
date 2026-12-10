@@ -636,7 +636,7 @@ export default function AdminDashboard() {
             {/* LEFT: Status Breakdown / Operations Summary */}
             <section
               aria-label="Order Pipeline Breakdown"
-              className="glass-panel flex min-w-0 flex-col rounded-3xl p-5 sm:p-6 lg:col-span-5"
+              className="glass-panel glass-panel-dense flex min-w-0 flex-col rounded-3xl p-5 sm:p-6 lg:col-span-5"
             >
               <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4">
                 <div>
@@ -745,7 +745,7 @@ export default function AdminDashboard() {
             {/* RIGHT: Recent Active Orders */}
             <section
               aria-label="Recent Active Orders"
-              className="glass-panel flex min-w-0 flex-col rounded-3xl p-5 sm:p-6 lg:col-span-7"
+              className="glass-panel glass-panel-dense flex min-w-0 flex-col rounded-3xl p-5 sm:p-6 lg:col-span-7"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-4">
                 <div>

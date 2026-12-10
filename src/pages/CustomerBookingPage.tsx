@@ -1500,12 +1500,12 @@ export default function CustomerBookingPage() {
                           </span>
                         </div>
 
-                        {/* Centered Crisp White QR Frame */}
+                        {/* Centered Solid Pure-White QR Quiet Zone (Always Pure White Across All Themes) */}
                         <div className="flex flex-col items-center text-center">
-                          <div className="w-full max-w-[200px] rounded-2xl bg-white p-2 shadow-sm ring-1 ring-slate-200/70">
+                          <div className="qr-safe-white w-full max-w-[200px] rounded-2xl bg-white p-3 shadow-md ring-1 ring-slate-200/70">
                             {qrImageError ? (
-                              <div className="flex aspect-square w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/80 p-3 text-center">
-                                <QrCode className="h-10 w-10 text-[#007AFF]/70" />
+                              <div className="qr-safe-white flex aspect-square w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-3 text-center">
+                                <QrCode className="h-10 w-10 text-[#007AFF]" />
                                 <p className="mt-2 text-[11px] font-semibold text-[#1D1D1F]">
                                   GCash QR Code
                                 </p>
@@ -1518,7 +1518,7 @@ export default function CustomerBookingPage() {
                                 src={GCASH_QR_SRC}
                                 alt="FreshPress GCash QR Code"
                                 onError={() => setQrImageError(true)}
-                                className="aspect-square w-full rounded-xl object-contain"
+                                className="aspect-square w-full rounded-xl bg-white object-contain"
                               />
                             )}
                           </div>

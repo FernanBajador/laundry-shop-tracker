@@ -16,6 +16,7 @@ import {
   User,
 } from 'lucide-react';
 import PageTransition from '../components/ui/PageTransition';
+import ThemeSwitcher from '../components/ui/ThemeSwitcher';
 import { useAuth } from '../context/AuthContext';
 import { APPLE_EASE } from '../utils/motion';
 
@@ -94,38 +95,29 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-center overflow-x-clip bg-[#F5F5F7] px-4 py-10 text-[#1D1D1F] sm:px-6 lg:px-8">
-      {/* Subtle Studio Radial Blue Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0"
-        style={{
-          background:
-            'radial-gradient(circle at 50% 34%, rgba(0, 113, 227, 0.12), rgba(10, 132, 255, 0.04) 42%, transparent 72%)',
-        }}
-      />
-
+    <div className="relative flex min-h-screen flex-col justify-center overflow-x-clip bg-transparent px-4 py-10 text-[#1D1D1F] sm:px-6 lg:px-8">
       <PageTransition className="relative z-10 mx-auto w-full max-w-[440px]">
-        <div className="mb-5 flex justify-center">
+        <div className="mb-5 flex items-center justify-between gap-3">
           <Link
             to="/"
-            className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#3A3A3C] transition hover:bg-white hover:text-[#1D1D1F]"
+            className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#3A3A3C] transition hover:bg-white hover:text-[#1D1D1F] active:scale-[0.97]"
           >
-            <ArrowLeft className="h-3.5 w-3.5 text-[#0071E3]" />
+            <ArrowLeft className="h-3.5 w-3.5 text-[#007AFF]" />
             Back to Home
           </Link>
+          <ThemeSwitcher layoutId="theme-switcher-register" />
         </div>
 
         <motion.div
           initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 14, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: prefersReducedMotion ? 0 : 0.42, ease: APPLE_EASE }}
-          className="glass-panel w-full max-w-[440px] rounded-[24px] p-6 sm:p-8"
+          className="glass-panel glass-panel-dense w-full max-w-[440px] rounded-3xl p-6 sm:p-8"
         >
           <div className="text-center">
             <Link
               to="/"
-              className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-b from-[#1B8DFF] to-[#0066E3] text-white shadow-[0_8px_20px_rgba(0,113,227,0.30),inset_0_1px_0_rgba(255,255,255,0.35)] transition hover:brightness-105"
+              className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white shadow-[0_8px_20px_rgba(0,122,255,0.30),inset_0_1px_0_rgba(255,255,255,0.35)] transition hover:brightness-105 active:scale-[0.97]"
               aria-label="FreshPress Home"
             >
               <Shirt className="h-6 w-6" />

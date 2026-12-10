@@ -95,13 +95,13 @@ export default function ClaimStubModal({
                 : { opacity: 0, scale: 0.96, y: 10 }
             }
             transition={SPRING_SNAPPY}
-            className="glass-panel my-auto w-full max-w-md overflow-hidden rounded-[26px] bg-white/95 shadow-[0_24px_64px_rgba(15,23,42,0.22)] print:mx-auto print:my-0 print:max-w-md print:rounded-none print:border-2 print:border-black print:bg-white print:shadow-none"
+            className="glass-panel glass-panel-dense my-auto w-full max-w-md overflow-hidden rounded-3xl shadow-[0_24px_64px_rgba(15,23,42,0.22)] print:mx-auto print:my-0 print:max-w-md print:rounded-none print:border-2 print:border-black print:bg-white print:shadow-none"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Top Action Bar (hidden when printing) */}
             <div className="flex items-center justify-between gap-2 border-b border-slate-200/75 px-5 py-3.5 print:hidden">
               <div className="flex items-center gap-2">
-                <Scissors className="h-4 w-4 text-[#0071E3]" />
+                <Scissors className="h-4 w-4 text-[#007AFF]" />
                 <h2
                   id="claim-stub-title"
                   className="font-display text-sm font-bold text-[#1D1D1F]"
@@ -124,7 +124,7 @@ export default function ClaimStubModal({
             <div className="px-5 py-6 text-[#1D1D1F] sm:px-6 print:px-6 print:py-6 print:text-black">
               {/* Shop Header */}
               <div className="text-center">
-                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-b from-[#0A84FF] to-[#0071E3] text-white shadow-[0_6px_16px_rgba(0,113,227,0.28)] print:border print:border-black print:bg-black print:bg-none print:shadow-none">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white shadow-[0_6px_16px_rgba(0,122,255,0.28)] print:border print:border-black print:bg-black print:bg-none print:shadow-none">
                   <Shirt className="h-6 w-6" />
                 </div>
                 <h3 className="font-display mt-2.5 text-lg font-extrabold tracking-tight text-[#1D1D1F] print:text-black">

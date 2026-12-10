@@ -60,8 +60,8 @@ const VARIANT_META: Record<
   },
   info: {
     icon: Info,
-    iconWrapClass: 'bg-[#0071E3]/12 text-[#0071E3]',
-    ringClass: 'border-sky-200/80',
+    iconWrapClass: 'bg-[#007AFF]/12 text-[#007AFF]',
+    ringClass: 'border-sky-200/80 dark:border-sky-400/25',
   },
 };
 
@@ -154,7 +154,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     : { opacity: 0, y: -8, scale: 0.96 }
                 }
                 transition={SPRING_SNAPPY}
-                className={`glass-panel pointer-events-auto flex items-start gap-3 rounded-2xl p-3.5 ${meta.ringClass}`}
+                className={`glass-panel glass-panel-dense pointer-events-auto flex items-start gap-3 rounded-2xl p-3.5 ${meta.ringClass}`}
               >
                 <div
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${meta.iconWrapClass}`}
@@ -167,7 +167,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     {item.title}
                   </p>
                   {item.description && (
-                    <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600">
+                    <p className="mt-0.5 break-words text-xs leading-relaxed text-[#3A3A3C]">
                       {item.description}
                     </p>
                   )}
@@ -177,7 +177,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   type="button"
                   onClick={() => dismissToast(item.id)}
                   aria-label="Dismiss notification"
-                  className="shrink-0 rounded-lg p-1 text-slate-400 transition hover:bg-slate-200/60 hover:text-slate-700"
+                  className="shrink-0 rounded-lg p-1 text-[#6E6E73] transition hover:bg-slate-200/60 hover:text-[#1D1D1F] active:scale-[0.97]"
                 >
                   <X className="h-4 w-4" />
                 </button>

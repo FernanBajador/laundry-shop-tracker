@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { SPRING_SNAPPY } from '../utils/motion';
+import ThemeSwitcher from './ui/ThemeSwitcher';
 
 interface NavItem {
   label: string;
@@ -124,7 +125,7 @@ export default function Navbar() {
       <header className="sticky top-0 z-40 w-full print:hidden">
         <nav
           aria-label="Primary"
-          className="mx-auto mt-5 flex h-[72px] w-[calc(100%-32px)] max-w-[1600px] items-center justify-between gap-4 rounded-3xl border border-white/60 bg-white/70 px-6 shadow-[0_12px_40px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-xl backdrop-saturate-150 lg:w-[92%] lg:px-8"
+          className="nav-glass mx-auto mt-5 flex h-[72px] w-[calc(100%-32px)] max-w-[1600px] items-center justify-between gap-3 rounded-3xl px-5 lg:w-[92%] lg:gap-4 lg:px-8"
         >
           {/* Left: Brand Logo */}
           <Link
@@ -183,8 +184,10 @@ export default function Navbar() {
             </div>
           </LayoutGroup>
 
-          {/* Right: Desktop User Profile + Logout OR Public Auth CTAs */}
-          <div className="hidden items-center gap-3 md:flex">
+          {/* Right: Desktop 3-Mode Theme Switcher + User Profile/Logout OR Public Auth CTAs */}
+          <div className="hidden items-center gap-2.5 md:flex lg:gap-3">
+            <ThemeSwitcher layoutId="theme-switcher-pill" />
+
             {isLoggedIn ? (
               <>
                 <Link
@@ -303,7 +306,7 @@ export default function Navbar() {
                 prefersReducedMotion ? { opacity: 0 } : { x: '104%', opacity: 0.9 }
               }
               transition={SPRING_SNAPPY}
-              className="fixed inset-y-2.5 right-2.5 z-50 flex w-[min(320px,calc(100vw-20px))] flex-col justify-between overflow-y-auto rounded-3xl border border-white/60 bg-white/80 p-5 shadow-[0_24px_64px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-150 md:hidden print:hidden"
+              className="nav-glass fixed inset-y-2.5 right-2.5 z-50 flex w-[min(320px,calc(100vw-20px))] flex-col justify-between overflow-y-auto rounded-3xl p-5 shadow-[0_24px_64px_rgba(15,23,42,0.22)] md:hidden print:hidden"
             >
               <div className="min-w-0">
                 <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4">
@@ -323,6 +326,18 @@ export default function Navbar() {
                   >
                     <X className="h-4 w-4" />
                   </button>
+                </div>
+
+                {/* Mobile 3-Mode Theme Switcher */}
+                <div className="mt-4">
+                  <span className="mb-1.5 block text-[10.5px] font-semibold uppercase tracking-wider text-[#6E6E73]">
+                    Appearance
+                  </span>
+                  <ThemeSwitcher
+                    layoutId="theme-switcher-pill-mobile"
+                    showLabels
+                    className="w-full"
+                  />
                 </div>
 
                 {isLoggedIn && (

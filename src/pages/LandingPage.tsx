@@ -22,6 +22,7 @@ import {
 import Navbar from '../components/Navbar';
 import InteractiveWasherHero from '../components/landing/InteractiveWasherHero';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../lib/supabase';
 import { FADE_UP_ITEM, STAGGER_CONTAINER } from '../utils/motion';
 
@@ -129,6 +130,7 @@ const FALLBACK_TESTIMONIALS: readonly CustomerTestimonial[] = [
 
 export default function LandingPage() {
   const { user, profile, loading } = useAuth();
+  const { theme } = useTheme();
   const heroSectionRef = useRef<HTMLElement | null>(null);
   const [testimonials, setTestimonials] = useState<
     readonly CustomerTestimonial[]
@@ -216,15 +218,19 @@ export default function LandingPage() {
         ref={heroSectionRef}
         className="relative flex min-h-screen flex-col justify-between overflow-x-clip bg-transparent"
       >
-        {/* Subtle Studio Ambient Glow Behind Right Washer Stage */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(circle at 70% 52%, rgba(99, 102, 241, 0.06), rgba(0, 122, 255, 0.06) 38%, transparent 68%)',
-          }}
-        />
+        {/* Subtle Studio Ambient Glow Behind Right Washer Stage (Glass & Dark only; hidden in Light Mode) */}
+        {theme !== 'light' && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                theme === 'dark'
+                  ? 'radial-gradient(circle at 70% 52%, rgba(10, 132, 255, 0.08), rgba(99, 102, 241, 0.05) 38%, transparent 68%)'
+                  : 'radial-gradient(circle at 70% 52%, rgba(99, 102, 241, 0.06), rgba(0, 122, 255, 0.06) 38%, transparent 68%)',
+            }}
+          />
+        )}
 
         {/* Wide Floating Frosted-Glass Navbar */}
         <Navbar />
@@ -604,7 +610,7 @@ export default function LandingPage() {
       {/* ====================================================================
           CLEAN MINIMAL FOOTER
       ==================================================================== */}
-      <footer className="border-t border-white/60 bg-white/60 backdrop-blur-xl backdrop-saturate-150">
+      <footer className="border-t border-slate-200/75 bg-white/65 backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-[#161B26]/85">
         <div className="mx-auto flex w-[calc(100%-32px)] max-w-[1600px] flex-col items-center justify-between gap-4 py-8 text-center sm:flex-row sm:text-left lg:w-[92%]">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white">

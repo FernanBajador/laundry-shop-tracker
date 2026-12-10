@@ -46,7 +46,7 @@ export default function ConfirmDialog({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/25 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-sm dark:bg-black/65"
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-dialog-title"
@@ -68,7 +68,7 @@ export default function ConfirmDialog({
                 : { opacity: 0, scale: 0.96, y: 8 }
             }
             transition={SPRING_SNAPPY}
-            className="glass-panel w-full max-w-md rounded-[24px] p-6"
+            className="glass-panel glass-panel-dense w-full max-w-md rounded-3xl p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -105,7 +105,7 @@ export default function ConfirmDialog({
                 type="button"
                 disabled={loading}
                 onClick={onCancel}
-                className="inline-flex items-center justify-center rounded-xl border border-slate-200/90 bg-white/90 px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex items-center justify-center rounded-xl border border-slate-200/90 bg-white/90 px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition-all hover:bg-white active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {cancelLabel}
               </button>

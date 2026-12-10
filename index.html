@@ -1,9 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="glass">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>FreshPress Laundry Shop — Pick-Up &amp; Order Tracker</title>
+    <script>
+      (function () {
+        try {
+          var key = 'freshpress-theme';
+          var saved = localStorage.getItem(key);
+          var mode =
+            saved === 'light' || saved === 'dark' || saved === 'glass'
+              ? saved
+              : 'glass';
+          var root = document.documentElement;
+          root.setAttribute('data-theme', mode);
+          if (mode === 'dark') {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -11,7 +30,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#F5F5F7] font-sans text-[#1D1D1F] antialiased selection:bg-[#0071E3]/15 selection:text-[#0071E3]">
+  <body class="font-sans antialiased selection:bg-[#007AFF]/18 selection:text-[#007AFF]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
