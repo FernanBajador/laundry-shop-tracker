@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeft,
@@ -9,7 +10,6 @@ import {
   CheckCircle2,
   Clock,
   FileText,
-  Filter,
   Loader2,
   MapPin,
   Minus,
@@ -24,6 +24,9 @@ import {
   X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import PageTransition from '../components/ui/PageTransition';
+import { CardSkeleton } from '../components/ui/Skeleton';
+import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import type {
@@ -41,6 +44,12 @@ import {
   getTodayLocalISODate,
   roundCurrency,
 } from '../utils/orders';
+import {
+  APPLE_EASE,
+  FADE_UP_ITEM,
+  SPRING_SNAPPY,
+  STAGGER_CONTAINER,
+} from '../utils/motion';
 
 interface CatalogService extends Service {
   categoryName: string;
@@ -102,6 +111,8 @@ function validateQuantityForUnit(
 export default function CustomerBookingPage() {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const prefersReducedMotion = useReducedMotion();
 
   // Catalog state
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
@@ -160,13 +171,17 @@ export default function CustomerBookingPage() {
     ]);
 
     if (categoriesRes.error) {
-      setCatalogError(`Failed to load categories: ${categoriesRes.error.message}`);
+      const msg = `Failed to load categories: ${categoriesRes.error.message}`;
+      setCatalogError(msg);
+      toast.error('Catalog Unavailable', msg);
       setLoadingCatalog(false);
       return;
     }
 
     if (servicesRes.error) {
-      setCatalogError(`Failed to load active services: ${servicesRes.error.message}`);
+      const msg = `Failed to load active services: ${servicesRes.error.message}`;
+      setCatalogError(msg);
+      toast.error('Catalog Unavailable', msg);
       setLoadingCatalog(false);
       return;
     }
@@ -194,7 +209,7 @@ export default function CustomerBookingPage() {
     setCategories(categoriesRes.data ?? []);
     setServices(mappedServices);
     setLoadingCatalog(false);
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     void loadCatalog();
@@ -246,6 +261,7 @@ export default function CustomerBookingPage() {
   // --------------------------------------------------------------------------
   const handleAddToCart = (service: CatalogService) => {
     setSubmitError(null);
+    const alreadyInCart = cartByServiceId.has(service.id);
     setCart((prev) => {
       const existing = prev.find((item) => item.service.id === service.id);
       if (existing) {
@@ -267,10 +283,28 @@ export default function CustomerBookingPage() {
         },
       ];
     });
+
+    if (!alreadyInCart) {
+      toast.info(
+        'Added to Booking Cart',
+        `${service.name} (${formatPHP(service.price_per_unit)} ${UNIT_TYPE_LABELS[service.unit_type].perUnit})`,
+      );
+    }
   };
 
   const handleAdjustQuantity = (serviceId: string, deltaMultiplier: -1 | 1) => {
     setSubmitError(null);
+    const current = cartByServiceId.get(serviceId);
+    let removedServiceName: string | null = null;
+
+    if (current) {
+      const step = getStepForUnit(current.service.unit_type);
+      const nextQty = roundCurrency(current.quantity + step * deltaMultiplier);
+      if (nextQty <= 0) {
+        removedServiceName = current.service.name;
+      }
+    }
+
     setCart((prev) =>
       prev.flatMap((item) => {
         if (item.service.id !== serviceId) return [item];
@@ -288,6 +322,10 @@ export default function CustomerBookingPage() {
         ];
       }),
     );
+
+    if (removedServiceName) {
+      toast.info('Removed from Cart', `${removedServiceName} was removed.`);
+    }
   };
 
   const handleRawQuantityChange = (serviceId: string, rawValue: string) => {
@@ -317,7 +355,6 @@ export default function CustomerBookingPage() {
             rawInput: String(check.value),
           };
         }
-        // Keep rawInput if invalid so validation highlights it, or restore fallback if empty
         if (!item.rawInput.trim()) {
           return {
             ...item,
@@ -331,7 +368,17 @@ export default function CustomerBookingPage() {
 
   const handleRemoveFromCart = (serviceId: string) => {
     setSubmitError(null);
+    const target = cartByServiceId.get(serviceId);
     setCart((prev) => prev.filter((item) => item.service.id !== serviceId));
+    if (target) {
+      toast.info('Removed from Cart', `${target.service.name} was removed.`);
+    }
+  };
+
+  const handleClearCart = () => {
+    setCart([]);
+    setSubmitError(null);
+    toast.info('Cart Cleared', 'All selected services have been removed.');
   };
 
   const handleServiceModeChange = (nextMode: ServiceMode) => {
@@ -349,17 +396,22 @@ export default function CustomerBookingPage() {
   // --------------------------------------------------------------------------
   // Checkout Submission
   // --------------------------------------------------------------------------
+  const failValidation = (message: string) => {
+    setSubmitError(message);
+    toast.error('Check Booking Details', message);
+  };
+
   const handleCheckoutSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitError(null);
 
     if (!user) {
-      setSubmitError('Your session expired. Please sign in again.');
+      failValidation('Your session expired. Please sign in again.');
       return;
     }
 
     if (cart.length === 0) {
-      setSubmitError('Please add at least one laundry service to your Booking Cart.');
+      failValidation('Please add at least one laundry service to your Booking Cart.');
       return;
     }
 
@@ -367,34 +419,34 @@ export default function CustomerBookingPage() {
     for (const item of cart) {
       const check = validateQuantityForUnit(item.rawInput, item.service.unit_type);
       if (!check.valid) {
-        setSubmitError(`"${item.service.name}": ${check.error}`);
+        failValidation(`"${item.service.name}": ${check.error}`);
         return;
       }
     }
 
     if (serviceMode !== 'pickup_delivery' && serviceMode !== 'walk_in') {
-      setSubmitError('Invalid fulfillment mode selected.');
+      failValidation('Invalid fulfillment mode selected.');
       return;
     }
 
     const trimmedAddress = pickupAddress.trim();
     if (serviceMode === 'pickup_delivery' && !trimmedAddress) {
-      setSubmitError('Please enter your pick-up and delivery address.');
+      failValidation('Please enter your pick-up and delivery address.');
       return;
     }
 
     const todayISO = getTodayLocalISODate();
     if (!pickupDate || !/^\d{4}-\d{2}-\d{2}$/.test(pickupDate)) {
-      setSubmitError('Please choose a valid preferred date.');
+      failValidation('Please choose a valid preferred date.');
       return;
     }
     if (pickupDate < todayISO) {
-      setSubmitError('Preferred pick-up/drop-off date cannot be in the past.');
+      failValidation('Preferred pick-up/drop-off date cannot be in the past.');
       return;
     }
 
     if (paymentMethod !== 'cod' && paymentMethod !== 'gcash') {
-      setSubmitError('Please choose either COD or GCash as your payment method.');
+      failValidation('Please choose either COD or GCash as your payment method.');
       return;
     }
 
@@ -419,9 +471,10 @@ export default function CustomerBookingPage() {
 
     if (orderError || !createdOrder) {
       setSubmitting(false);
-      setSubmitError(
-        orderError?.message ?? 'Failed to create your laundry order. Please try again.',
-      );
+      const errMsg =
+        orderError?.message ?? 'Failed to create your laundry order. Please try again.';
+      setSubmitError(errMsg);
+      toast.error('Booking Failed', errMsg);
       return;
     }
 
@@ -441,12 +494,15 @@ export default function CustomerBookingPage() {
       // Clean up orphan parent pending order if line item insertion failed
       await supabase.from('orders').delete().eq('id', createdOrder.id);
       setSubmitting(false);
-      setSubmitError(`Failed to save order items: ${itemsError.message}`);
+      const errMsg = `Failed to save order items: ${itemsError.message}`;
+      setSubmitError(errMsg);
+      toast.error('Booking Failed', errMsg);
       return;
     }
 
     const successMsg = `Order ${createdOrder.tracking_code} placed! Total: ${formatPHP(grandTotal)}.`;
     setSubmitSuccess(successMsg);
+    toast.success('Booking Confirmed!', successMsg);
 
     window.setTimeout(() => {
       navigate('/customer', {
@@ -460,773 +516,870 @@ export default function CustomerBookingPage() {
   const todayISO = getTodayLocalISODate();
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-slate-50 pb-24 lg:pb-12">
+    <div className="min-h-screen overflow-x-clip bg-[#F5F5F7] text-[#1D1D1F] pb-24 lg:pb-14">
       <Navbar />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        {/* Top Breadcrumb & Page Heading */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <Link
-              to="/customer"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 transition hover:text-sky-800"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to My Orders
-            </Link>
-            <div className="mt-2 flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-700">
-                <Sparkles className="h-3.5 w-3.5" />
-                Laundry Service Catalog
-              </span>
-            </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Book Laundry Service
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Combine multiple services in one order, adjust weights or piece counts, and choose
-              door-to-door pick-up or walk-in drop-off.
-            </p>
-          </div>
-        </div>
-
-        {/* Success Feedback Banner */}
-        {submitSuccess && (
-          <div
-            role="status"
-            className="mt-5 flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-sm font-medium text-emerald-800 shadow-xs"
-          >
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-            <span>{submitSuccess} Redirecting to My Orders...</span>
-          </div>
-        )}
-
-        {/* Catalog Error Banner */}
-        {catalogError && (
-          <div
-            role="alert"
-            className="mt-5 flex items-start justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-sm text-rose-800"
-          >
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-              <span>{catalogError}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => void loadCatalog()}
-              className="shrink-0 rounded-lg bg-white px-3 py-1 text-xs font-semibold text-rose-700 shadow-2xs transition hover:bg-rose-100"
-            >
-              Retry
-            </button>
-          </div>
-        )}
-
-        {/* Main 2-Column Layout: Left = Service Catalog (7 cols), Right = Booking Cart & Checkout (5 cols) */}
-        <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* ================================================================
-              LEFT COLUMN: Service Catalog, Search & Category Filters
-          ================================================================ */}
-          <section
-            aria-label="Laundry Services Catalog"
-            className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-7"
-          >
-            {/* Search & Category Dropdown */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search services by name..."
-                  aria-label="Search services by name"
-                  className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-                />
-              </div>
-
-              <div className="relative sm:w-56">
-                <Filter className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <select
-                  value={selectedCategoryId}
-                  onChange={(e) => setSelectedCategoryId(e.target.value)}
-                  aria-label="Filter by category"
-                  className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-8 pl-10 text-sm text-slate-900 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-                >
-                  <option value="">All Categories</option>
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setSelectedCategoryId('');
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                >
-                  <X className="h-4 w-4" />
-                  Reset
-                </button>
-              )}
-            </div>
-
-            {/* Category Quick-Filter Pills (wraps cleanly on 375px with zero overflow) */}
-            {categories.length > 0 && (
-              <div
-                className="mt-3.5 flex flex-wrap items-center gap-2"
-                role="group"
-                aria-label="Category filter pills"
+      <PageTransition>
+        <main className="mx-auto w-[calc(100%-32px)] max-w-[1600px] pt-8 sm:pt-10 lg:w-[92%]">
+          {/* Page Header */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <Link
+                to="/customer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0071E3] transition hover:text-[#005BB5]"
               >
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategoryId('')}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                    selectedCategoryId === ''
-                      ? 'bg-sky-600 text-white shadow-2xs'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  All
-                  <span
-                    className={`rounded-full px-1.5 py-0.2 text-[11px] ${
-                      selectedCategoryId === ''
-                        ? 'bg-white/20 text-white'
-                        : 'bg-white text-slate-600'
-                    }`}
-                  >
-                    {services.length}
-                  </span>
-                </button>
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to My Orders
+              </Link>
 
-                {categories.map((cat) => {
-                  const count = categoryServiceCounts.get(cat.id) ?? 0;
-                  const active = selectedCategoryId === cat.id;
-                  return (
+              <div className="mt-3">
+                <span className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1D1D1F]">
+                  <Sparkles className="h-3.5 w-3.5 text-[#0071E3]" />
+                  New Laundry Booking
+                </span>
+              </div>
+
+              <h1 className="font-display mt-3 text-3xl font-extrabold tracking-[-0.03em] text-[#1D1D1F] sm:text-4xl">
+                Build Your Laundry Order
+              </h1>
+              <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#3A3A3C] sm:text-[15px]">
+                Combine multiple wash, dry-clean, and bulky garment services in one cart with live
+                PHP (₱) totals.
+              </p>
+            </div>
+          </div>
+
+          {/* Success Feedback Banner */}
+          <AnimatePresence>
+            {submitSuccess && (
+              <motion.div
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.24, ease: APPLE_EASE }}
+                role="status"
+                className="glass-panel mt-6 flex items-center gap-3 rounded-2xl border-emerald-200/80 px-4 py-3.5 text-sm font-medium text-emerald-800"
+              >
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600">
+                  <CheckCircle2 className="h-4 w-4" />
+                </div>
+                <span>{submitSuccess} Redirecting to My Orders...</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Catalog Error Banner */}
+          {catalogError && (
+            <div
+              role="alert"
+              className="glass-panel mt-6 flex items-start justify-between gap-3 rounded-2xl border-rose-200/80 px-4 py-3.5 text-sm text-rose-800"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                <span>{catalogError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadCatalog()}
+                className="shrink-0 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {/* Main 2-Column Layout */}
+          <div className="mt-7 grid grid-cols-1 items-start gap-6 lg:grid-cols-12 xl:gap-8">
+            {/* ================================================================
+                LEFT COLUMN: Search, Scrollable Category Pills & Service Cards
+            ================================================================ */}
+            <section
+              aria-label="Laundry Services Catalog"
+              className="min-w-0 lg:col-span-7 xl:col-span-8"
+            >
+              {/* Frosted Search & Category Filter Bar */}
+              <div className="glass-panel rounded-[22px] p-4 sm:p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6E6E73]" />
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search wash, dry-clean, or bulky services..."
+                      aria-label="Search services by name"
+                      className="block w-full rounded-xl border border-slate-200/80 bg-white/85 py-2.5 pr-4 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                    />
+                  </div>
+
+                  {hasActiveFilters && (
                     <button
-                      key={cat.id}
                       type="button"
-                      onClick={() =>
-                        setSelectedCategoryId((prev) => (prev === cat.id ? '' : cat.id))
-                      }
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                        active
-                          ? 'bg-sky-600 text-white shadow-2xs'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      onClick={() => {
+                        setSearchQuery('');
+                        setSelectedCategoryId('');
+                      }}
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/90 px-3.5 py-2.5 text-xs font-semibold text-[#3A3A3C] transition hover:bg-white hover:text-[#1D1D1F]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Reset Filters
+                    </button>
+                  )}
+                </div>
+
+                {/* Horizontal Scrollable Category Filter Pills */}
+                {categories.length > 0 && (
+                  <div
+                    role="group"
+                    aria-label="Category filter pills"
+                    className="mt-3.5 flex items-center gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCategoryId('')}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                        selectedCategoryId === ''
+                          ? 'bg-[#0071E3] text-white shadow-[0_6px_16px_rgba(0,113,227,0.28)]'
+                          : 'glass-pill text-[#3A3A3C] hover:bg-white hover:text-[#1D1D1F]'
                       }`}
                     >
-                      <span className="truncate">{cat.name}</span>
+                      <span>All Services</span>
                       <span
-                        className={`rounded-full px-1.5 py-0.2 text-[11px] ${
-                          active ? 'bg-white/20 text-white' : 'bg-white text-slate-600'
+                        className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] leading-none ${
+                          selectedCategoryId === ''
+                            ? 'bg-white/20 text-white'
+                            : 'bg-slate-200/70 text-[#3A3A3C]'
                         }`}
                       >
-                        {count}
+                        {services.length}
                       </span>
                     </button>
-                  );
-                })}
-              </div>
-            )}
 
-            {/* Catalog Service Cards */}
-            {loadingCatalog ? (
-              <div className="flex flex-col items-center justify-center py-16">
-                <Loader2 className="h-7 w-7 animate-spin text-sky-600" />
-                <p className="mt-2.5 text-sm text-slate-500">
-                  Loading active laundry services...
-                </p>
-              </div>
-            ) : filteredServices.length === 0 ? (
-              <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-12 text-center">
-                <p className="text-sm font-semibold text-slate-700">
-                  {hasActiveFilters
-                    ? 'No active services match your search or category filter.'
-                    : 'No active laundry services are currently available.'}
-                </p>
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setSelectedCategoryId('');
-                    }}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-sky-700"
-                  >
-                    Show All Services
-                  </button>
+                    {categories.map((cat) => {
+                      const count = categoryServiceCounts.get(cat.id) ?? 0;
+                      const active = selectedCategoryId === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() =>
+                            setSelectedCategoryId((prev) => (prev === cat.id ? '' : cat.id))
+                          }
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                            active
+                              ? 'bg-[#0071E3] text-white shadow-[0_6px_16px_rgba(0,113,227,0.28)]'
+                              : 'glass-pill text-[#3A3A3C] hover:bg-white hover:text-[#1D1D1F]'
+                          }`}
+                        >
+                          <span className="whitespace-nowrap">{cat.name}</span>
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] leading-none ${
+                              active
+                                ? 'bg-white/20 text-white'
+                                : 'bg-slate-200/70 text-[#3A3A3C]'
+                            }`}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
-            ) : (
-              <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                {filteredServices.map((service) => {
-                  const inCartItem = cartByServiceId.get(service.id);
-                  const unitMeta = UNIT_TYPE_LABELS[service.unit_type];
 
-                  return (
-                    <article
-                      key={service.id}
-                      className={`flex flex-col justify-between rounded-xl border p-4 transition ${
-                        inCartItem
-                          ? 'border-sky-300 bg-sky-50/40 ring-1 ring-sky-500/15'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
-                      }`}
+              {/* Catalog Service Cards */}
+              {loadingCatalog ? (
+                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <CardSkeleton key={idx} />
+                  ))}
+                </div>
+              ) : filteredServices.length === 0 ? (
+                <div className="glass-panel mt-5 rounded-[22px] px-6 py-14 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3]">
+                    <Search className="h-5 w-5" />
+                  </div>
+                  <p className="font-display mt-3.5 text-base font-bold text-[#1D1D1F]">
+                    {hasActiveFilters
+                      ? 'No services match your filters'
+                      : 'No active laundry services available'}
+                  </p>
+                  <p className="mt-1 text-xs text-[#3A3A3C]">
+                    {hasActiveFilters
+                      ? 'Try another search term or switch back to all categories.'
+                      : 'Please check back soon or contact the shop front desk.'}
+                  </p>
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setSelectedCategoryId('');
+                      }}
+                      className="btn-apple-blue mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
                     >
-                      <div>
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
-                            {service.categoryName}
-                          </span>
-                          {inCartItem && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
-                              <Check className="h-3 w-3" />
-                              In Cart
+                      Show All Services
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <motion.div
+                  key={selectedCategoryId || 'all'}
+                  variants={STAGGER_CONTAINER}
+                  initial="hidden"
+                  animate="visible"
+                  className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:gap-5"
+                >
+                  {filteredServices.map((service) => {
+                    const inCartItem = cartByServiceId.get(service.id);
+                    const unitMeta = UNIT_TYPE_LABELS[service.unit_type];
+
+                    return (
+                      <motion.article
+                        key={service.id}
+                        variants={FADE_UP_ITEM}
+                        whileHover={
+                          prefersReducedMotion ? undefined : { y: -3, transition: SPRING_SNAPPY }
+                        }
+                        className={`glass-panel flex flex-col justify-between rounded-[22px] p-5 transition-all sm:p-6 ${
+                          inCartItem
+                            ? 'ring-2 ring-[#0071E3]/45 shadow-[0_16px_40px_rgba(0,113,227,0.10)]'
+                            : 'hover:shadow-[0_18px_44px_rgba(15,23,42,0.09)]'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center rounded-full bg-slate-900/[0.05] px-2.5 py-1 text-[11px] font-semibold text-[#3A3A3C]">
+                              {service.categoryName}
                             </span>
+
+                            {inCartItem && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#0071E3]/12 px-2.5 py-1 text-[11px] font-semibold text-[#0071E3]">
+                                <Check className="h-3 w-3" />
+                                In Cart
+                              </span>
+                            )}
+                          </div>
+
+                          <h3 className="font-display mt-3 break-words text-base font-bold tracking-tight text-[#1D1D1F] sm:text-[17px]">
+                            {service.name}
+                          </h3>
+
+                          {service.categoryDescription && (
+                            <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#3A3A3C]">
+                              {service.categoryDescription}
+                            </p>
                           )}
                         </div>
 
-                        <h3 className="mt-2.5 break-words text-sm font-bold text-slate-900 sm:text-base">
-                          {service.name}
-                        </h3>
+                        <div className="mt-5 flex flex-wrap items-end justify-between gap-3 border-t border-slate-200/70 pt-4">
+                          <div>
+                            <p className="font-mono text-lg font-bold tracking-tight text-[#1D1D1F]">
+                              {formatPHP(service.price_per_unit)}
+                            </p>
+                            <p className="text-xs font-medium text-[#6E6E73]">
+                              {unitMeta.perUnit}
+                              {service.unit_type === 'kg' ? ' · decimals ok' : ''}
+                            </p>
+                          </div>
 
-                        {service.categoryDescription && (
-                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">
-                            {service.categoryDescription}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-slate-100 pt-3.5">
-                        <div>
-                          <p className="font-mono text-base font-bold text-slate-900">
-                            {formatPHP(service.price_per_unit)}
-                          </p>
-                          <p className="text-xs font-medium text-slate-500">
-                            {unitMeta.perUnit}
-                            {service.unit_type === 'kg' ? ' (decimals ok)' : ''}
-                          </p>
-                        </div>
-
-                        {inCartItem ? (
-                          <div className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-white p-1 shadow-2xs">
+                          {inCartItem ? (
+                            <div className="inline-flex items-center gap-1 rounded-xl border border-[#0071E3]/25 bg-white/95 p-1 shadow-[0_4px_12px_rgba(0,113,227,0.08)]">
+                              <button
+                                type="button"
+                                onClick={() => handleAdjustQuantity(service.id, -1)}
+                                disabled={submitting}
+                                aria-label={`Decrease ${service.name} quantity`}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-[#1D1D1F] transition hover:bg-slate-100 active:scale-95 disabled:opacity-50"
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </button>
+                              <span className="min-w-[3.5rem] text-center font-mono text-xs font-bold text-[#1D1D1F]">
+                                {inCartItem.quantity} {unitMeta.short}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleAdjustQuantity(service.id, 1)}
+                                disabled={submitting}
+                                aria-label={`Increase ${service.name} quantity`}
+                                className="btn-apple-blue flex h-8 w-8 items-center justify-center rounded-lg disabled:opacity-50"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ) : (
                             <button
                               type="button"
-                              onClick={() => handleAdjustQuantity(service.id, -1)}
+                              onClick={() => handleAddToCart(service)}
                               disabled={submitting}
-                              aria-label={`Decrease ${service.name} quantity`}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
-                            >
-                              <Minus className="h-3.5 w-3.5" />
-                            </button>
-                            <span className="min-w-[3.25rem] text-center font-mono text-xs font-bold text-slate-900">
-                              {inCartItem.quantity} {unitMeta.short}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleAdjustQuantity(service.id, 1)}
-                              disabled={submitting}
-                              aria-label={`Increase ${service.name} quantity`}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-600 text-white transition hover:bg-sky-700 disabled:opacity-50"
+                              className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold disabled:opacity-50"
                             >
                               <Plus className="h-3.5 w-3.5" />
+                              Add to Cart
                             </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleAddToCart(service)}
-                            disabled={submitting}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-sky-700 disabled:opacity-50"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                            Add to Cart
-                          </button>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+                          )}
+                        </div>
+                      </motion.article>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </section>
 
-          {/* ================================================================
-              RIGHT COLUMN: Live Booking Cart & Checkout Form
-          ================================================================ */}
-          <aside
-            id="booking-cart"
-            aria-label="Booking Cart and Checkout"
-            className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:sticky lg:top-20 lg:col-span-5"
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-                  <ShoppingBag className="h-5 w-5" />
+            {/* ================================================================
+                RIGHT STICKY COLUMN: Frosted Booking Summary & Checkout
+            ================================================================ */}
+            <aside
+              id="booking-cart"
+              aria-label="Booking Summary and Checkout"
+              className="glass-panel min-w-0 rounded-[24px] p-5 sm:p-6 lg:sticky lg:top-24 lg:col-span-5 xl:col-span-4"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3]">
+                    <ShoppingBag className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-base font-bold tracking-tight text-[#1D1D1F]">
+                      Booking Summary
+                    </h2>
+                    <p className="text-xs text-[#6E6E73]">
+                      {cart.length === 0
+                        ? 'No services selected yet'
+                        : `${cart.length} ${cart.length === 1 ? 'service' : 'services'} in cart`}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">Booking Cart</h2>
-                  <p className="text-xs text-slate-500">
-                    {cart.length === 0
-                      ? 'No services selected yet'
-                      : `${cart.length} ${cart.length === 1 ? 'service' : 'services'} in order`}
+
+                {cart.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleClearCart}
+                    className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                  >
+                    Clear all
+                  </button>
+                )}
+              </div>
+
+              {/* Animated Cart Items List */}
+              {cart.length === 0 ? (
+                <div className="my-5 rounded-2xl border border-dashed border-slate-300/80 bg-white/55 px-4 py-8 text-center">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-200/60 text-[#6E6E73]">
+                    <ShoppingBag className="h-5 w-5" />
+                  </div>
+                  <p className="font-display mt-3 text-sm font-bold text-[#1D1D1F]">
+                    Your booking cart is empty
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#3A3A3C]">
+                    Tap &ldquo;Add to Cart&rdquo; on any service to start building your laundry
+                    order.
                   </p>
                 </div>
-              </div>
+              ) : (
+                <div className="mt-4 space-y-2.5">
+                  <AnimatePresence initial={false}>
+                    {cart.map((item) => {
+                      const unitMeta = UNIT_TYPE_LABELS[item.service.unit_type];
+                      const lineSubtotal = roundCurrency(
+                        item.quantity * item.service.price_per_unit,
+                      );
+                      const qtyValidation = validateQuantityForUnit(
+                        item.rawInput,
+                        item.service.unit_type,
+                      );
+                      const isKg = item.service.unit_type === 'kg';
 
-              {cart.length > 0 && (
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => {
-                    setCart([]);
-                    setSubmitError(null);
-                  }}
-                  className="text-xs font-semibold text-rose-600 transition hover:text-rose-700 disabled:opacity-50"
-                >
-                  Clear all
-                </button>
-              )}
-            </div>
-
-            {/* Cart Items List */}
-            {cart.length === 0 ? (
-              <div className="my-5 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-8 text-center">
-                <ShoppingBag className="mx-auto h-7 w-7 text-slate-400" />
-                <p className="mt-2 text-sm font-medium text-slate-700">
-                  Your laundry cart is empty
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Tap &ldquo;Add to Cart&rdquo; on one or more services from the catalog to start
-                  estimating your order.
-                </p>
-              </div>
-            ) : (
-              <div className="mt-4 space-y-3">
-                {cart.map((item) => {
-                  const unitMeta = UNIT_TYPE_LABELS[item.service.unit_type];
-                  const lineSubtotal = roundCurrency(
-                    item.quantity * item.service.price_per_unit,
-                  );
-                  const qtyValidation = validateQuantityForUnit(
-                    item.rawInput,
-                    item.service.unit_type,
-                  );
-                  const isKg = item.service.unit_type === 'kg';
-
-                  return (
-                    <div
-                      key={item.service.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50/60 p-3"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="break-words text-sm font-semibold text-slate-900">
-                            {item.service.name}
-                          </p>
-                          <p className="text-xs text-slate-500">
-                            {formatPHP(item.service.price_per_unit)} {unitMeta.perUnit}
-                          </p>
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={submitting}
-                          onClick={() => handleRemoveFromCart(item.service.id)}
-                          aria-label={`Remove ${item.service.name} from cart`}
-                          className="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                      return (
+                        <motion.div
+                          key={item.service.id}
+                          layout
+                          initial={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : { opacity: 0, y: 8, scale: 0.98 }
+                          }
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : { opacity: 0, x: -16, scale: 0.96 }
+                          }
+                          transition={SPRING_SNAPPY}
+                          className="rounded-2xl border border-white/90 bg-white/75 p-3.5 shadow-[0_4px_14px_rgba(15,23,42,0.04)]"
                         >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="break-words text-sm font-semibold text-[#1D1D1F]">
+                                {item.service.name}
+                              </p>
+                              <p className="mt-0.5 font-mono text-xs text-[#6E6E73]">
+                                {formatPHP(item.service.price_per_unit)} {unitMeta.perUnit}
+                              </p>
+                            </div>
 
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={submitting}
-                            onClick={() => handleAdjustQuantity(item.service.id, -1)}
-                            aria-label={`Decrease ${item.service.name}`}
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
-                          >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-
-                          <div className="relative">
-                            <input
-                              type="number"
-                              inputMode={isKg ? 'decimal' : 'numeric'}
-                              step={isKg ? '0.1' : '1'}
-                              min={isKg ? '0.1' : '1'}
+                            <button
+                              type="button"
                               disabled={submitting}
-                              value={item.rawInput}
-                              onChange={(e) =>
-                                handleRawQuantityChange(item.service.id, e.target.value)
-                              }
-                              onBlur={() => handleQuantityBlur(item.service.id)}
-                              aria-label={`${item.service.name} quantity in ${unitMeta.short}`}
-                              className={`w-24 rounded-lg border bg-white py-1.5 pr-8 pl-2.5 font-mono text-xs font-semibold text-slate-900 focus:ring-2 focus:outline-none ${
-                                qtyValidation.valid
-                                  ? 'border-slate-300 focus:border-sky-500 focus:ring-sky-500/20'
-                                  : 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
-                              }`}
-                            />
-                            <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[11px] font-medium text-slate-500">
-                              {unitMeta.short}
-                            </span>
+                              onClick={() => handleRemoveFromCart(item.service.id)}
+                              aria-label={`Remove ${item.service.name} from cart`}
+                              className="shrink-0 rounded-lg p-1.5 text-[#6E6E73] transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
                           </div>
 
-                          <button
-                            type="button"
-                            disabled={submitting}
-                            onClick={() => handleAdjustQuantity(item.service.id, 1)}
-                            aria-label={`Increase ${item.service.name}`}
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={submitting}
+                                onClick={() => handleAdjustQuantity(item.service.id, -1)}
+                                aria-label={`Decrease ${item.service.name}`}
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-[#1D1D1F] shadow-2xs transition hover:bg-slate-50 active:scale-95 disabled:opacity-50"
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </button>
 
-                        <p className="font-mono text-sm font-bold text-slate-900">
-                          {formatPHP(lineSubtotal)}
-                        </p>
+                              <div className="relative">
+                                <input
+                                  type="number"
+                                  inputMode={isKg ? 'decimal' : 'numeric'}
+                                  step={isKg ? '0.1' : '1'}
+                                  min={isKg ? '0.1' : '1'}
+                                  disabled={submitting}
+                                  value={item.rawInput}
+                                  onChange={(e) =>
+                                    handleRawQuantityChange(item.service.id, e.target.value)
+                                  }
+                                  onBlur={() => handleQuantityBlur(item.service.id)}
+                                  aria-label={`${item.service.name} quantity in ${unitMeta.short}`}
+                                  className={`w-24 rounded-lg border bg-white py-1.5 pr-8 pl-2.5 font-mono text-xs font-semibold text-[#1D1D1F] transition focus:ring-2 focus:outline-none ${
+                                    qtyValidation.valid
+                                      ? 'border-slate-200/90 focus:border-[#0071E3] focus:ring-[#0071E3]/25'
+                                      : 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                                  }`}
+                                />
+                                <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[11px] font-medium text-[#6E6E73]">
+                                  {unitMeta.short}
+                                </span>
+                              </div>
+
+                              <button
+                                type="button"
+                                disabled={submitting}
+                                onClick={() => handleAdjustQuantity(item.service.id, 1)}
+                                aria-label={`Increase ${item.service.name}`}
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-[#1D1D1F] shadow-2xs transition hover:bg-slate-50 active:scale-95 disabled:opacity-50"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+
+                            <p className="font-mono text-sm font-bold text-[#1D1D1F]">
+                              {formatPHP(lineSubtotal)}
+                            </p>
+                          </div>
+
+                          {!qtyValidation.valid && qtyValidation.error && (
+                            <p className="mt-1.5 text-[11px] font-medium text-rose-600">
+                              {qtyValidation.error}
+                            </p>
+                          )}
+                        </motion.div>
+                      );
+                    })}
+                  </AnimatePresence>
+                </div>
+              )}
+
+              {/* Checkout Form */}
+              <form
+                onSubmit={(e) => void handleCheckoutSubmit(e)}
+                noValidate
+                className="mt-5 space-y-4 border-t border-slate-200/70 pt-5"
+              >
+                <h3 className="font-display text-sm font-bold tracking-tight text-[#1D1D1F]">
+                  Fulfillment &amp; Checkout
+                </h3>
+
+                {submitError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-rose-200/90 bg-rose-50/90 px-3.5 py-2.5 text-xs leading-relaxed text-rose-700"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
+
+                {/* Segmented Toggle: Pick-Up & Delivery vs Walk-In Drop-Off */}
+                <fieldset>
+                  <legend className="block text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]">
+                    Fulfillment Type <span className="text-rose-500">*</span>
+                  </legend>
+                  <div className="mt-2 grid grid-cols-2 gap-1 rounded-2xl border border-slate-200/70 bg-slate-200/55 p-1">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => handleServiceModeChange('pickup_delivery')}
+                      aria-pressed={serviceMode === 'pickup_delivery'}
+                      className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2.5 text-[11px] font-semibold transition-all sm:gap-1.5 sm:px-2.5 sm:text-xs ${
+                        serviceMode === 'pickup_delivery'
+                          ? 'bg-white text-[#0071E3] shadow-[0_4px_12px_rgba(15,23,42,0.08)]'
+                          : 'text-[#3A3A3C] hover:text-[#1D1D1F]'
+                      }`}
+                    >
+                      <Truck className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">Pick-Up &amp; Delivery</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => handleServiceModeChange('walk_in')}
+                      aria-pressed={serviceMode === 'walk_in'}
+                      className={`flex min-w-0 items-center justify-center gap-1 rounded-xl px-1.5 py-2.5 text-[11px] font-semibold transition-all sm:gap-1.5 sm:px-2.5 sm:text-xs ${
+                        serviceMode === 'walk_in'
+                          ? 'bg-white text-[#0071E3] shadow-[0_4px_12px_rgba(15,23,42,0.08)]'
+                          : 'text-[#3A3A3C] hover:text-[#1D1D1F]'
+                      }`}
+                    >
+                      <Store className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">Walk-In Drop-Off</span>
+                    </button>
+                  </div>
+                </fieldset>
+
+                {/* Smoothly Animated Address & Schedule Details */}
+                <AnimatePresence mode="wait" initial={false}>
+                  {serviceMode === 'pickup_delivery' ? (
+                    <motion.div
+                      key="pickup-fields"
+                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                      transition={{ duration: 0.2, ease: APPLE_EASE }}
+                      className="space-y-3.5"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label
+                            htmlFor="booking-pickup-address"
+                            className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
+                          >
+                            <MapPin className="h-3.5 w-3.5 text-[#0071E3]" />
+                            Pick-Up Address <span className="text-rose-500">*</span>
+                          </label>
+                          {profile?.default_address?.trim() ? (
+                            pickupAddress.trim() !== profile.default_address.trim() && (
+                              <button
+                                type="button"
+                                disabled={submitting}
+                                onClick={() => {
+                                  setPickupAddress(profile.default_address ?? '');
+                                  hasEditedAddressRef.current = false;
+                                }}
+                                className="text-xs font-semibold text-[#0071E3] transition hover:text-[#005BB5]"
+                              >
+                                Use saved default
+                              </button>
+                            )
+                          ) : (
+                            <Link
+                              to="/profile"
+                              state={{ from: '/customer/book' }}
+                              className="text-xs font-semibold text-[#0071E3] transition hover:text-[#005BB5]"
+                            >
+                              Set Default Address &rarr;
+                            </Link>
+                          )}
+                        </div>
+                        <textarea
+                          id="booking-pickup-address"
+                          rows={2}
+                          required
+                          disabled={submitting}
+                          value={pickupAddress}
+                          onChange={(e) => {
+                            hasEditedAddressRef.current = true;
+                            setPickupAddress(e.target.value);
+                          }}
+                          placeholder="House/Unit No., Street, Barangay, City, Landmark"
+                          className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3.5 py-2.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                        />
                       </div>
 
-                      {!qtyValidation.valid && qtyValidation.error && (
-                        <p className="mt-1.5 text-[11px] font-medium text-rose-600">
-                          {qtyValidation.error}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
+                      {/* Pick-Up Date & Preferred Time */}
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor="booking-pickup-date"
+                            className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
+                          >
+                            <Calendar className="h-3.5 w-3.5 text-[#0071E3]" />
+                            Pick-Up Date <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            id="booking-pickup-date"
+                            type="date"
+                            required
+                            min={todayISO}
+                            disabled={submitting}
+                            value={pickupDate}
+                            onChange={(e) => setPickupDate(e.target.value)}
+                            className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-sm text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                          />
+                        </div>
 
-                {/* Live Grand Total Summary */}
-                <div className="flex items-center justify-between rounded-xl bg-slate-900 px-4 py-3 text-white">
-                  <div>
-                    <span className="block text-xs font-medium text-slate-300">
-                      Estimated Grand Total
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      {cart.length} {cart.length === 1 ? 'line item' : 'line items'}
-                    </span>
-                  </div>
-                  <span className="font-mono text-lg font-bold text-white">
-                    {formatPHP(grandTotal)}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Checkout Form */}
-            <form
-              onSubmit={(e) => void handleCheckoutSubmit(e)}
-              noValidate
-              className="mt-5 space-y-4 border-t border-slate-200 pt-5"
-            >
-              <h3 className="text-sm font-bold tracking-tight text-slate-900">
-                Fulfillment &amp; Checkout Details
-              </h3>
-
-              {submitError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-700"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                  <span>{submitError}</span>
-                </div>
-              )}
-
-              {/* Fulfillment Type: pickup_delivery vs walk_in */}
-              <fieldset>
-                <legend className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Fulfillment Type <span className="text-rose-500">*</span>
-                </legend>
-                <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => handleServiceModeChange('pickup_delivery')}
-                    aria-pressed={serviceMode === 'pickup_delivery'}
-                    className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
-                      serviceMode === 'pickup_delivery'
-                        ? 'border-sky-500 bg-sky-50/70 ring-2 ring-sky-500/20'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <Truck
-                      className={`mt-0.5 h-4 w-4 shrink-0 ${
-                        serviceMode === 'pickup_delivery' ? 'text-sky-600' : 'text-slate-400'
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <span className="block text-xs font-bold text-slate-900">
-                        Pick-Up &amp; Delivery
-                      </span>
-                      <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">
-                        Rider collects &amp; delivers to you
-                      </span>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => handleServiceModeChange('walk_in')}
-                    aria-pressed={serviceMode === 'walk_in'}
-                    className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
-                      serviceMode === 'walk_in'
-                        ? 'border-sky-500 bg-sky-50/70 ring-2 ring-sky-500/20'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <Store
-                      className={`mt-0.5 h-4 w-4 shrink-0 ${
-                        serviceMode === 'walk_in' ? 'text-sky-600' : 'text-slate-400'
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <span className="block text-xs font-bold text-slate-900">
-                        Walk-In Drop-Off
-                      </span>
-                      <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">
-                        Drop off at shop front desk
-                      </span>
-                    </div>
-                  </button>
-                </div>
-              </fieldset>
-
-              {/* Pick-Up Address (when service_mode === 'pickup_delivery') */}
-              {serviceMode === 'pickup_delivery' ? (
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label
-                      htmlFor="booking-pickup-address"
-                      className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600"
+                        <div>
+                          <label
+                            htmlFor="booking-preferred-time"
+                            className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
+                          >
+                            <Clock className="h-3.5 w-3.5 text-[#0071E3]" />
+                            Preferred Time
+                          </label>
+                          <input
+                            id="booking-preferred-time"
+                            type="time"
+                            disabled={submitting}
+                            value={preferredTime}
+                            onChange={(e) => setPreferredTime(e.target.value)}
+                            className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-sm text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="walkin-fields"
+                      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                      transition={{ duration: 0.2, ease: APPLE_EASE }}
+                      className="space-y-3.5"
                     >
-                      <MapPin className="h-3.5 w-3.5 text-sky-600" />
-                      Pick-Up Address <span className="text-rose-500">*</span>
-                    </label>
-                    {profile?.default_address?.trim() ? (
-                      pickupAddress.trim() !== profile.default_address.trim() && (
-                        <button
-                          type="button"
-                          disabled={submitting}
-                          onClick={() => {
-                            setPickupAddress(profile.default_address ?? '');
-                            hasEditedAddressRef.current = false;
-                          }}
-                          className="text-xs font-semibold text-sky-600 transition hover:text-sky-700"
-                        >
-                          Use saved default
-                        </button>
-                      )
-                    ) : (
-                      <Link
-                        to="/profile"
-                        state={{ from: '/customer/book' }}
-                        className="text-xs font-semibold text-sky-600 transition hover:text-sky-700"
+                      <div className="flex items-start gap-2.5 rounded-2xl border border-[#0071E3]/15 bg-[#0071E3]/[0.06] px-3.5 py-3 text-xs leading-relaxed text-[#3A3A3C]">
+                        <Store className="mt-0.5 h-4 w-4 shrink-0 text-[#0071E3]" />
+                        <span>
+                          Drop off your garments directly at the{' '}
+                          <strong className="font-semibold text-[#1D1D1F]">
+                            FreshPress Shop Front Desk
+                          </strong>{' '}
+                          on your scheduled date. No pick-up address needed.
+                        </span>
+                      </div>
+
+                      {/* Drop-Off Date & Preferred Time */}
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor="booking-pickup-date"
+                            className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
+                          >
+                            <Calendar className="h-3.5 w-3.5 text-[#0071E3]" />
+                            Drop-Off Date <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            id="booking-pickup-date"
+                            type="date"
+                            required
+                            min={todayISO}
+                            disabled={submitting}
+                            value={pickupDate}
+                            onChange={(e) => setPickupDate(e.target.value)}
+                            className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-sm text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="booking-preferred-time"
+                            className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
+                          >
+                            <Clock className="h-3.5 w-3.5 text-[#0071E3]" />
+                            Preferred Time
+                          </label>
+                          <input
+                            id="booking-preferred-time"
+                            type="time"
+                            disabled={submitting}
+                            value={preferredTime}
+                            onChange={(e) => setPreferredTime(e.target.value)}
+                            className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-sm text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Payment Method Pill Selector: ONLY COD & GCash */}
+                <fieldset>
+                  <legend className="block text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]">
+                    Payment Method <span className="text-rose-500">*</span>
+                  </legend>
+                  <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => setPaymentMethod('cod')}
+                      aria-pressed={paymentMethod === 'cod'}
+                      className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-3 text-left transition-all ${
+                        paymentMethod === 'cod'
+                          ? 'border-[#0071E3] bg-[#0071E3]/[0.08] ring-2 ring-[#0071E3]/20'
+                          : 'border-slate-200/85 bg-white/80 hover:bg-white'
+                      }`}
+                    >
+                      <div
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                          paymentMethod === 'cod'
+                            ? 'bg-[#0071E3] text-white'
+                            : 'bg-slate-100 text-[#6E6E73]'
+                        }`}
                       >
-                        Edit Default Address &rarr;
-                      </Link>
-                    )}
+                        <Banknote className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-xs font-bold text-[#1D1D1F]">
+                          Cash on Delivery
+                        </span>
+                        <span className="block truncate text-[11px] text-[#6E6E73]">
+                          COD settlement
+                        </span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => setPaymentMethod('gcash')}
+                      aria-pressed={paymentMethod === 'gcash'}
+                      className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-3 text-left transition-all ${
+                        paymentMethod === 'gcash'
+                          ? 'border-[#0071E3] bg-[#0071E3]/[0.08] ring-2 ring-[#0071E3]/20'
+                          : 'border-slate-200/85 bg-white/80 hover:bg-white'
+                      }`}
+                    >
+                      <div
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                          paymentMethod === 'gcash'
+                            ? 'bg-[#0071E3] text-white'
+                            : 'bg-slate-100 text-[#6E6E73]'
+                        }`}
+                      >
+                        <Smartphone className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-xs font-bold text-[#1D1D1F]">GCash</span>
+                        <span className="block truncate text-[11px] text-[#6E6E73]">
+                          Digital e-wallet
+                        </span>
+                      </div>
+                    </button>
                   </div>
+                </fieldset>
+
+                {/* Special Garment Care Notes (Optional) */}
+                <div>
+                  <label
+                    htmlFor="booking-care-notes"
+                    className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
+                  >
+                    <FileText className="h-3.5 w-3.5 text-[#0071E3]" />
+                    Care Notes{' '}
+                    <span className="font-normal normal-case text-[#6E6E73]">(optional)</span>
+                  </label>
                   <textarea
-                    id="booking-pickup-address"
+                    id="booking-care-notes"
                     rows={2}
-                    required
+                    maxLength={500}
                     disabled={submitting}
-                    value={pickupAddress}
-                    onChange={(e) => {
-                      hasEditedAddressRef.current = true;
-                      setPickupAddress(e.target.value);
-                    }}
-                    placeholder="House/Unit No., Street, Barangay, City, Landmark"
-                    className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-                  />
-                </div>
-              ) : (
-                <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-600">
-                  <Store className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-                  <span>
-                    Bring your laundry to the{' '}
-                    <strong className="font-semibold text-slate-800">
-                      FreshPress Shop Front Desk
-                    </strong>{' '}
-                    on your selected date. No rider pick-up address needed.
-                  </span>
-                </div>
-              )}
-
-              {/* Preferred Date & Time */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="booking-pickup-date"
-                    className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600"
-                  >
-                    <Calendar className="h-3.5 w-3.5 text-sky-600" />
-                    {serviceMode === 'pickup_delivery' ? 'Pick-Up Date' : 'Drop-Off Date'}{' '}
-                    <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    id="booking-pickup-date"
-                    type="date"
-                    required
-                    min={todayISO}
-                    disabled={submitting}
-                    value={pickupDate}
-                    onChange={(e) => setPickupDate(e.target.value)}
-                    className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
+                    value={careNotes}
+                    onChange={(e) => setCareNotes(e.target.value)}
+                    placeholder="e.g., Separate white shirts, low-heat dry, delicate fabric..."
+                    className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3.5 py-2.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
                   />
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="booking-preferred-time"
-                    className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600"
-                  >
-                    <Clock className="h-3.5 w-3.5 text-sky-600" />
-                    Preferred Time
-                  </label>
-                  <input
-                    id="booking-preferred-time"
-                    type="time"
-                    disabled={submitting}
-                    value={preferredTime}
-                    onChange={(e) => setPreferredTime(e.target.value)}
-                    className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Payment Method: cod vs gcash */}
-              <fieldset>
-                <legend className="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Payment Method <span className="text-rose-500">*</span>
-                </legend>
-                <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => setPaymentMethod('cod')}
-                    aria-pressed={paymentMethod === 'cod'}
-                    className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition ${
-                      paymentMethod === 'cod'
-                        ? 'border-sky-500 bg-sky-50/70 ring-2 ring-sky-500/20'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <Banknote
-                      className={`h-4 w-4 shrink-0 ${
-                        paymentMethod === 'cod' ? 'text-sky-600' : 'text-slate-400'
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <span className="block text-xs font-bold text-slate-900">COD</span>
-                      <span className="block text-[11px] text-slate-500">
-                        Pay cash upon settlement
+                {/* Live Grand Total Row */}
+                <div className="rounded-2xl border border-white/90 bg-white/80 px-4 py-3.5 shadow-[0_4px_14px_rgba(15,23,42,0.04)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <span className="block text-xs font-semibold text-[#3A3A3C]">
+                        Estimated Grand Total
+                      </span>
+                      <span className="text-[11px] text-[#6E6E73]">
+                        {cart.length} {cart.length === 1 ? 'line item' : 'line items'}
                       </span>
                     </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => setPaymentMethod('gcash')}
-                    aria-pressed={paymentMethod === 'gcash'}
-                    className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition ${
-                      paymentMethod === 'gcash'
-                        ? 'border-sky-500 bg-sky-50/70 ring-2 ring-sky-500/20'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <Smartphone
-                      className={`h-4 w-4 shrink-0 ${
-                        paymentMethod === 'gcash' ? 'text-sky-600' : 'text-slate-400'
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <span className="block text-xs font-bold text-slate-900">GCash</span>
-                      <span className="block text-[11px] text-slate-500">
-                        E-wallet digital payment
-                      </span>
-                    </div>
-                  </button>
+                    <span className="font-mono text-xl font-extrabold tracking-tight text-[#1D1D1F]">
+                      {formatPHP(grandTotal)}
+                    </span>
+                  </div>
                 </div>
-              </fieldset>
 
-              {/* Special Garment Care Notes (Optional) */}
-              <div>
-                <label
-                  htmlFor="booking-care-notes"
-                  className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600"
+                {/* Confirm Booking CTA */}
+                <button
+                  type="submit"
+                  disabled={submitting || Boolean(submitSuccess) || cart.length === 0}
+                  className="btn-apple-blue flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <FileText className="h-3.5 w-3.5 text-sky-600" />
-                  Special Garment Care Notes{' '}
-                  <span className="font-normal normal-case text-slate-400">(optional)</span>
-                </label>
-                <textarea
-                  id="booking-care-notes"
-                  rows={2}
-                  maxLength={500}
-                  disabled={submitting}
-                  value={careNotes}
-                  onChange={(e) => setCareNotes(e.target.value)}
-                  placeholder="e.g., Separate white shirts, low-heat dry, delicate silk blouse..."
-                  className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting || Boolean(submitSuccess) || cart.length === 0}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Submitting Laundry Order...
-                  </>
-                ) : (
-                  <>
-                    Confirm &amp; Place Order &middot; {formatPHP(grandTotal)}
-                  </>
-                )}
-              </button>
-            </form>
-          </aside>
-        </div>
-      </main>
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>Confirming Booking...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Confirm Booking</span>
+                      {cart.length > 0 && (
+                        <span className="font-mono text-xs opacity-95">
+                          &middot; {formatPHP(grandTotal)}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </button>
+              </form>
+            </aside>
+          </div>
+        </main>
+      </PageTransition>
 
       {/* Mobile Sticky Bottom Cart Jump Bar (375px convenience, hidden on lg+) */}
-      {cart.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur lg:hidden">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-500">
-                {cart.length} {cart.length === 1 ? 'service' : 'services'} selected
-              </p>
-              <p className="truncate font-mono text-base font-bold text-slate-900">
-                {formatPHP(grandTotal)}
-              </p>
+      <AnimatePresence>
+        {cart.length > 0 && (
+          <motion.div
+            initial={prefersReducedMotion ? { opacity: 0 } : { y: 40, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { y: 40, opacity: 0 }}
+            transition={SPRING_SNAPPY}
+            className="fixed inset-x-3 bottom-3 z-30 lg:hidden"
+          >
+            <div className="glass-panel flex items-center justify-between gap-3 rounded-2xl px-4 py-3 shadow-[0_14px_36px_rgba(15,23,42,0.14)]">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-[#6E6E73]">
+                  {cart.length} {cart.length === 1 ? 'service' : 'services'} selected
+                </p>
+                <p className="truncate font-mono text-base font-extrabold text-[#1D1D1F]">
+                  {formatPHP(grandTotal)}
+                </p>
+              </div>
+              <a
+                href="#booking-cart"
+                className="btn-apple-blue inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
+              >
+                <ShoppingBag className="h-4 w-4" />
+                Review &amp; Checkout
+              </a>
             </div>
-            <a
-              href="#booking-cart"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-sky-700"
-            >
-              <ShoppingBag className="h-4 w-4" />
-              Review &amp; Checkout
-            </a>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

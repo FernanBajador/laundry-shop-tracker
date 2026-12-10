@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
   Calendar,
@@ -26,6 +27,9 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import EditOrderModal, {
   type EditOrderValues,
 } from '../components/customer/EditOrderModal';
+import PageTransition from '../components/ui/PageTransition';
+import { CardSkeleton, StatSkeleton } from '../components/ui/Skeleton';
+import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import {
@@ -45,6 +49,12 @@ import {
   formatShortDate,
   formatTime24To12,
 } from '../utils/orders';
+import {
+  APPLE_EASE,
+  FADE_UP_ITEM,
+  SPRING_SNAPPY,
+  STAGGER_CONTAINER,
+} from '../utils/motion';
 
 interface OrderLineItemSummary {
   id: string;
@@ -73,6 +83,8 @@ export default function CustomerDashboard() {
   const { profile } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const prefersReducedMotion = useReducedMotion();
 
   // Orders state
   const [orders, setOrders] = useState<CustomerOrderWithItems[]>([]);
@@ -93,7 +105,7 @@ export default function CustomerDashboard() {
     useState<CustomerOrderWithItems | null>(null);
   const [cancellingLoading, setCancellingLoading] = useState(false);
 
-  // Pick up redirect confirmation toast from /customer/book
+  // Pick up redirect confirmation banner from /customer/book
   useEffect(() => {
     const state = location.state as LocationBookingState | null;
     if (state?.orderBookedMessage) {
@@ -144,10 +156,12 @@ export default function CustomerDashboard() {
       .order('created_at', { ascending: false });
 
     if (error) {
+      const msg = `Failed to load your laundry orders: ${error.message}`;
       setFeedback({
         type: 'error',
-        message: `Failed to load your laundry orders: ${error.message}`,
+        message: msg,
       });
+      toast.error('Unable to Load Orders', error.message);
       setLoadingOrders(false);
       return;
     }
@@ -201,7 +215,7 @@ export default function CustomerDashboard() {
 
     setOrders(mapped);
     setLoadingOrders(false);
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     void fetchOrders();
@@ -269,25 +283,25 @@ export default function CustomerDashboard() {
 
     if (error) {
       setEditModalError(error.message);
+      toast.error('Update Failed', error.message);
       return;
     }
 
     if (!data || data.length === 0) {
+      const code = editingOrder.tracking_code;
+      const msg = `Order ${code} is no longer pending and can no longer be edited.`;
       setEditingOrder(null);
-      setFeedback({
-        type: 'error',
-        message: `Order ${editingOrder.tracking_code} is no longer pending and can no longer be edited.`,
-      });
+      setFeedback({ type: 'error', message: msg });
+      toast.error('Order Locked', msg);
       await fetchOrders();
       return;
     }
 
     const code = editingOrder.tracking_code;
+    const successMsg = `Updated schedule and details for order ${code}.`;
     setEditingOrder(null);
-    setFeedback({
-      type: 'success',
-      message: `Updated schedule and details for order ${code}.`,
-    });
+    setFeedback({ type: 'success', message: successMsg });
+    toast.success('Order Updated', successMsg);
     await fetchOrders();
   };
 
@@ -310,419 +324,266 @@ export default function CustomerDashboard() {
     setCancellingOrder(null);
 
     if (error) {
-      setFeedback({
-        type: 'error',
-        message: `Could not cancel order ${target.tracking_code}: ${error.message}`,
-      });
+      const msg = `Could not cancel order ${target.tracking_code}: ${error.message}`;
+      setFeedback({ type: 'error', message: msg });
+      toast.error('Cancellation Failed', error.message);
       return;
     }
 
     if (!data || data.length === 0) {
-      setFeedback({
-        type: 'error',
-        message: `Order ${target.tracking_code} is already being processed and can no longer be cancelled.`,
-      });
+      const msg = `Order ${target.tracking_code} is already being processed and can no longer be cancelled.`;
+      setFeedback({ type: 'error', message: msg });
+      toast.error('Cannot Cancel Order', msg);
       await fetchOrders();
       return;
     }
 
-    setFeedback({
-      type: 'success',
-      message: `Order ${target.tracking_code} has been cancelled.`,
-    });
+    const successMsg = `Order ${target.tracking_code} has been cancelled.`;
+    setFeedback({ type: 'success', message: successMsg });
+    toast.success('Order Cancelled', successMsg);
     await fetchOrders();
   };
 
   const hasActiveFilters = Boolean(searchCode.trim() || statusFilter);
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-slate-50">
+    <div className="min-h-screen overflow-x-clip bg-[#F5F5F7] text-[#1D1D1F] pb-16">
       <Navbar />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        {/* Page Header & Actions */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-700">
-              <PackageSearch className="h-3.5 w-3.5" />
-              Customer Dashboard
-            </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              My Laundry Orders
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Welcome back,{' '}
-              <span className="font-semibold text-slate-800">
-                {profile?.full_name ?? 'Customer'}
+      <PageTransition>
+        <main className="mx-auto w-[calc(100%-32px)] max-w-[1600px] pt-8 sm:pt-10 lg:w-[92%]">
+          {/* Page Header & Actions */}
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <span className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1D1D1F]">
+                <PackageSearch className="h-3.5 w-3.5 text-[#0071E3]" />
+                Customer Portal
               </span>
-              . Track your active loads or manage pending pick-up bookings.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => void fetchOrders()}
-              disabled={loadingOrders}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {loadingOrders ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <RefreshCw className="h-4 w-4" />
-              )}
-              Refresh
-            </button>
-
-            <Link
-              to="/customer/book"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-sky-700"
-            >
-              <Plus className="h-4 w-4" />
-              Book Laundry
-            </Link>
-          </div>
-        </div>
-
-        {/* Dismissible Feedback Banner */}
-        {feedback && (
-          <div
-            role={feedback.type === 'error' ? 'alert' : 'status'}
-            className={`mt-5 flex items-start justify-between gap-3 rounded-2xl border px-4 py-3.5 text-sm shadow-xs ${
-              feedback.type === 'error'
-                ? 'border-rose-200 bg-rose-50 text-rose-800'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-            }`}
-          >
-            <div className="flex items-start gap-2.5">
-              {feedback.type === 'error' ? (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-              ) : (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-              )}
-              <span className="leading-relaxed">{feedback.message}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              aria-label="Dismiss alert"
-              className="rounded-lg p-1 opacity-70 transition hover:bg-black/5 hover:opacity-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-
-        {/* Quick Summary KPI Cards */}
-        <section
-          aria-label="Order Summary"
-          className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4"
-        >
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-            <p className="text-xs font-medium text-slate-500">Total Orders</p>
-            <p className="mt-1 font-mono text-2xl font-bold text-slate-900">
-              {summaryStats.total}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-            <p className="text-xs font-medium text-amber-700">Pending</p>
-            <p className="mt-1 font-mono text-2xl font-bold text-amber-700">
-              {summaryStats.pending}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-            <p className="text-xs font-medium text-sky-700">In Progress</p>
-            <p className="mt-1 font-mono text-2xl font-bold text-sky-700">
-              {summaryStats.active}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-            <p className="text-xs font-medium text-emerald-700">Completed</p>
-            <p className="mt-1 font-mono text-2xl font-bold text-emerald-700">
-              {summaryStats.completed}
-            </p>
-          </div>
-        </section>
-
-        {/* Orders List Card */}
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-          {/* Search & Status Filter Bar */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={searchCode}
-                onChange={(e) => setSearchCode(e.target.value)}
-                placeholder="Search by order code (e.g., LND-...)..."
-                aria-label="Search orders by order code"
-                className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-              />
+              <h1 className="font-display mt-3 text-3xl font-extrabold tracking-[-0.03em] text-[#1D1D1F] sm:text-4xl">
+                My Laundry Orders
+              </h1>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#3A3A3C] sm:text-[15px]">
+                Welcome back,{' '}
+                <span className="font-semibold text-[#1D1D1F]">
+                  {profile?.full_name ?? 'Customer'}
+                </span>
+                . Track your live laundry loads or manage upcoming pick-ups.
+              </p>
             </div>
 
-            <div className="relative sm:w-60">
-              <Filter className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <select
-                value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value as OrderStatus | '')
-                }
-                aria-label="Filter orders by status"
-                className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-8 pl-10 text-sm text-slate-900 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-              >
-                <option value="">All Statuses</option>
-                {ORDER_STATUSES.map((st) => (
-                  <option key={st} value={st}>
-                    {ORDER_STATUS_META[st].label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {hasActiveFilters && (
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => {
-                  setSearchCode('');
-                  setStatusFilter('');
-                }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                onClick={() => void fetchOrders()}
+                disabled={loadingOrders}
+                className="glass-pill inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <X className="h-4 w-4" />
-                Reset
+                {loadingOrders ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
+                ) : (
+                  <RefreshCw className="h-4 w-4 text-[#0071E3]" />
+                )}
+                Refresh
               </button>
-            )}
-          </div>
 
-          {/* Orders Content */}
-          {loadingOrders ? (
-            <div className="flex flex-col items-center justify-center py-16">
-              <Loader2 className="h-7 w-7 animate-spin text-sky-600" />
-              <p className="mt-2.5 text-sm text-slate-500">
-                Loading your laundry orders...
-              </p>
-            </div>
-          ) : orders.length === 0 ? (
-            <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-12 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-600">
-                <Shirt className="h-6 w-6" />
-              </div>
-              <h2 className="mt-3 text-base font-bold text-slate-900">
-                No laundry orders yet
-              </h2>
-              <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-500">
-                Browse our service catalog to schedule your first door-to-door laundry pick-up or
-                walk-in drop-off.
-              </p>
               <Link
                 to="/customer/book"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-sky-700"
+                className="btn-apple-blue inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-semibold"
               >
-                <ShoppingBag className="h-4 w-4" />
-                Book Your First Laundry Order
+                <Plus className="h-4 w-4" />
+                Book Laundry
               </Link>
             </div>
-          ) : filteredOrders.length === 0 ? (
-            <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-10 text-center">
-              <p className="text-sm font-semibold text-slate-700">
-                No orders match your search or status filter.
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Try clearing your filters or entering another order code.
-              </p>
-            </div>
-          ) : (
-            <>
-              {/* Desktop Table (xl / 1280px+ clean tabular layout, zero overflow) */}
-              <div className="mt-5 hidden overflow-hidden rounded-xl border border-slate-200 xl:block">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    <tr>
-                      <th scope="col" className="px-4 py-3.5">
-                        Order Code
-                      </th>
-                      <th scope="col" className="px-4 py-3.5">
-                        Status
-                      </th>
-                      <th scope="col" className="px-4 py-3.5">
-                        Fulfillment
-                      </th>
-                      <th scope="col" className="px-4 py-3.5">
-                        Items
-                      </th>
-                      <th scope="col" className="px-4 py-3.5">
-                        Date &amp; Schedule
-                      </th>
-                      <th scope="col" className="px-4 py-3.5">
-                        Payment
-                      </th>
-                      <th scope="col" className="px-4 py-3.5 text-right">
-                        Total (₱)
-                      </th>
-                      <th scope="col" className="px-4 py-3.5 text-right">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
-                    {filteredOrders.map((order) => {
-                      const statusMeta = ORDER_STATUS_META[order.status];
-                      const paymentMeta = PAYMENT_STATUS_META[order.payment_status];
-                      const decodedNotes = decodeSpecialInstructions(
-                        order.special_instructions,
-                      );
-                      const isPendingEditable =
-                        order.status === 'pending' &&
-                        order.payment_status === 'unpaid';
+          </div>
 
-                      return (
-                        <tr
-                          key={order.id}
-                          onClick={() => navigate(`/orders/${order.id}`)}
-                          className="cursor-pointer align-top transition hover:bg-sky-50/40"
-                        >
-                          <td className="px-4 py-4">
-                            <Link
-                              to={`/orders/${order.id}`}
-                              onClick={(e) => e.stopPropagation()}
-                              className="inline-block rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-bold text-slate-900 transition hover:bg-sky-100 hover:text-sky-800"
-                            >
-                              {order.tracking_code}
-                            </Link>
-                            <p className="mt-1 text-[11px] text-slate-500">
-                              Placed {formatShortDate(order.created_at)}
-                            </p>
-                          </td>
+          {/* Dismissible Feedback Banner */}
+          <AnimatePresence>
+            {feedback && (
+              <motion.div
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: APPLE_EASE }}
+                role={feedback.type === 'error' ? 'alert' : 'status'}
+                className={`glass-panel mt-6 flex items-start justify-between gap-3 rounded-2xl px-4 py-3.5 text-sm ${
+                  feedback.type === 'error'
+                    ? 'border-rose-200/85 text-rose-800'
+                    : 'border-emerald-200/85 text-emerald-800'
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  {feedback.type === 'error' ? (
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                  ) : (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                  )}
+                  <span className="leading-relaxed">{feedback.message}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFeedback(null)}
+                  aria-label="Dismiss alert"
+                  className="rounded-lg p-1 opacity-70 transition hover:bg-black/5 hover:opacity-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-                          <td className="px-4 py-4">
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}
-                            >
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
-                              />
-                              {statusMeta.label}
-                            </span>
-                          </td>
+          {/* Quick Summary KPI Cards */}
+          <section
+            aria-label="Order Summary"
+            className="mt-7 grid grid-cols-2 gap-3.5 sm:grid-cols-4 sm:gap-5"
+          >
+            {loadingOrders ? (
+              <>
+                <StatSkeleton />
+                <StatSkeleton />
+                <StatSkeleton />
+                <StatSkeleton />
+              </>
+            ) : (
+              <>
+                <div className="glass-panel rounded-[20px] p-4 sm:p-5">
+                  <p className="text-xs font-semibold text-[#6E6E73]">Total Orders</p>
+                  <p className="mt-2 font-mono text-2xl font-extrabold tracking-tight text-[#1D1D1F] sm:text-3xl">
+                    {summaryStats.total}
+                  </p>
+                </div>
+                <div className="glass-panel rounded-[20px] p-4 sm:p-5">
+                  <p className="text-xs font-semibold text-amber-700">Pending</p>
+                  <p className="mt-2 font-mono text-2xl font-extrabold tracking-tight text-amber-700 sm:text-3xl">
+                    {summaryStats.pending}
+                  </p>
+                </div>
+                <div className="glass-panel rounded-[20px] p-4 sm:p-5">
+                  <p className="text-xs font-semibold text-[#0071E3]">In Progress</p>
+                  <p className="mt-2 font-mono text-2xl font-extrabold tracking-tight text-[#0071E3] sm:text-3xl">
+                    {summaryStats.active}
+                  </p>
+                </div>
+                <div className="glass-panel rounded-[20px] p-4 sm:p-5">
+                  <p className="text-xs font-semibold text-emerald-700">Completed</p>
+                  <p className="mt-2 font-mono text-2xl font-extrabold tracking-tight text-emerald-700 sm:text-3xl">
+                    {summaryStats.completed}
+                  </p>
+                </div>
+              </>
+            )}
+          </section>
 
-                          <td className="max-w-[220px] px-4 py-4">
-                            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                              {order.service_mode === 'pickup_delivery' ? (
-                                <Truck className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-                              ) : (
-                                <Store className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                              )}
-                              <span>{SERVICE_MODE_LABELS[order.service_mode]}</span>
-                            </div>
-                            {order.service_mode === 'pickup_delivery' &&
-                              order.pickup_address && (
-                                <p
-                                  className="mt-1 line-clamp-2 break-words text-xs text-slate-500"
-                                  title={order.pickup_address}
-                                >
-                                  {order.pickup_address}
-                                </p>
-                              )}
-                            {decodedNotes.careNotes && (
-                              <p
-                                className="mt-1 line-clamp-1 break-words text-[11px] italic text-slate-500"
-                                title={decodedNotes.careNotes}
-                              >
-                                Note: {decodedNotes.careNotes}
-                              </p>
-                            )}
-                          </td>
-
-                          <td className="max-w-[220px] px-4 py-4">
-                            <span className="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
-                              {order.items.length}{' '}
-                              {order.items.length === 1 ? 'item' : 'items'}
-                            </span>
-                            {order.items.length > 0 && (
-                              <ul className="mt-1.5 space-y-0.5 text-xs text-slate-600">
-                                {order.items.map((item) => (
-                                  <li key={item.id} className="truncate">
-                                    {item.serviceName} &times; {item.quantity}{' '}
-                                    {item.unitType
-                                      ? UNIT_TYPE_LABELS[item.unitType].short
-                                      : ''}
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                          </td>
-
-                          <td className="px-4 py-4 whitespace-nowrap">
-                            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                              <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                              {formatShortDate(order.pickup_date)}
-                            </div>
-                            {decodedNotes.preferredTime && (
-                              <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
-                                <Clock className="h-3.5 w-3.5 text-slate-400" />
-                                {formatTime24To12(decodedNotes.preferredTime)}
-                              </div>
-                            )}
-                          </td>
-
-                          <td className="px-4 py-4">
-                            <span
-                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${paymentMeta.badgeClass}`}
-                            >
-                              {paymentMeta.label}
-                            </span>
-                            <p className="mt-1 text-xs text-slate-500">
-                              {PAYMENT_METHOD_LABELS[order.payment_method]}
-                            </p>
-                          </td>
-
-                          <td className="px-4 py-4 text-right font-mono text-sm font-bold text-slate-900 whitespace-nowrap">
-                            {formatPHP(order.total_amount)}
-                          </td>
-
-                          <td
-                            className="px-4 py-4 text-right whitespace-nowrap"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <div className="inline-flex items-center justify-end gap-1.5">
-                              <Link
-                                to={`/orders/${order.id}`}
-                                className="inline-flex items-center gap-1 rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100"
-                              >
-                                <Navigation className="h-3.5 w-3.5" />
-                                Track Order
-                              </Link>
-                              {isPendingEditable && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => openEditModal(order)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                                  >
-                                    <Pencil className="h-3.5 w-3.5" />
-                                    Edit
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setCancellingOrder(order)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
-                                  >
-                                    <XCircle className="h-3.5 w-3.5" />
-                                    Cancel
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+          {/* Compact Frosted-Glass Search & Status Filter Toolbar */}
+          <section
+            aria-label="Filter Orders"
+            className="glass-panel mt-6 rounded-[20px] p-3.5 sm:p-4"
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6E6E73]" />
+                <input
+                  type="search"
+                  value={searchCode}
+                  onChange={(e) => setSearchCode(e.target.value)}
+                  placeholder="Search by order code (e.g., LND-...)..."
+                  aria-label="Search orders by order code"
+                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-4 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                />
               </div>
 
-              {/* Mobile & Tablet Order Cards (< xl, optimized for 375px with zero horizontal overflow) */}
-              <div className="mt-4 space-y-3.5 xl:hidden">
+              <div className="relative sm:w-64">
+                <Filter className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6E6E73]" />
+                <select
+                  value={statusFilter}
+                  onChange={(e) =>
+                    setStatusFilter(e.target.value as OrderStatus | '')
+                  }
+                  aria-label="Filter orders by status"
+                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-8 pl-10 text-sm font-medium text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/25 focus:outline-none"
+                >
+                  <option value="">All Statuses</option>
+                  {ORDER_STATUSES.map((st) => (
+                    <option key={st} value={st}>
+                      {ORDER_STATUS_META[st].label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchCode('');
+                    setStatusFilter('');
+                  }}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200/85 bg-white/90 px-3.5 py-2.5 text-xs font-semibold text-[#3A3A3C] transition hover:bg-white hover:text-[#1D1D1F]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Reset
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* Orders Content Grid */}
+          <section aria-label="Orders List" className="mt-6">
+            {loadingOrders ? (
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <CardSkeleton key={idx} />
+                ))}
+              </div>
+            ) : orders.length === 0 ? (
+              <div className="glass-panel rounded-[26px] px-6 py-16 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3] ring-1 ring-[#0071E3]/20">
+                  <Shirt className="h-7 w-7" />
+                </div>
+                <h2 className="font-display mt-4 text-xl font-bold tracking-tight text-[#1D1D1F]">
+                  No laundry orders yet
+                </h2>
+                <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#3A3A3C]">
+                  Browse our service catalog to schedule your first door-to-door laundry pick-up or
+                  walk-in drop-off with real-time stage tracking.
+                </p>
+                <Link
+                  to="/customer/book"
+                  className="btn-apple-blue mt-6 inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold"
+                >
+                  <ShoppingBag className="h-4 w-4" />
+                  Book Your First Laundry Order
+                </Link>
+              </div>
+            ) : filteredOrders.length === 0 ? (
+              <div className="glass-panel rounded-[24px] px-6 py-14 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-200/70 text-[#6E6E73]">
+                  <Search className="h-5 w-5" />
+                </div>
+                <p className="font-display mt-3.5 text-base font-bold text-[#1D1D1F]">
+                  No orders match your search or status filter
+                </p>
+                <p className="mt-1 text-xs text-[#3A3A3C]">
+                  Try clearing your filters or searching with another tracking code.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchCode('');
+                    setStatusFilter('');
+                  }}
+                  className="btn-apple-blue mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
+                >
+                  Clear Filters
+                </button>
+              </div>
+            ) : (
+              <motion.div
+                key={statusFilter || 'all'}
+                variants={STAGGER_CONTAINER}
+                initial="hidden"
+                animate="visible"
+                className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
+              >
                 {filteredOrders.map((order) => {
                   const statusMeta = ORDER_STATUS_META[order.status];
                   const paymentMeta = PAYMENT_STATUS_META[order.payment_status];
@@ -734,113 +595,147 @@ export default function CustomerDashboard() {
                     order.payment_status === 'unpaid';
 
                   return (
-                    <article
+                    <motion.article
                       key={order.id}
+                      variants={FADE_UP_ITEM}
+                      whileHover={
+                        prefersReducedMotion
+                          ? undefined
+                          : { y: -3, transition: SPRING_SNAPPY }
+                      }
                       onClick={() => navigate(`/orders/${order.id}`)}
-                      className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 p-4 transition hover:border-sky-300 hover:bg-sky-50/30"
+                      className="glass-panel group flex cursor-pointer flex-col justify-between rounded-[24px] p-5 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)] sm:p-6"
                     >
-                      {/* Card Top Row: Order Code + Status Badge */}
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="rounded-lg bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold text-white">
-                          {order.tracking_code}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
-                          />
-                          {statusMeta.label}
-                        </span>
-                      </div>
-
-                      {/* Fulfillment, Payment, Date & Item Count Grid */}
-                      <div className="mt-3 grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
-                        <div className="flex items-center gap-1.5 text-slate-700">
-                          {order.service_mode === 'pickup_delivery' ? (
-                            <Truck className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-                          ) : (
-                            <Store className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                          )}
-                          <span className="font-semibold">
-                            {SERVICE_MODE_LABELS[order.service_mode]}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 text-slate-600">
-                          <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                          <span>
-                            Schedule: {formatShortDate(order.pickup_date)}
-                            {decodedNotes.preferredTime
-                              ? ` · ${formatTime24To12(decodedNotes.preferredTime)}`
-                              : ''}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${paymentMeta.badgeClass}`}
+                      <div>
+                        {/* Card Top Row: Tracking Code + Status Pill */}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Link
+                            to={`/orders/${order.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center rounded-xl border border-slate-200/80 bg-white/95 px-3 py-1 font-mono text-xs font-bold tracking-tight text-[#1D1D1F] shadow-2xs transition group-hover:border-[#0071E3]/35 group-hover:text-[#0071E3]"
                           >
-                            {paymentMeta.label}
-                          </span>
-                          <span className="text-slate-500">
-                            &middot; {PAYMENT_METHOD_LABELS[order.payment_method]}
+                            {order.tracking_code}
+                          </Link>
+
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
+                            />
+                            {statusMeta.label}
                           </span>
                         </div>
 
-                        <div className="text-slate-500">
-                          Placed {formatShortDate(order.created_at)} &middot;{' '}
-                          <span className="font-semibold text-slate-700">
-                            {order.items.length}{' '}
-                            {order.items.length === 1 ? 'item' : 'items'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Address & Notes */}
-                      {order.service_mode === 'pickup_delivery' &&
-                        order.pickup_address && (
-                          <div className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-white px-3 py-2 text-xs text-slate-600">
-                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600" />
-                            <span className="break-words">{order.pickup_address}</span>
+                        {/* Fulfillment & Schedule Metadata */}
+                        <div className="mt-4 grid grid-cols-1 gap-2 text-xs text-[#3A3A3C] sm:grid-cols-2">
+                          <div className="flex items-center gap-1.5 font-semibold text-[#1D1D1F]">
+                            {order.service_mode === 'pickup_delivery' ? (
+                              <Truck className="h-3.5 w-3.5 shrink-0 text-[#0071E3]" />
+                            ) : (
+                              <Store className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                            )}
+                            <span className="truncate">
+                              {SERVICE_MODE_LABELS[order.service_mode]}
+                            </span>
                           </div>
+
+                          <div className="flex items-center gap-1.5 text-[#3A3A3C]">
+                            <Calendar className="h-3.5 w-3.5 shrink-0 text-[#6E6E73]" />
+                            <span className="truncate">
+                              {formatShortDate(order.pickup_date)}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${paymentMeta.badgeClass}`}
+                            >
+                              {paymentMeta.label}
+                            </span>
+                            <span className="truncate text-[#6E6E73]">
+                              {PAYMENT_METHOD_LABELS[order.payment_method]}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 text-[#6E6E73]">
+                            {decodedNotes.preferredTime ? (
+                              <>
+                                <Clock className="h-3.5 w-3.5 shrink-0 text-[#6E6E73]" />
+                                <span>{formatTime24To12(decodedNotes.preferredTime)}</span>
+                              </>
+                            ) : (
+                              <span>Placed {formatShortDate(order.created_at)}</span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Address Snippet */}
+                        {order.service_mode === 'pickup_delivery' &&
+                          order.pickup_address && (
+                            <div className="mt-3 flex items-start gap-2 rounded-xl border border-slate-200/70 bg-white/75 px-3 py-2 text-xs text-[#3A3A3C]">
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0071E3]" />
+                              <span className="line-clamp-2 break-words">
+                                {order.pickup_address}
+                              </span>
+                            </div>
+                          )}
+
+                        {/* Care Notes */}
+                        {decodedNotes.careNotes && (
+                          <p className="mt-2.5 line-clamp-1 break-words text-xs italic text-[#6E6E73]">
+                            Note: {decodedNotes.careNotes}
+                          </p>
                         )}
 
-                      {decodedNotes.careNotes && (
-                        <p className="mt-2 break-words text-xs italic text-slate-500">
-                          Care notes: {decodedNotes.careNotes}
-                        </p>
-                      )}
-
-                      {/* Order Line Items Breakdown */}
-                      {order.items.length > 0 && (
-                        <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200/80 bg-white px-3 py-1.5 text-xs">
-                          {order.items.map((item) => (
-                            <li
-                              key={item.id}
-                              className="flex items-center justify-between gap-2 py-1"
-                            >
-                              <span className="min-w-0 truncate font-medium text-slate-700">
-                                {item.serviceName} &times; {item.quantity}{' '}
-                                {item.unitType
-                                  ? UNIT_TYPE_LABELS[item.unitType].short
-                                  : ''}
+                        {/* Item Count & Service Preview */}
+                        {order.items.length > 0 && (
+                          <div className="mt-3.5 rounded-2xl border border-slate-200/70 bg-white/70 px-3.5 py-2.5">
+                            <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]">
+                              <span>Services</span>
+                              <span className="rounded-full bg-[#0071E3]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#0071E3]">
+                                {order.items.length}{' '}
+                                {order.items.length === 1 ? 'item' : 'items'}
                               </span>
-                              <span className="shrink-0 font-mono font-semibold text-slate-900">
-                                {formatPHP(item.subtotal)}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                            </div>
+                            <ul className="divide-y divide-slate-200/55 text-xs">
+                              {order.items.slice(0, 3).map((item) => (
+                                <li
+                                  key={item.id}
+                                  className="flex items-center justify-between gap-2 py-1.5"
+                                >
+                                  <span className="min-w-0 truncate font-medium text-[#1D1D1F]">
+                                    {item.serviceName}{' '}
+                                    <span className="text-[#6E6E73]">
+                                      &times; {item.quantity}{' '}
+                                      {item.unitType
+                                        ? UNIT_TYPE_LABELS[item.unitType].short
+                                        : ''}
+                                    </span>
+                                  </span>
+                                  <span className="shrink-0 font-mono font-semibold text-[#1D1D1F]">
+                                    {formatPHP(item.subtotal)}
+                                  </span>
+                                </li>
+                              ))}
+                              {order.items.length > 3 && (
+                                <li className="pt-1.5 text-[11px] font-medium text-[#0071E3]">
+                                  +{order.items.length - 3} more{' '}
+                                  {order.items.length - 3 === 1 ? 'service' : 'services'}
+                                </li>
+                              )}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
 
-                      {/* Bottom Total + Pending Actions */}
-                      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-3">
+                      {/* Footer: Total + Action Buttons */}
+                      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-4">
                         <div>
-                          <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                            Order Total
+                          <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]">
+                            Total
                           </span>
-                          <span className="font-mono text-base font-bold text-slate-900">
+                          <span className="font-mono text-lg font-extrabold tracking-tight text-[#1D1D1F]">
                             {formatPHP(order.total_amount)}
                           </span>
                         </div>
@@ -851,25 +746,26 @@ export default function CustomerDashboard() {
                         >
                           <Link
                             to={`/orders/${order.id}`}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-sky-700"
+                            className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
                           >
                             <Navigation className="h-3.5 w-3.5" />
-                            Track Order
+                            View Tracker
                           </Link>
+
                           {isPendingEditable && (
                             <>
                               <button
                                 type="button"
                                 onClick={() => openEditModal(order)}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                                className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-2 text-xs font-semibold text-[#1D1D1F] shadow-2xs transition hover:bg-white"
                               >
-                                <Pencil className="h-3.5 w-3.5" />
+                                <Pencil className="h-3.5 w-3.5 text-[#0071E3]" />
                                 Edit
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setCancellingOrder(order)}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
+                                className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white/95 px-3 py-2 text-xs font-semibold text-rose-600 shadow-2xs transition hover:bg-rose-50"
                               >
                                 <XCircle className="h-3.5 w-3.5" />
                                 Cancel
@@ -878,14 +774,14 @@ export default function CustomerDashboard() {
                           )}
                         </div>
                       </div>
-                    </article>
+                    </motion.article>
                   );
                 })}
-              </div>
-            </>
-          )}
-        </section>
-      </main>
+              </motion.div>
+            )}
+          </section>
+        </main>
+      </PageTransition>
 
       {/* Edit Pending Order Modal */}
       <EditOrderModal

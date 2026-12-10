@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -13,7 +15,9 @@ import {
   Shirt,
   User,
 } from 'lucide-react';
+import PageTransition from '../components/ui/PageTransition';
 import { useAuth } from '../context/AuthContext';
+import { APPLE_EASE } from '../utils/motion';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -29,6 +33,7 @@ export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   if (!authLoading && user && profile) {
     return <Navigate to={profile.role === 'admin' ? '/admin' : '/customer'} replace />;
@@ -89,25 +94,54 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-sky-50 via-white to-slate-100 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mx-auto w-full max-w-lg">
-        <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-600 text-white shadow-md">
-            <Shirt className="h-6 w-6" />
-          </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
-            Create Your FreshPress Account
-          </h1>
-          <p className="mt-1.5 text-sm text-slate-600">
-            Register once to book door-to-door laundry pick-ups and follow live wash updates.
-          </p>
+    <div className="relative flex min-h-screen flex-col justify-center overflow-x-clip bg-[#F5F5F7] px-4 py-10 text-[#1D1D1F] sm:px-6 lg:px-8">
+      {/* Subtle Studio Radial Blue Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 34%, rgba(0, 113, 227, 0.12), rgba(10, 132, 255, 0.04) 42%, transparent 72%)',
+        }}
+      />
+
+      <PageTransition className="relative z-10 mx-auto w-full max-w-[440px]">
+        <div className="mb-5 flex justify-center">
+          <Link
+            to="/"
+            className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#3A3A3C] transition hover:bg-white hover:text-[#1D1D1F]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 text-[#0071E3]" />
+            Back to Home
+          </Link>
         </div>
 
-        <div className="mt-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <motion.div
+          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 14, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.42, ease: APPLE_EASE }}
+          className="glass-panel w-full max-w-[440px] rounded-[24px] p-6 sm:p-8"
+        >
+          <div className="text-center">
+            <Link
+              to="/"
+              className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-b from-[#1B8DFF] to-[#0066E3] text-white shadow-[0_8px_20px_rgba(0,113,227,0.30),inset_0_1px_0_rgba(255,255,255,0.35)] transition hover:brightness-105"
+              aria-label="FreshPress Home"
+            >
+              <Shirt className="h-6 w-6" />
+            </Link>
+            <h1 className="font-display mt-4 text-2xl font-extrabold tracking-[-0.03em] text-[#1D1D1F]">
+              Create Your Account
+            </h1>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#3A3A3C]">
+              Register once to book pick-ups and follow live laundry updates.
+            </p>
+          </div>
+
           {errorMessage && (
             <div
               role="alert"
-              className="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-200/90 bg-rose-50/90 px-3.5 py-3 text-sm text-rose-700"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{errorMessage}</span>
@@ -117,14 +151,14 @@ export default function RegisterPage() {
           {successMessage && (
             <div
               role="status"
-              className="mb-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800"
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-emerald-200/90 bg-emerald-50/90 px-3.5 py-3 text-sm text-emerald-800"
             >
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
               <div>
                 <p>{successMessage}</p>
                 <Link
                   to="/login"
-                  className="mt-2 inline-block font-semibold text-emerald-900 underline"
+                  className="mt-2 inline-block font-semibold text-[#0071E3] hover:underline"
                 >
                   Go to Sign In
                 </Link>
@@ -132,16 +166,16 @@ export default function RegisterPage() {
             </div>
           )}
 
-          <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">
+          <form onSubmit={(e) => void handleSubmit(e)} noValidate className="mt-6 space-y-3.5">
             <div>
               <label
                 htmlFor="register-full-name"
-                className="block text-sm font-medium text-slate-700"
+                className="block text-xs font-semibold uppercase tracking-wider text-[#3A3A3C]"
               >
                 Full name <span className="text-rose-500">*</span>
               </label>
               <div className="relative mt-1.5">
-                <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <User className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6E6E73]" />
                 <input
                   id="register-full-name"
                   type="text"
@@ -150,86 +184,86 @@ export default function RegisterPage() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Juan Dela Cruz"
-                  className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
+                  className="block w-full rounded-xl border border-slate-200/90 bg-white/90 py-2.5 pr-3.5 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="register-email"
-                  className="block text-sm font-medium text-slate-700"
-                >
-                  Email address <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative mt-1.5">
-                  <Mail className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    id="register-email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-                  />
-                </div>
+            <div>
+              <label
+                htmlFor="register-email"
+                className="block text-xs font-semibold uppercase tracking-wider text-[#3A3A3C]"
+              >
+                Email address <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative mt-1.5">
+                <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6E6E73]" />
+                <input
+                  id="register-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="block w-full rounded-xl border border-slate-200/90 bg-white/90 py-2.5 pr-3.5 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                />
               </div>
+            </div>
 
-              <div>
-                <label
-                  htmlFor="register-phone"
-                  className="block text-sm font-medium text-slate-700"
-                >
-                  Mobile number
-                </label>
-                <div className="relative mt-1.5">
-                  <Phone className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    id="register-phone"
-                    type="tel"
-                    autoComplete="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="0917 123 4567"
-                    className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-                  />
-                </div>
+            <div>
+              <label
+                htmlFor="register-phone"
+                className="block text-xs font-semibold uppercase tracking-wider text-[#3A3A3C]"
+              >
+                Mobile number{' '}
+                <span className="font-normal normal-case text-[#6E6E73]">(optional)</span>
+              </label>
+              <div className="relative mt-1.5">
+                <Phone className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6E6E73]" />
+                <input
+                  id="register-phone"
+                  type="tel"
+                  autoComplete="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="0917 123 4567"
+                  className="block w-full rounded-xl border border-slate-200/90 bg-white/90 py-2.5 pr-3.5 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                />
               </div>
             </div>
 
             <div>
               <label
                 htmlFor="register-address"
-                className="block text-sm font-medium text-slate-700"
+                className="block text-xs font-semibold uppercase tracking-wider text-[#3A3A3C]"
               >
-                Default pick-up &amp; delivery address
+                Default pick-up address{' '}
+                <span className="font-normal normal-case text-[#6E6E73]">(optional)</span>
               </label>
               <div className="relative mt-1.5">
-                <MapPin className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-slate-400" />
+                <MapPin className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-[#6E6E73]" />
                 <textarea
                   id="register-address"
                   rows={2}
                   value={defaultAddress}
                   onChange={(e) => setDefaultAddress(e.target.value)}
                   placeholder="Unit / Street, Barangay, City"
-                  className="block w-full resize-none rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
+                  className="block w-full resize-none rounded-xl border border-slate-200/90 bg-white/90 py-2.5 pr-3.5 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="register-password"
-                  className="block text-sm font-medium text-slate-700"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#3A3A3C]"
                 >
                   Password <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative mt-1.5">
-                  <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6E6E73]" />
                   <input
                     id="register-password"
                     type={showPassword ? 'text' : 'password'}
@@ -237,19 +271,19 @@ export default function RegisterPage() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Min. 6 characters"
-                    className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-10 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
+                    placeholder="Min. 6 chars"
+                    className="block w-full rounded-xl border border-slate-200/90 bg-white/90 py-2.5 pr-9 pl-9 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-slate-600"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1 text-[#6E6E73] transition hover:bg-slate-100 hover:text-[#1D1D1F]"
                   >
                     {showPassword ? (
-                      <EyeOff className="h-4 w-4" />
+                      <EyeOff className="h-3.5 w-3.5" />
                     ) : (
-                      <Eye className="h-4 w-4" />
+                      <Eye className="h-3.5 w-3.5" />
                     )}
                   </button>
                 </div>
@@ -258,12 +292,12 @@ export default function RegisterPage() {
               <div>
                 <label
                   htmlFor="register-confirm-password"
-                  className="block text-sm font-medium text-slate-700"
+                  className="block text-xs font-semibold uppercase tracking-wider text-[#3A3A3C]"
                 >
-                  Confirm password <span className="text-rose-500">*</span>
+                  Confirm <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative mt-1.5">
-                  <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Lock className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6E6E73]" />
                   <input
                     id="register-confirm-password"
                     type={showPassword ? 'text' : 'password'}
@@ -271,8 +305,8 @@ export default function RegisterPage() {
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Re-enter password"
-                    className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
+                    placeholder="Re-enter"
+                    className="block w-full rounded-xl border border-slate-200/90 bg-white/90 py-2.5 pr-3 pl-9 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
                   />
                 </div>
               </div>
@@ -281,7 +315,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={submitting || authLoading}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-sky-700 focus:ring-2 focus:ring-sky-500/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn-apple-blue mt-2 flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold focus:ring-2 focus:ring-[#0071E3]/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? (
                 <>
@@ -294,17 +328,17 @@ export default function RegisterPage() {
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-slate-600">
+          <p className="mt-6 text-center text-sm text-[#3A3A3C]">
             Already have an account?{' '}
             <Link
               to="/login"
-              className="font-semibold text-sky-600 transition hover:text-sky-700 hover:underline"
+              className="font-semibold text-[#0071E3] transition hover:text-[#005BB5] hover:underline"
             >
               Sign in
             </Link>
           </p>
-        </div>
-      </div>
+        </motion.div>
+      </PageTransition>
     </div>
   );
 }
