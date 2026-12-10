@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Loader2, MessageSquareText, Star } from 'lucide-react';
+import { ArrowUpRight, MessageSquareText, Star } from 'lucide-react';
 import { formatDateTime } from '../../utils/orders';
 import { RATING_LABELS, StarRatingDisplay } from '../orders/StarRating';
+import { CardSkeleton } from '../ui/Skeleton';
 
 export interface RecentCustomerReview {
   id: string;
@@ -31,35 +32,37 @@ export default function RecentReviewsSection({
   return (
     <section
       aria-label="Recent Customer Reviews"
-      className="mt-6 min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
+      className="glass-panel mt-6 min-w-0 rounded-[24px] p-5 sm:p-6"
     >
       {/* Header + Shop Rating Summary */}
-      <div className="flex flex-col gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-500">
-            <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+      <div className="flex flex-col gap-4 border-b border-slate-200/70 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500/12 text-amber-500">
+            <Star className="h-5 w-5 fill-amber-400 text-amber-500" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="font-display text-base font-bold tracking-tight text-[#1D1D1F]">
               Recent Customer Reviews
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-[#6E6E73]">
               Latest verified feedback from completed laundry orders
             </p>
           </div>
         </div>
 
         {/* Average Star Rating & Total Review Count Summary */}
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200/70 bg-amber-50/60 px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200/70 bg-amber-50/70 px-3.5 py-2.5">
           <div className="flex items-center gap-2">
             <StarRatingDisplay
               rating={hasReviews ? averageRating : 0}
               size="md"
             />
-            <span className="font-mono text-base font-extrabold text-slate-900">
+            <span className="font-mono text-base font-extrabold text-[#1D1D1F]">
               {hasReviews ? averageRating.toFixed(2) : '—'}
             </span>
-            <span className="text-xs font-medium text-slate-500">/ 5</span>
+            <span className="font-mono text-xs font-medium text-[#6E6E73]">
+              / 5
+            </span>
           </div>
 
           <span
@@ -67,7 +70,7 @@ export default function RecentReviewsSection({
             className="hidden h-4 w-px bg-amber-200 sm:inline-block"
           />
 
-          <span className="inline-flex items-center rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-amber-800 ring-1 ring-inset ring-amber-300/60">
+          <span className="inline-flex items-center rounded-full bg-white/90 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-800 ring-1 ring-inset ring-amber-300/70">
             {totalReviewCount}{' '}
             {totalReviewCount === 1 ? 'review' : 'reviews'}
           </span>
@@ -76,16 +79,19 @@ export default function RecentReviewsSection({
 
       {/* Body */}
       {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
+        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <CardSkeleton className="rounded-[20px]" />
+          <CardSkeleton className="rounded-[20px]" />
         </div>
       ) : reviews.length === 0 ? (
-        <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-12 text-center">
-          <MessageSquareText className="mx-auto h-8 w-8 text-slate-400" />
-          <p className="mt-2 text-sm font-semibold text-slate-700">
+        <div className="mt-5 rounded-[20px] border border-dashed border-slate-300/80 bg-white/55 px-4 py-12 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-200/70 text-[#6E6E73]">
+            <MessageSquareText className="h-5 w-5" />
+          </div>
+          <p className="font-display mt-3 text-sm font-bold text-[#1D1D1F]">
             No customer reviews yet.
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-[#6E6E73]">
             Customer ratings and comments will appear here once completed orders
             are reviewed.
           </p>
@@ -98,14 +104,14 @@ export default function RecentReviewsSection({
             return (
               <article
                 key={review.id}
-                className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200/90 bg-slate-50/40 p-4 transition hover:border-slate-300 hover:bg-white"
+                className="flex min-w-0 flex-col justify-between rounded-[20px] border border-slate-200/75 bg-white/75 p-4 transition hover:border-slate-300/85 hover:bg-white sm:p-5"
               >
                 <div className="min-w-0">
                   {/* Top Row: Order Code & Star Rating */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link
                       to={`/orders/${review.order_id}`}
-                      className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-white transition hover:bg-indigo-700"
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs transition hover:border-[#0071E3]/35 hover:text-[#0071E3]"
                     >
                       {review.trackingCode}
                       <ArrowUpRight className="h-3 w-3" />
@@ -113,7 +119,7 @@ export default function RecentReviewsSection({
 
                     <div className="flex items-center gap-1.5">
                       <StarRatingDisplay rating={review.rating} size="sm" />
-                      <span className="font-mono text-xs font-bold text-slate-800">
+                      <span className="font-mono text-xs font-bold text-[#1D1D1F]">
                         {review.rating}/5
                       </span>
                       {ratingLabel && (
@@ -125,30 +131,30 @@ export default function RecentReviewsSection({
                   </div>
 
                   {/* Customer Name */}
-                  <p className="mt-2.5 truncate text-sm font-bold text-slate-900">
+                  <p className="mt-3 truncate text-sm font-bold text-[#1D1D1F]">
                     {review.customerName}
                   </p>
 
                   {/* Comment */}
                   {review.comment?.trim() ? (
-                    <p className="mt-1.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    <p className="mt-1.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-[#3A3A3C] sm:text-sm">
                       &ldquo;{review.comment.trim()}&rdquo;
                     </p>
                   ) : (
-                    <p className="mt-1.5 text-xs italic text-slate-400">
+                    <p className="mt-1.5 text-xs italic text-[#6E6E73]">
                       No written comment provided.
                     </p>
                   )}
                 </div>
 
                 {/* Footer: Timestamp & Order Link */}
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5 text-[11px] text-slate-500">
-                  <time dateTime={review.created_at}>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3 text-[11px] text-[#6E6E73]">
+                  <time dateTime={review.created_at} className="font-mono">
                     {formatDateTime(review.created_at)}
                   </time>
                   <Link
                     to={`/orders/${review.order_id}`}
-                    className="font-semibold text-sky-700 transition hover:text-sky-800"
+                    className="font-semibold text-[#0071E3] transition hover:text-[#005BB5]"
                   >
                     View order &rarr;
                   </Link>

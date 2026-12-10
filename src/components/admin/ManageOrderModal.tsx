@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowRight,
@@ -36,6 +37,7 @@ import {
   roundCurrency,
   toDateTimeLocalInputValue,
 } from '../../utils/orders';
+import { SPRING_SNAPPY } from '../../utils/motion';
 
 export interface AdminOrderLineItem {
   id: string;
@@ -131,6 +133,7 @@ export default function ManageOrderModal({
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('unpaid');
   const [editableItems, setEditableItems] = useState<EditableItemState[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     if (!open || !order) return;
@@ -176,11 +179,12 @@ export default function ManageOrderModal({
     return roundCurrency(sum);
   }, [editableItems, order]);
 
-  if (!open || !order) return null;
-
-  const nextStage = getNextOrderStage(status);
+  const isVisible = open && Boolean(order);
+  const nextStage = order ? getNextOrderStage(status) : null;
   const displayError = validationError ?? serverError;
-  const totalDelta = roundCurrency(recalculatedTotal - order.total_amount);
+  const totalDelta = order
+    ? roundCurrency(recalculatedTotal - order.total_amount)
+    : 0;
 
   const handleItemRawChange = (itemId: string, rawValue: string) => {
     setValidationError(null);
@@ -205,6 +209,7 @@ export default function ManageOrderModal({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!order) return;
     setValidationError(null);
 
     const validatedItems: Array<{
@@ -216,7 +221,9 @@ export default function ManageOrderModal({
     for (const item of editableItems) {
       const check = validateItemQuantity(item.rawInput, item.unitType);
       if (!check.valid) {
-        setValidationError(`Invalid quantity for "${item.serviceName}": ${check.error}`);
+        setValidationError(
+          `Invalid quantity for "${item.serviceName}": ${check.error}`,
+        );
         return;
       }
       validatedItems.push({
@@ -226,9 +233,13 @@ export default function ManageOrderModal({
       });
     }
 
-    const etaIso = etaLocal.trim() ? fromDateTimeLocalInputValue(etaLocal) : null;
+    const etaIso = etaLocal.trim()
+      ? fromDateTimeLocalInputValue(etaLocal)
+      : null;
     if (etaLocal.trim() && !etaIso) {
-      setValidationError('Please enter a valid Estimated Delivery / Ready Time.');
+      setValidationError(
+        'Please enter a valid Estimated Delivery / Ready Time.',
+      );
       return;
     }
 
@@ -246,398 +257,423 @@ export default function ManageOrderModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-3 backdrop-blur-xs sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="manage-order-modal-title"
-      onClick={() => {
-        if (!saving) onClose();
-      }}
-    >
-      <div
-        className="my-auto flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Modal Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-              <Settings2 className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2
-                  id="manage-order-modal-title"
-                  className="text-base font-bold text-slate-900"
-                >
-                  Manage Order
-                </h2>
-                <span className="rounded-md bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-white">
-                  {order.tracking_code}
-                </span>
-              </div>
-              <p className="mt-0.5 truncate text-xs text-slate-500">
-                {order.customerName}
-                {order.customerPhone ? ` · ${order.customerPhone}` : ''} &middot;{' '}
-                {SERVICE_MODE_LABELS[order.service_mode]}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onClose}
-            aria-label="Close manage order modal"
-            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        {/* Scrollable Modal Body */}
-        <form
-          id="manage-order-form"
-          onSubmit={(e) => void handleSubmit(e)}
-          noValidate
-          className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6"
+    <AnimatePresence>
+      {isVisible && order && (
+        <motion.div
+          key="manage-order-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/25 p-3 backdrop-blur-sm sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="manage-order-modal-title"
+          onClick={() => {
+            if (!saving) onClose();
+          }}
         >
-          {displayError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-              <span>{displayError}</span>
-            </div>
-          )}
-
-          {/* 1. Order Status & Quick Advance */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label
-                htmlFor="admin-order-status"
-                className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-700"
-              >
-                <ClipboardList className="h-4 w-4 text-indigo-600" />
-                Order Lifecycle Status
-              </label>
-
-              {nextStage && (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={handleAdvanceNextStage}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-sky-700 disabled:opacity-50"
-                >
-                  Advance to {ORDER_STATUS_META[nextStage].label}
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <select
-                  id="admin-order-status"
-                  disabled={saving}
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as OrderStatus)}
-                  className="block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                >
-                  {ORDER_STATUSES.map((st) => (
-                    <option key={st} value={st}>
-                      {ORDER_STATUS_META[st].label}
-                    </option>
-                  ))}
-                </select>
-                {status !== order.status && (
-                  <p className="mt-1 text-[11px] font-medium text-indigo-700">
-                    Changing from {ORDER_STATUS_META[order.status].label} &rarr;{' '}
-                    {ORDER_STATUS_META[status].label} (auto-logged by DB trigger)
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <input
-                  type="text"
-                  maxLength={280}
-                  disabled={saving}
-                  value={statusNote}
-                  onChange={(e) => setStatusNote(e.target.value)}
-                  placeholder="Optional remark for timeline log..."
-                  aria-label="Optional status remark"
-                  className="block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                />
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Optional staff note saved to <code className="font-mono">order_status_logs</code>.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* 2. Rider Assignment & ETA */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">
-              {order.service_mode === 'pickup_delivery' ? (
-                <Truck className="h-4 w-4 text-sky-600" />
-              ) : (
-                <Store className="h-4 w-4 text-indigo-600" />
-              )}
-              Rider Assignment &amp; Estimated Delivery / Ready Time
-            </div>
-
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="admin-rider-name"
-                  className="flex items-center gap-1 text-xs font-medium text-slate-600"
-                >
-                  <UserIcon className="h-3.5 w-3.5 text-slate-400" />
-                  Rider Name
-                </label>
-                <input
-                  id="admin-rider-name"
-                  type="text"
-                  disabled={saving}
-                  value={riderName}
-                  onChange={(e) => setRiderName(e.target.value)}
-                  placeholder="e.g., Marco Santos"
-                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="admin-rider-contact"
-                  className="flex items-center gap-1 text-xs font-medium text-slate-600"
-                >
-                  <Phone className="h-3.5 w-3.5 text-slate-400" />
-                  Rider Contact
-                </label>
-                <input
-                  id="admin-rider-contact"
-                  type="text"
-                  disabled={saving}
-                  value={riderContact}
-                  onChange={(e) => setRiderContact(e.target.value)}
-                  placeholder="e.g., 0917-555-0148"
-                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="mt-3">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="admin-order-eta"
-                  className="flex items-center gap-1 text-xs font-medium text-slate-600"
-                >
-                  <CalendarClock className="h-3.5 w-3.5 text-slate-400" />
-                  {order.service_mode === 'walk_in'
-                    ? 'Estimated Ready for Pick-Up (ETA)'
-                    : 'Estimated Delivery Time (ETA)'}
-                </label>
-                {etaLocal && (
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => setEtaLocal('')}
-                    className="text-[11px] font-semibold text-slate-500 transition hover:text-rose-600"
-                  >
-                    Clear ETA
-                  </button>
-                )}
-              </div>
-              <input
-                id="admin-order-eta"
-                type="datetime-local"
-                disabled={saving}
-                value={etaLocal}
-                onChange={(e) => setEtaLocal(e.target.value)}
-                className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          {/* 3. Payment Status Toggle */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">
-                {order.payment_method === 'gcash' ? (
-                  <Smartphone className="h-4 w-4 text-sky-600" />
-                ) : (
-                  <Banknote className="h-4 w-4 text-emerald-600" />
-                )}
-                Payment Status ({PAYMENT_METHOD_LABELS[order.payment_method]})
-              </div>
-
-              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => setPaymentStatus('unpaid')}
-                  aria-pressed={paymentStatus === 'unpaid'}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                    paymentStatus === 'unpaid'
-                      ? 'bg-amber-500 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Unpaid
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => setPaymentStatus('paid')}
-                  aria-pressed={paymentStatus === 'paid'}
-                  className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                    paymentStatus === 'paid'
-                      ? 'bg-emerald-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Paid
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* 4. Adjust Actual Item Quantities (e.g., Shop Scale Weighing) */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-700">
-                <Scale className="h-4 w-4 text-indigo-600" />
-                Actual Item Quantities &amp; Recalculated Total
-              </div>
-              <span className="text-[11px] text-slate-500">
-                Adjust weighed kg / piece counts at the shop
-              </span>
-            </div>
-
-            {editableItems.length === 0 ? (
-              <p className="mt-3 text-xs text-slate-500">
-                No line items attached to this order.
-              </p>
-            ) : (
-              <div className="mt-3 space-y-2.5">
-                {editableItems.map((item) => {
-                  const isKg = item.unitType === 'kg' || item.unitType === null;
-                  const unitShort = item.unitType
-                    ? UNIT_TYPE_LABELS[item.unitType].short
-                    : 'unit';
-                  const validation = validateItemQuantity(
-                    item.rawInput,
-                    item.unitType,
-                  );
-                  const lineSubtotal = roundCurrency(
-                    item.quantity * item.unit_price,
-                  );
-
-                  return (
-                    <div
-                      key={item.id}
-                      className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:flex-row sm:items-center sm:justify-between"
+          <motion.div
+            key="manage-order-panel"
+            initial={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.94, y: 12 }
+            }
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.96, y: 8 }
+            }
+            transition={SPRING_SNAPPY}
+            className="glass-panel my-auto flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[24px]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200/70 px-5 py-4 sm:px-6">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/12 text-[#0071E3]">
+                  <Settings2 className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2
+                      id="manage-order-modal-title"
+                      className="font-display text-base font-bold tracking-tight text-[#1D1D1F]"
                     >
-                      <div className="min-w-0">
-                        <p className="break-words text-sm font-semibold text-slate-900">
-                          {item.serviceName}
-                        </p>
-                        <p className="font-mono text-xs text-slate-500">
-                          {formatPHP(item.unit_price)} / {unitShort}
-                          {item.quantity !== item.originalQuantity && (
-                            <span className="ml-2 font-sans font-semibold text-indigo-600">
-                              (was {item.originalQuantity} {unitShort})
-                            </span>
-                          )}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-3 sm:justify-end">
-                        <div>
-                          <div className="relative">
-                            <input
-                              type="number"
-                              inputMode={isKg ? 'decimal' : 'numeric'}
-                              step={isKg ? '0.1' : '1'}
-                              min={isKg ? '0.1' : '1'}
-                              disabled={saving}
-                              value={item.rawInput}
-                              onChange={(e) =>
-                                handleItemRawChange(item.id, e.target.value)
-                              }
-                              aria-label={`${item.serviceName} actual quantity`}
-                              className={`w-28 rounded-lg border bg-white py-1.5 pr-9 pl-2.5 font-mono text-xs font-bold text-slate-900 focus:ring-2 focus:outline-none ${
-                                validation.valid
-                                  ? 'border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20'
-                                  : 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
-                              }`}
-                            />
-                            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[11px] font-medium text-slate-500">
-                              {unitShort}
-                            </span>
-                          </div>
-                          {!validation.valid && validation.error && (
-                            <p className="mt-0.5 text-[10px] font-medium text-rose-600">
-                              {validation.error}
-                            </p>
-                          )}
-                        </div>
-
-                        <span className="min-w-[5.5rem] text-right font-mono text-sm font-bold text-slate-900">
-                          {formatPHP(lineSubtotal)}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-900 px-4 py-3 text-white">
-                  <div>
-                    <span className="block text-xs font-semibold text-slate-300">
-                      Updated Grand Total
+                      Manage Order
+                    </h2>
+                    <span className="rounded-xl border border-slate-200/85 bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs">
+                      {order.tracking_code}
                     </span>
-                    {totalDelta !== 0 && (
-                      <span className="text-[11px] text-sky-300">
-                        {totalDelta > 0 ? '+' : ''}
-                        {formatPHP(totalDelta)} from original{' '}
-                        {formatPHP(order.total_amount)}
-                      </span>
-                    )}
                   </div>
-                  <span className="font-mono text-lg font-extrabold">
-                    {formatPHP(recalculatedTotal)}
-                  </span>
+                  <p className="mt-0.5 truncate text-xs text-[#6E6E73]">
+                    {order.customerName}
+                    {order.customerPhone ? ` · ${order.customerPhone}` : ''}{' '}
+                    &middot; {SERVICE_MODE_LABELS[order.service_mode]}
+                  </p>
                 </div>
               </div>
-            )}
-          </div>
-        </form>
 
-        {/* Modal Footer */}
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onClose}
-            className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            form="manage-order-form"
-            disabled={saving}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-bold text-white shadow-xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            Save Order Updates
-          </button>
-        </div>
-      </div>
-    </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={onClose}
+                aria-label="Close manage order modal"
+                className="rounded-xl p-1.5 text-[#6E6E73] transition hover:bg-slate-200/60 hover:text-[#1D1D1F] disabled:opacity-50"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Scrollable Modal Body */}
+            <form
+              id="manage-order-form"
+              onSubmit={(e) => void handleSubmit(e)}
+              noValidate
+              className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6"
+            >
+              {displayError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-rose-200/90 bg-rose-50/90 px-3.5 py-2.5 text-sm text-rose-700"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                  <span>{displayError}</span>
+                </div>
+              )}
+
+              {/* 1. Order Status & Quick Advance */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white/75 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="admin-order-status"
+                    className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#6E6E73]"
+                  >
+                    <ClipboardList className="h-4 w-4 text-[#0071E3]" />
+                    Order Lifecycle Status
+                  </label>
+
+                  {nextStage && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={handleAdvanceNextStage}
+                      className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                    >
+                      Advance to {ORDER_STATUS_META[nextStage].label}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <select
+                      id="admin-order-status"
+                      disabled={saving}
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value as OrderStatus)}
+                      className="block w-full rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 text-sm font-semibold text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                    >
+                      {ORDER_STATUSES.map((st) => (
+                        <option key={st} value={st}>
+                          {ORDER_STATUS_META[st].label}
+                        </option>
+                      ))}
+                    </select>
+                    {status !== order.status && (
+                      <p className="mt-1.5 text-[11px] font-medium text-[#0071E3]">
+                        Changing from {ORDER_STATUS_META[order.status].label}{' '}
+                        &rarr; {ORDER_STATUS_META[status].label} (auto-logged)
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <input
+                      type="text"
+                      maxLength={280}
+                      disabled={saving}
+                      value={statusNote}
+                      onChange={(e) => setStatusNote(e.target.value)}
+                      placeholder="Optional remark for timeline log..."
+                      aria-label="Optional status remark"
+                      className="block w-full rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                    />
+                    <p className="mt-1.5 text-[11px] text-[#6E6E73]">
+                      Optional staff note saved to{' '}
+                      <code className="font-mono">order_status_logs</code>.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. Rider Assignment & ETA */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white/75 p-4">
+                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#6E6E73]">
+                  {order.service_mode === 'pickup_delivery' ? (
+                    <Truck className="h-4 w-4 text-[#0071E3]" />
+                  ) : (
+                    <Store className="h-4 w-4 text-indigo-600" />
+                  )}
+                  Rider Assignment &amp; Estimated Delivery / Ready Time
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="admin-rider-name"
+                      className="flex items-center gap-1 text-xs font-semibold text-[#3A3A3C]"
+                    >
+                      <UserIcon className="h-3.5 w-3.5 text-[#6E6E73]" />
+                      Rider Name
+                    </label>
+                    <input
+                      id="admin-rider-name"
+                      type="text"
+                      disabled={saving}
+                      value={riderName}
+                      onChange={(e) => setRiderName(e.target.value)}
+                      placeholder="e.g., Marco Santos"
+                      className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="admin-rider-contact"
+                      className="flex items-center gap-1 text-xs font-semibold text-[#3A3A3C]"
+                    >
+                      <Phone className="h-3.5 w-3.5 text-[#6E6E73]" />
+                      Rider Contact
+                    </label>
+                    <input
+                      id="admin-rider-contact"
+                      type="text"
+                      disabled={saving}
+                      value={riderContact}
+                      onChange={(e) => setRiderContact(e.target.value)}
+                      placeholder="e.g., 0917-555-0148"
+                      className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="admin-order-eta"
+                      className="flex items-center gap-1 text-xs font-semibold text-[#3A3A3C]"
+                    >
+                      <CalendarClock className="h-3.5 w-3.5 text-[#6E6E73]" />
+                      {order.service_mode === 'walk_in'
+                        ? 'Estimated Ready for Pick-Up (ETA)'
+                        : 'Estimated Delivery Time (ETA)'}
+                    </label>
+                    {etaLocal && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => setEtaLocal('')}
+                        className="text-[11px] font-semibold text-[#6E6E73] transition hover:text-rose-600"
+                      >
+                        Clear ETA
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    id="admin-order-eta"
+                    type="datetime-local"
+                    disabled={saving}
+                    value={etaLocal}
+                    onChange={(e) => setEtaLocal(e.target.value)}
+                    className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2 font-mono text-sm text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* 3. Payment Status Toggle */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white/75 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#6E6E73]">
+                    {order.payment_method === 'gcash' ? (
+                      <Smartphone className="h-4 w-4 text-[#0071E3]" />
+                    ) : (
+                      <Banknote className="h-4 w-4 text-emerald-600" />
+                    )}
+                    Payment Status ({PAYMENT_METHOD_LABELS[order.payment_method]}
+                    )
+                  </div>
+
+                  <div className="inline-flex rounded-xl border border-slate-200/85 bg-slate-100/80 p-1">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => setPaymentStatus('unpaid')}
+                      aria-pressed={paymentStatus === 'unpaid'}
+                      className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                        paymentStatus === 'unpaid'
+                          ? 'bg-amber-500 text-white shadow-2xs'
+                          : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                      }`}
+                    >
+                      Unpaid
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => setPaymentStatus('paid')}
+                      aria-pressed={paymentStatus === 'paid'}
+                      className={`inline-flex items-center gap-1 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                        paymentStatus === 'paid'
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                      }`}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Paid
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. Adjust Actual Item Quantities */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white/75 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#6E6E73]">
+                    <Scale className="h-4 w-4 text-[#0071E3]" />
+                    Actual Item Quantities &amp; Recalculated Total
+                  </div>
+                  <span className="text-[11px] text-[#6E6E73]">
+                    Adjust weighed kg / piece counts at the shop
+                  </span>
+                </div>
+
+                {editableItems.length === 0 ? (
+                  <p className="mt-3 text-xs text-[#6E6E73]">
+                    No line items attached to this order.
+                  </p>
+                ) : (
+                  <div className="mt-3 space-y-2.5">
+                    {editableItems.map((item) => {
+                      const isKg =
+                        item.unitType === 'kg' || item.unitType === null;
+                      const unitShort = item.unitType
+                        ? UNIT_TYPE_LABELS[item.unitType].short
+                        : 'unit';
+                      const validation = validateItemQuantity(
+                        item.rawInput,
+                        item.unitType,
+                      );
+                      const lineSubtotal = roundCurrency(
+                        item.quantity * item.unit_price,
+                      );
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-white/90 p-3 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0">
+                            <p className="break-words text-sm font-semibold text-[#1D1D1F]">
+                              {item.serviceName}
+                            </p>
+                            <p className="font-mono text-xs text-[#6E6E73]">
+                              {formatPHP(item.unit_price)} / {unitShort}
+                              {item.quantity !== item.originalQuantity && (
+                                <span className="ml-2 font-sans font-semibold text-[#0071E3]">
+                                  (was {item.originalQuantity} {unitShort})
+                                </span>
+                              )}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-3 sm:justify-end">
+                            <div>
+                              <div className="relative">
+                                <input
+                                  type="number"
+                                  inputMode={isKg ? 'decimal' : 'numeric'}
+                                  step={isKg ? '0.1' : '1'}
+                                  min={isKg ? '0.1' : '1'}
+                                  disabled={saving}
+                                  value={item.rawInput}
+                                  onChange={(e) =>
+                                    handleItemRawChange(item.id, e.target.value)
+                                  }
+                                  aria-label={`${item.serviceName} actual quantity`}
+                                  className={`w-28 rounded-xl border bg-white py-1.5 pr-9 pl-2.5 font-mono text-xs font-bold text-[#1D1D1F] transition focus:ring-2 focus:outline-none ${
+                                    validation.valid
+                                      ? 'border-slate-200/90 focus:border-[#0071E3] focus:ring-[#0071E3]/30'
+                                      : 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                                  }`}
+                                />
+                                <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[11px] font-medium text-[#6E6E73]">
+                                  {unitShort}
+                                </span>
+                              </div>
+                              {!validation.valid && validation.error && (
+                                <p className="mt-0.5 text-[10px] font-medium text-rose-600">
+                                  {validation.error}
+                                </p>
+                              )}
+                            </div>
+
+                            <span className="min-w-[5.5rem] text-right font-mono text-sm font-bold text-[#1D1D1F]">
+                              {formatPHP(lineSubtotal)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#1D1D1F] px-4 py-3.5 text-white">
+                      <div>
+                        <span className="block text-xs font-semibold text-slate-300">
+                          Updated Grand Total
+                        </span>
+                        {totalDelta !== 0 && (
+                          <span className="font-mono text-[11px] text-sky-300">
+                            {totalDelta > 0 ? '+' : ''}
+                            {formatPHP(totalDelta)} from original{' '}
+                            {formatPHP(order.total_amount)}
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-mono text-lg font-extrabold">
+                        {formatPHP(recalculatedTotal)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </form>
+
+            {/* Modal Footer */}
+            <div className="flex flex-col-reverse gap-2.5 border-t border-slate-200/70 bg-white/55 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={onClose}
+                className="inline-flex items-center justify-center rounded-xl border border-slate-200/90 bg-white/95 px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="manage-order-form"
+                disabled={saving}
+                className="btn-apple-blue inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                Save Order Updates
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

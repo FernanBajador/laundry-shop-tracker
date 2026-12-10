@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
-  AlertCircle,
-  CheckCircle2,
   Filter,
   FolderKanban,
-  Loader2,
   Pencil,
   Plus,
   Search,
@@ -21,8 +19,17 @@ import CategoryModal, {
 import ServiceModal, {
   type ServiceFormValues,
 } from '../components/admin/ServiceModal';
+import PageTransition from '../components/ui/PageTransition';
+import { CardSkeleton } from '../components/ui/Skeleton';
+import { useToast } from '../components/ui/ToastProvider';
 import { supabase } from '../lib/supabase';
 import type { Service, ServiceCategory, UnitType } from '../types/database';
+import { formatPHP } from '../utils/orders';
+import {
+  FADE_UP_ITEM,
+  SPRING_SNAPPY,
+  STAGGER_CONTAINER,
+} from '../utils/motion';
 
 interface CategoryWithCount extends ServiceCategory {
   serviceCount: number;
@@ -32,33 +39,28 @@ interface ServiceWithCategory extends Service {
   categoryName: string;
 }
 
-interface FeedbackBanner {
-  type: 'success' | 'error';
-  message: string;
-}
-
 const UNIT_LABEL: Record<UnitType, string> = {
   kg: 'per kg',
   piece: 'per piece',
   load: 'per load',
 };
 
-function formatPHP(value: number): string {
-  return `₱${Number(value).toLocaleString('en-PH', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
 export default function AdminServicesPage() {
+  const { toast } = useToast();
+  const prefersReducedMotion = useReducedMotion();
+
   // Categories state
   const [categories, setCategories] = useState<CategoryWithCount[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
-  const [editingCategory, setEditingCategory] = useState<ServiceCategory | null>(null);
+  const [editingCategory, setEditingCategory] =
+    useState<ServiceCategory | null>(null);
   const [savingCategory, setSavingCategory] = useState(false);
-  const [categoryModalError, setCategoryModalError] = useState<string | null>(null);
-  const [deletingCategory, setDeletingCategory] = useState<CategoryWithCount | null>(null);
+  const [categoryModalError, setCategoryModalError] = useState<string | null>(
+    null,
+  );
+  const [deletingCategory, setDeletingCategory] =
+    useState<CategoryWithCount | null>(null);
   const [deleteCategoryLoading, setDeleteCategoryLoading] = useState(false);
 
   // Services state
@@ -70,13 +72,15 @@ export default function AdminServicesPage() {
   const [serviceModalOpen, setServiceModalOpen] = useState(false);
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [savingService, setSavingService] = useState(false);
-  const [serviceModalError, setServiceModalError] = useState<string | null>(null);
-  const [deletingService, setDeletingService] = useState<ServiceWithCategory | null>(null);
+  const [serviceModalError, setServiceModalError] = useState<string | null>(
+    null,
+  );
+  const [deletingService, setDeletingService] =
+    useState<ServiceWithCategory | null>(null);
   const [deleteServiceLoading, setDeleteServiceLoading] = useState(false);
-  const [togglingServiceId, setTogglingServiceId] = useState<string | null>(null);
-
-  // Page-level feedback alert
-  const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
+  const [togglingServiceId, setTogglingServiceId] = useState<string | null>(
+    null,
+  );
 
   // Debounce search input for live Supabase filtering
   useEffect(() => {
@@ -94,10 +98,7 @@ export default function AdminServicesPage() {
       .order('name', { ascending: true });
 
     if (error) {
-      setFeedback({
-        type: 'error',
-        message: `Failed to load service categories: ${error.message}`,
-      });
+      toast.error('Failed to Load Categories', error.message);
       setLoadingCategories(false);
       return;
     }
@@ -115,7 +116,7 @@ export default function AdminServicesPage() {
 
     setCategories(mapped);
     setLoadingCategories(false);
-  }, []);
+  }, [toast]);
 
   const fetchServices = useCallback(async () => {
     setLoadingServices(true);
@@ -138,10 +139,7 @@ export default function AdminServicesPage() {
     const { data, error } = await query;
 
     if (error) {
-      setFeedback({
-        type: 'error',
-        message: `Failed to load laundry services: ${error.message}`,
-      });
+      toast.error('Failed to Load Services', error.message);
       setLoadingServices(false);
       return;
     }
@@ -167,7 +165,7 @@ export default function AdminServicesPage() {
 
     setServices(mapped);
     setLoadingServices(false);
-  }, [debouncedSearch, selectedCategoryId]);
+  }, [debouncedSearch, selectedCategoryId, toast]);
 
   useEffect(() => {
     void fetchCategories();
@@ -213,19 +211,17 @@ export default function AdminServicesPage() {
       setSavingCategory(false);
 
       if (error) {
-        setCategoryModalError(
+        const msg =
           error.code === '23505'
             ? 'A category with this name already exists. Please enter a unique name.'
-            : error.message,
-        );
+            : error.message;
+        setCategoryModalError(msg);
+        toast.error('Category Update Failed', msg);
         return;
       }
 
       setCategoryModalOpen(false);
-      setFeedback({
-        type: 'success',
-        message: `Updated category "${values.name}".`,
-      });
+      toast.success('Category Updated', `Saved changes to "${values.name}".`);
       await Promise.all([fetchCategories(), fetchServices()]);
     } else {
       const { error } = await supabase.from('service_categories').insert({
@@ -236,19 +232,20 @@ export default function AdminServicesPage() {
       setSavingCategory(false);
 
       if (error) {
-        setCategoryModalError(
+        const msg =
           error.code === '23505'
             ? 'A category with this name already exists. Please enter a unique name.'
-            : error.message,
-        );
+            : error.message;
+        setCategoryModalError(msg);
+        toast.error('Category Creation Failed', msg);
         return;
       }
 
       setCategoryModalOpen(false);
-      setFeedback({
-        type: 'success',
-        message: `Created category "${values.name}".`,
-      });
+      toast.success(
+        'Category Created',
+        `Added "${values.name}" to your service categories.`,
+      );
       await fetchCategories();
     }
   };
@@ -268,15 +265,12 @@ export default function AdminServicesPage() {
 
     if (error) {
       if (error.code === '23503') {
-        setFeedback({
-          type: 'error',
-          message: `Cannot delete category "${target.name}" because ${target.serviceCount > 0 ? `${target.serviceCount} linked service(s) still belong` : 'services still belong'} to it. Move or delete those linked services first.`,
-        });
+        toast.error(
+          `Cannot Delete "${target.name}"`,
+          `${target.serviceCount > 0 ? `${target.serviceCount} linked service(s) still belong` : 'Services still belong'} to this category. Move or delete those linked services first.`,
+        );
       } else {
-        setFeedback({
-          type: 'error',
-          message: `Failed to delete category "${target.name}": ${error.message}`,
-        });
+        toast.error(`Failed to Delete "${target.name}"`, error.message);
       }
       return;
     }
@@ -284,10 +278,7 @@ export default function AdminServicesPage() {
     if (selectedCategoryId === target.id) {
       setSelectedCategoryId('');
     }
-    setFeedback({
-      type: 'success',
-      message: `Deleted category "${target.name}".`,
-    });
+    toast.success('Category Deleted', `Removed "${target.name}" from catalog.`);
     await fetchCategories();
   };
 
@@ -325,19 +316,20 @@ export default function AdminServicesPage() {
       setSavingService(false);
 
       if (error) {
-        setServiceModalError(
+        const msg =
           error.code === '23505'
             ? 'A service with this name already exists in the selected category.'
-            : error.message,
-        );
+            : error.message;
+        setServiceModalError(msg);
+        toast.error('Service Update Failed', msg);
         return;
       }
 
       setServiceModalOpen(false);
-      setFeedback({
-        type: 'success',
-        message: `Updated service "${values.name}".`,
-      });
+      toast.success(
+        'Service Updated',
+        `Saved "${values.name}" (${formatPHP(values.price_per_unit)} ${UNIT_LABEL[values.unit_type]}).`,
+      );
       await Promise.all([fetchServices(), fetchCategories()]);
     } else {
       const { error } = await supabase.from('services').insert({
@@ -351,19 +343,20 @@ export default function AdminServicesPage() {
       setSavingService(false);
 
       if (error) {
-        setServiceModalError(
+        const msg =
           error.code === '23505'
             ? 'A service with this name already exists in the selected category.'
-            : error.message,
-        );
+            : error.message;
+        setServiceModalError(msg);
+        toast.error('Service Creation Failed', msg);
         return;
       }
 
       setServiceModalOpen(false);
-      setFeedback({
-        type: 'success',
-        message: `Added service "${values.name}" to the catalog.`,
-      });
+      toast.success(
+        'Service Added',
+        `Added "${values.name}" (${formatPHP(values.price_per_unit)} ${UNIT_LABEL[values.unit_type]}) to the catalog.`,
+      );
       await Promise.all([fetchServices(), fetchCategories()]);
     }
   };
@@ -380,10 +373,10 @@ export default function AdminServicesPage() {
     setTogglingServiceId(null);
 
     if (error) {
-      setFeedback({
-        type: 'error',
-        message: `Could not update status for "${service.name}": ${error.message}`,
-      });
+      toast.error(
+        `Status Update Failed (${service.name})`,
+        error.message,
+      );
       return;
     }
 
@@ -392,10 +385,10 @@ export default function AdminServicesPage() {
         item.id === service.id ? { ...item, is_active: nextActive } : item,
       ),
     );
-    setFeedback({
-      type: 'success',
-      message: `"${service.name}" is now ${nextActive ? 'Active' : 'Inactive'}.`,
-    });
+    toast.success(
+      nextActive ? 'Service Activated' : 'Service Deactivated',
+      `"${service.name}" is now ${nextActive ? 'visible' : 'hidden'} in the customer booking catalog.`,
+    );
   };
 
   const handleConfirmDeleteService = async () => {
@@ -413,465 +406,384 @@ export default function AdminServicesPage() {
 
     if (error) {
       if (error.code === '23503') {
-        setFeedback({
-          type: 'error',
-          message: `Cannot delete "${target.name}" because it is already referenced by existing order items. Switch it to Inactive instead so it stays hidden from new orders while preserving order history.`,
-        });
+        toast.error(
+          `Cannot Delete "${target.name}"`,
+          'This service is already linked to existing orders. Deactivate it instead using the Active toggle to preserve historical order records.',
+        );
       } else {
-        setFeedback({
-          type: 'error',
-          message: `Failed to delete service "${target.name}": ${error.message}`,
-        });
+        toast.error(`Failed to Delete "${target.name}"`, error.message);
       }
       return;
     }
 
-    setFeedback({
-      type: 'success',
-      message: `Deleted service "${target.name}".`,
-    });
+    toast.success('Service Deleted', `Removed "${target.name}" from catalog.`);
     await Promise.all([fetchServices(), fetchCategories()]);
   };
 
   const hasActiveFilters = Boolean(searchInput.trim() || selectedCategoryId);
+  const hoverLift = prefersReducedMotion
+    ? undefined
+    : { y: -3, transition: SPRING_SNAPPY };
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-slate-50">
+    <div className="min-h-screen overflow-x-clip bg-[#F5F5F7] pb-16 text-[#1D1D1F]">
       <Navbar />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        {/* Page Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-700">
-              <Sparkles className="h-3.5 w-3.5" />
-              Catalog Management
-            </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Service Categories &amp; Pricing Catalog
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Manage laundry categories, unit pricing in PHP, and customer-facing service
-              availability.
-            </p>
-          </div>
-        </div>
-
-        {/* Dismissible Feedback Alert */}
-        {feedback && (
-          <div
-            role={feedback.type === 'error' ? 'alert' : 'status'}
-            className={`mt-5 flex items-start justify-between gap-3 rounded-2xl border px-4 py-3.5 text-sm shadow-xs ${
-              feedback.type === 'error'
-                ? 'border-rose-200 bg-rose-50 text-rose-800'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-            }`}
-          >
-            <div className="flex items-start gap-2.5">
-              {feedback.type === 'error' ? (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-              ) : (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-              )}
-              <span className="leading-relaxed">{feedback.message}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              aria-label="Dismiss alert"
-              className="rounded-lg p-1 opacity-70 transition hover:bg-black/5 hover:opacity-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-
-        {/* ====================================================================
-            SECTION 1: Service Categories Management
-        ==================================================================== */}
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-          <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                <FolderKanban className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  Service Categories
-                </h2>
-                <p className="text-xs text-slate-500">
-                  {loadingCategories
-                    ? 'Loading categories...'
-                    : `${categories.length} ${categories.length === 1 ? 'category' : 'categories'} configured`}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={openCreateCategoryModal}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
-            >
-              <Plus className="h-4 w-4" />
-              New Category
-            </button>
-          </div>
-
-          {loadingCategories ? (
-            <div className="flex items-center justify-center py-10">
-              <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
-              <span className="ml-2.5 text-sm text-slate-500">Loading categories...</span>
-            </div>
-          ) : categories.length === 0 ? (
-            <div className="py-10 text-center">
-              <p className="text-sm font-medium text-slate-700">No service categories yet.</p>
-              <p className="mt-1 text-xs text-slate-500">
-                Create your first category before adding laundry services.
+      <PageTransition>
+        <main className="mx-auto w-[calc(100%-32px)] max-w-[1600px] pt-8 sm:pt-10 lg:w-[92%]">
+          {/* Page Header */}
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <span className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1D1D1F]">
+                <Sparkles className="h-3.5 w-3.5 text-[#0071E3]" />
+                Catalog Management
+              </span>
+              <h1 className="font-display mt-3 text-3xl font-extrabold tracking-[-0.03em] text-[#1D1D1F] sm:text-4xl">
+                Service Categories &amp; Pricing Catalog
+              </h1>
+              <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#3A3A3C] sm:text-[15px]">
+                Manage laundry categories, unit pricing in PHP, and
+                customer-facing service availability.
               </p>
             </div>
-          ) : (
-            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {categories.map((category) => (
-                <article
-                  key={category.id}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition hover:border-slate-300 hover:bg-white"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="min-w-0 break-words text-sm font-semibold text-slate-900">
-                        {category.name}
-                      </h3>
-                      <span className="shrink-0 rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                        {category.serviceCount}{' '}
-                        {category.serviceCount === 1 ? 'service' : 'services'}
-                      </span>
-                    </div>
-                    <p className="mt-2 break-words text-xs leading-relaxed text-slate-600">
-                      {category.description || 'No description provided.'}
-                    </p>
-                  </div>
 
-                  <div className="mt-4 flex items-center justify-end gap-1.5 border-t border-slate-200/80 pt-3">
-                    <button
-                      type="button"
-                      onClick={() => openEditCategoryModal(category)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeletingCategory(category)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Delete
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* ====================================================================
-            SECTION 2: Services & Pricing Catalog
-        ==================================================================== */}
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-          <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-                <Tag className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  Services &amp; Pricing Catalog
-                </h2>
-                <p className="text-xs text-slate-500">
-                  {loadingServices
-                    ? 'Querying services...'
-                    : `Showing ${services.length} ${services.length === 1 ? 'service' : 'services'}`}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={openCreateServiceModal}
-              disabled={categories.length === 0}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Plus className="h-4 w-4" />
-              Add Service
-            </button>
-          </div>
-
-          {/* Search & Category Filter Controls */}
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search services by name..."
-                aria-label="Search services by name"
-                className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-              />
-            </div>
-
-            <div className="relative sm:w-64">
-              <Filter className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <select
-                value={selectedCategoryId}
-                onChange={(e) => setSelectedCategoryId(e.target.value)}
-                aria-label="Filter by service category"
-                className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 focus:outline-none"
-              >
-                <option value="">All Categories</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {hasActiveFilters && (
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => {
-                  setSearchInput('');
-                  setSelectedCategoryId('');
-                }}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                onClick={openCreateCategoryModal}
+                className="glass-pill inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition hover:bg-white"
               >
-                <X className="h-4 w-4" />
-                Reset
+                <Plus className="h-4 w-4 text-[#0071E3]" />
+                New Category
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={openCreateServiceModal}
+                disabled={categories.length === 0}
+                className="btn-apple-blue inline-flex items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Plus className="h-4 w-4" />
+                Add Service
+              </button>
+            </div>
           </div>
 
-          {/* Services Content */}
-          {loadingServices ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-sky-600" />
-              <span className="ml-2.5 text-sm text-slate-500">Loading services...</span>
-            </div>
-          ) : services.length === 0 ? (
-            <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-10 text-center">
-              <p className="text-sm font-medium text-slate-700">
-                {hasActiveFilters
-                  ? 'No services match your search or selected category.'
-                  : 'No laundry services found in the catalog yet.'}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                {hasActiveFilters
-                  ? 'Try clearing your filters or searching a different keyword.'
-                  : 'Click "Add Service" above to add your first pricing item.'}
-              </p>
-            </div>
-          ) : (
-            <>
-              {/* Desktop Table (md+) */}
-              <div className="mt-5 hidden overflow-hidden rounded-xl border border-slate-200 md:block">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    <tr>
-                      <th scope="col" className="px-4 py-3.5">
-                        Service Name
-                      </th>
-                      <th scope="col" className="px-4 py-3.5">
-                        Category
-                      </th>
-                      <th scope="col" className="px-4 py-3.5">
-                        Unit Type
-                      </th>
-                      <th scope="col" className="px-4 py-3.5 text-right">
-                        Price / Unit
-                      </th>
-                      <th scope="col" className="px-4 py-3.5">
-                        Status
-                      </th>
-                      <th scope="col" className="px-4 py-3.5 text-right">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
-                    {services.map((service) => {
-                      const isToggling = togglingServiceId === service.id;
-                      return (
-                        <tr
-                          key={service.id}
-                          className="transition hover:bg-slate-50/80"
-                        >
-                          <td className="px-4 py-3.5 font-semibold text-slate-900">
-                            {service.name}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                              {service.categoryName}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                              {UNIT_LABEL[service.unit_type]}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 text-right font-mono font-semibold text-slate-900">
-                            {formatPHP(service.price_per_unit)}
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <div className="flex items-center gap-2.5">
-                              <button
-                                type="button"
-                                role="switch"
-                                aria-checked={service.is_active}
-                                aria-label={`Toggle ${service.name} active status`}
-                                disabled={isToggling}
-                                onClick={() => void handleToggleServiceActive(service)}
-                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:ring-2 focus:ring-sky-500/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
-                                  service.is_active ? 'bg-emerald-500' : 'bg-slate-300'
-                                }`}
-                              >
-                                <span
-                                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
-                                    service.is_active ? 'translate-x-6' : 'translate-x-1'
-                                  }`}
-                                />
-                              </button>
-                              <span
-                                className={`text-xs font-semibold ${
-                                  service.is_active
-                                    ? 'text-emerald-700'
-                                    : 'text-slate-500'
-                                }`}
-                              >
-                                {isToggling
-                                  ? 'Updating...'
-                                  : service.is_active
-                                    ? 'Active'
-                                    : 'Inactive'}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3.5 text-right">
-                            <div className="inline-flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => openEditServiceModal(service)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeletingService(service)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                Delete
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+          {/* ====================================================================
+              SECTION 1: Service Categories Management
+          ==================================================================== */}
+          <section
+            aria-label="Service Categories"
+            className="glass-panel mt-7 rounded-[24px] p-5 sm:p-6"
+          >
+            <div className="flex flex-col gap-3 border-b border-slate-200/70 pb-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/12 text-[#0071E3]">
+                  <FolderKanban className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-base font-bold tracking-tight text-[#1D1D1F]">
+                    Service Categories
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#6E6E73]">
+                    {loadingCategories
+                      ? 'Loading categories...'
+                      : `${categories.length} ${categories.length === 1 ? 'category' : 'categories'} configured`}
+                  </p>
+                </div>
               </div>
 
-              {/* Mobile Card List (< md, 375px-friendly with zero horizontal overflow) */}
-              <div className="mt-4 space-y-3 md:hidden">
-                {services.map((service) => {
-                  const isToggling = togglingServiceId === service.id;
-                  return (
-                    <article
-                      key={service.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50/50 p-4"
-                    >
+              <button
+                type="button"
+                onClick={openCreateCategoryModal}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#0071E3]/25 bg-[#0071E3]/[0.08] px-3.5 py-2 text-xs font-semibold text-[#0071E3] transition hover:bg-[#0071E3]/15"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Category
+              </button>
+            </div>
+
+            {loadingCategories ? (
+              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <CardSkeleton key={idx} className="rounded-[20px]" />
+                ))}
+              </div>
+            ) : categories.length === 0 ? (
+              <div className="mt-5 rounded-[20px] border border-dashed border-slate-300/80 bg-white/55 px-4 py-10 text-center">
+                <p className="font-display text-sm font-bold text-[#1D1D1F]">
+                  No service categories yet.
+                </p>
+                <p className="mt-1 text-xs text-[#6E6E73]">
+                  Create your first category before adding laundry services.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {categories.map((category) => (
+                  <article
+                    key={category.id}
+                    className="flex flex-col justify-between rounded-[20px] border border-slate-200/80 bg-white/80 p-4 transition hover:border-slate-300/90 hover:bg-white sm:p-5"
+                  >
+                    <div>
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="break-words text-sm font-semibold text-slate-900">
-                            {service.name}
-                          </h3>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                        <h3 className="font-display min-w-0 break-words text-sm font-bold text-[#1D1D1F]">
+                          {category.name}
+                        </h3>
+                        <span className="shrink-0 rounded-full bg-[#0071E3]/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#0071E3]">
+                          {category.serviceCount}{' '}
+                          <span className="font-sans font-semibold">
+                            {category.serviceCount === 1
+                              ? 'service'
+                              : 'services'}
+                          </span>
+                        </span>
+                      </div>
+                      <p className="mt-2 break-words text-xs leading-relaxed text-[#3A3A3C]">
+                        {category.description || 'No description provided.'}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-end gap-1.5 border-t border-slate-200/70 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => openEditCategoryModal(category)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1D1D1F] transition hover:bg-slate-50"
+                      >
+                        <Pencil className="h-3.5 w-3.5 text-[#0071E3]" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingCategory(category)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* ====================================================================
+              SECTION 2: Services & Pricing Catalog
+          ==================================================================== */}
+          <section aria-label="Services and Pricing Catalog" className="mt-7">
+            {/* Frosted Filter Toolbar */}
+            <div className="glass-panel rounded-[20px] p-4 sm:p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/12 text-[#0071E3]">
+                    <Tag className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-base font-bold tracking-tight text-[#1D1D1F]">
+                      Services &amp; Pricing Catalog
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[#6E6E73]">
+                      {loadingServices
+                        ? 'Querying services...'
+                        : `Showing ${services.length} ${services.length === 1 ? 'service' : 'services'}`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-1 flex-col gap-2.5 sm:max-w-xl sm:flex-row sm:items-center sm:justify-end">
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6E6E73]" />
+                    <input
+                      type="search"
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      placeholder="Search services by name..."
+                      aria-label="Search services by name"
+                      className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-3.5 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="relative sm:w-52">
+                    <Filter className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6E6E73]" />
+                    <select
+                      value={selectedCategoryId}
+                      onChange={(e) => setSelectedCategoryId(e.target.value)}
+                      aria-label="Filter by service category"
+                      className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-7 pl-10 text-sm font-medium text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                    >
+                      <option value="">All Categories</option>
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchInput('');
+                        setSelectedCategoryId('');
+                      }}
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2.5 text-xs font-semibold text-[#1D1D1F] transition hover:bg-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Services Cards Grid */}
+            <div className="mt-5">
+              {loadingServices ? (
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <CardSkeleton key={idx} className="rounded-[22px]" />
+                  ))}
+                </div>
+              ) : services.length === 0 ? (
+                <div className="glass-panel rounded-[24px] px-6 py-14 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3]">
+                    <Tag className="h-5 w-5" />
+                  </div>
+                  <p className="font-display mt-3.5 text-base font-bold text-[#1D1D1F]">
+                    {hasActiveFilters
+                      ? 'No services match your search or selected category.'
+                      : 'No laundry services found in the catalog yet.'}
+                  </p>
+                  <p className="mt-1 text-xs text-[#6E6E73]">
+                    {hasActiveFilters
+                      ? 'Try clearing your filters or searching a different keyword.'
+                      : 'Click "Add Service" above to add your first pricing item.'}
+                  </p>
+                </div>
+              ) : (
+                <motion.div
+                  key={`${selectedCategoryId}-${debouncedSearch}`}
+                  variants={STAGGER_CONTAINER}
+                  initial="hidden"
+                  animate="visible"
+                  className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
+                >
+                  {services.map((service) => {
+                    const isToggling = togglingServiceId === service.id;
+
+                    return (
+                      <motion.article
+                        key={service.id}
+                        variants={FADE_UP_ITEM}
+                        whileHover={hoverLift}
+                        className="glass-panel flex flex-col justify-between rounded-[22px] p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
+                      >
+                        <div>
+                          {/* Top Row: Category Pill + Status Badge */}
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center rounded-full bg-[#0071E3]/10 px-2.5 py-1 text-xs font-semibold text-[#0071E3]">
                               {service.categoryName}
                             </span>
-                            <span className="inline-flex items-center rounded-md bg-slate-200/70 px-2 py-0.5 text-xs font-medium text-slate-700">
+
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                                service.is_active
+                                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20'
+                                  : 'bg-slate-200/75 text-[#6E6E73] ring-1 ring-inset ring-slate-300/80'
+                              }`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  service.is_active
+                                    ? 'bg-emerald-500'
+                                    : 'bg-slate-400'
+                                }`}
+                              />
+                              {isToggling
+                                ? 'Updating...'
+                                : service.is_active
+                                  ? 'Active'
+                                  : 'Inactive'}
+                            </span>
+                          </div>
+
+                          {/* Service Name */}
+                          <h3 className="font-display mt-3.5 break-words text-lg font-bold tracking-tight text-[#1D1D1F]">
+                            {service.name}
+                          </h3>
+
+                          {/* Rate Display in JetBrains Mono */}
+                          <div className="mt-3 flex items-baseline gap-2">
+                            <span className="font-mono text-2xl font-extrabold tracking-tight text-[#1D1D1F]">
+                              {formatPHP(service.price_per_unit)}
+                            </span>
+                            <span className="rounded-lg bg-white/85 px-2 py-0.5 font-mono text-xs font-semibold text-[#6E6E73] ring-1 ring-slate-200/80">
                               {UNIT_LABEL[service.unit_type]}
                             </span>
                           </div>
                         </div>
 
-                        <p className="shrink-0 font-mono text-base font-bold text-slate-900">
-                          {formatPHP(service.price_per_unit)}
-                        </p>
-                      </div>
-
-                      <div className="mt-3.5 flex items-center justify-between border-t border-slate-200/80 pt-3">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={service.is_active}
-                            aria-label={`Toggle ${service.name} active status`}
-                            disabled={isToggling}
-                            onClick={() => void handleToggleServiceActive(service)}
-                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-                              service.is_active ? 'bg-emerald-500' : 'bg-slate-300'
-                            }`}
-                          >
-                            <span
-                              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
-                                service.is_active ? 'translate-x-6' : 'translate-x-1'
+                        {/* Footer Controls: Tactile Toggle + Edit / Delete */}
+                        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-4">
+                          <div className="flex items-center gap-2.5">
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={service.is_active}
+                              aria-label={`Toggle ${service.name} active status`}
+                              disabled={isToggling}
+                              onClick={() =>
+                                void handleToggleServiceActive(service)
+                              }
+                              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:ring-2 focus:ring-[#0071E3]/35 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
+                                service.is_active
+                                  ? 'bg-[#0071E3]'
+                                  : 'bg-slate-300'
                               }`}
-                            />
-                          </button>
-                          <span
-                            className={`text-xs font-semibold ${
-                              service.is_active ? 'text-emerald-700' : 'text-slate-500'
-                            }`}
-                          >
-                            {isToggling
-                              ? 'Saving...'
-                              : service.is_active
-                                ? 'Active'
-                                : 'Inactive'}
-                          </span>
-                        </div>
+                            >
+                              <span
+                                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                                  service.is_active
+                                    ? 'translate-x-6'
+                                    : 'translate-x-1'
+                                }`}
+                              />
+                            </button>
+                            <span className="text-xs font-medium text-[#6E6E73]">
+                              {service.is_active ? 'Visible' : 'Hidden'}
+                            </span>
+                          </div>
 
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditServiceModal(service)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingService(service)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditServiceModal(service)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#1D1D1F] transition hover:bg-white"
+                            >
+                              <Pencil className="h-3.5 w-3.5 text-[#0071E3]" />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingService(service)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </section>
-      </main>
+                      </motion.article>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </div>
+          </section>
+        </main>
+      </PageTransition>
 
       {/* Modals & Confirmation Dialogs */}
       <CategoryModal
@@ -881,7 +793,9 @@ export default function AdminServicesPage() {
         saving={savingCategory}
         serverError={categoryModalError}
         onSubmit={handleSaveCategory}
-        onClose={() => setCategoryModalOpen(false)}
+        onClose={() => {
+          if (!savingCategory) setCategoryModalOpen(false);
+        }}
       />
 
       <ServiceModal
@@ -891,7 +805,9 @@ export default function AdminServicesPage() {
         saving={savingService}
         serverError={serviceModalError}
         onSubmit={handleSaveService}
-        onClose={() => setServiceModalOpen(false)}
+        onClose={() => {
+          if (!savingService) setServiceModalOpen(false);
+        }}
       />
 
       <ConfirmDialog

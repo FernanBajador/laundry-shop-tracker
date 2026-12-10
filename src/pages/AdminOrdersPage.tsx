@@ -1,30 +1,35 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  AlertCircle,
   Calendar,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   Clock,
+  Eye,
   Filter,
   Loader2,
   MapPin,
-  Navigation,
   Phone,
   RefreshCw,
   Search,
   Settings2,
   Store,
+  Trash2,
   Truck,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import ConfirmDialog from '../components/ConfirmDialog';
 import ManageOrderModal, {
   type AdminOrderLineItem,
   type AdminOrderRecord,
   type ManageOrderSubmitPayload,
 } from '../components/admin/ManageOrderModal';
+import PageTransition from '../components/ui/PageTransition';
+import { CardSkeleton, TableRowSkeleton } from '../components/ui/Skeleton';
+import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import {
@@ -47,14 +52,11 @@ import {
   formatTime24To12,
 } from '../utils/orders';
 
-interface FeedbackBanner {
-  type: 'success' | 'error';
-  message: string;
-}
-
 function parseInitialStatusParam(raw: string | null): OrderStatus | '' {
   if (!raw) return '';
-  return ORDER_STATUSES.includes(raw as OrderStatus) ? (raw as OrderStatus) : '';
+  return ORDER_STATUSES.includes(raw as OrderStatus)
+    ? (raw as OrderStatus)
+    : '';
 }
 
 function parseInitialPaymentParam(raw: string | null): PaymentStatus | '' {
@@ -69,12 +71,12 @@ function parseInitialModeParam(raw: string | null): ServiceMode | '' {
 
 export default function AdminOrdersPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [orders, setOrders] = useState<AdminOrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
 
   // Filters & Live Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -88,132 +90,148 @@ export default function AdminOrdersPage() {
     parseInitialPaymentParam(searchParams.get('payment')),
   );
 
+  // Inline mutation states
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
+  const [updatingPaymentId, setUpdatingPaymentId] = useState<string | null>(
+    null,
+  );
+
+  // Delete ConfirmDialog state
+  const [deletingOrder, setDeletingOrder] = useState<AdminOrderRecord | null>(
+    null,
+  );
+  const [deletingOrderLoading, setDeletingOrderLoading] = useState(false);
+
   // Manage Order Modal State
-  const [managingOrder, setManagingOrder] = useState<AdminOrderRecord | null>(null);
+  const [managingOrder, setManagingOrder] = useState<AdminOrderRecord | null>(
+    null,
+  );
   const [savingOrder, setSavingOrder] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
-  const fetchAllOrders = useCallback(async (isRefresh = false) => {
-    if (isRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
+  const fetchAllOrders = useCallback(
+    async (isRefresh = false) => {
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
 
-    const { data, error } = await supabase
-      .from('orders')
-      .select(
-        `
-        id,
-        tracking_code,
-        customer_id,
-        service_mode,
-        pickup_address,
-        pickup_date,
-        status,
-        payment_method,
-        payment_status,
-        total_amount,
-        estimated_delivery_at,
-        assigned_rider,
-        special_instructions,
-        created_at,
-        profiles:customer_id (
+      const { data, error } = await supabase
+        .from('orders')
+        .select(
+          `
           id,
-          full_name,
-          phone
-        ),
-        order_items (
-          id,
-          service_id,
-          quantity,
-          unit_price,
-          subtotal,
-          services (
+          tracking_code,
+          customer_id,
+          service_mode,
+          pickup_address,
+          pickup_date,
+          status,
+          payment_method,
+          payment_status,
+          total_amount,
+          estimated_delivery_at,
+          assigned_rider,
+          special_instructions,
+          created_at,
+          profiles:customer_id (
             id,
-            name,
-            unit_type
+            full_name,
+            phone
+          ),
+          order_items (
+            id,
+            service_id,
+            quantity,
+            unit_price,
+            subtotal,
+            services (
+              id,
+              name,
+              unit_type
+            )
           )
+        `,
         )
-      `,
-      )
-      .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false });
 
-    if (error) {
-      setFeedback({
-        type: 'error',
-        message: `Failed to load order queue: ${error.message}`,
-      });
-      setLoading(false);
-      setRefreshing(false);
-      return;
-    }
+      if (error) {
+        toast.error('Failed to Load Order Queue', error.message);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
 
-    const mapped: AdminOrderRecord[] = (data ?? []).map((row) => {
-      const profileRel = row.profiles as unknown as
-        | { id: string; full_name: string; phone: string | null }
-        | Array<{ id: string; full_name: string; phone: string | null }>
-        | null;
-      const profileObj = Array.isArray(profileRel) ? profileRel[0] : profileRel;
-
-      const rawItems = (row.order_items ?? []) as unknown as Array<{
-        id: string;
-        service_id: string;
-        quantity: number;
-        unit_price: number;
-        subtotal: number;
-        services:
-          | { id: string; name: string; unit_type: UnitType }
-          | Array<{ id: string; name: string; unit_type: UnitType }>
+      const mapped: AdminOrderRecord[] = (data ?? []).map((row) => {
+        const profileRel = row.profiles as unknown as
+          | { id: string; full_name: string; phone: string | null }
+          | Array<{ id: string; full_name: string; phone: string | null }>
           | null;
-      }>;
+        const profileObj = Array.isArray(profileRel)
+          ? profileRel[0]
+          : profileRel;
 
-      const items: AdminOrderLineItem[] = rawItems.map((item) => {
-        const svcObj = Array.isArray(item.services)
-          ? item.services[0]
-          : item.services;
+        const rawItems = (row.order_items ?? []) as unknown as Array<{
+          id: string;
+          service_id: string;
+          quantity: number;
+          unit_price: number;
+          subtotal: number;
+          services:
+            | { id: string; name: string; unit_type: UnitType }
+            | Array<{ id: string; name: string; unit_type: UnitType }>
+            | null;
+        }>;
+
+        const items: AdminOrderLineItem[] = rawItems.map((item) => {
+          const svcObj = Array.isArray(item.services)
+            ? item.services[0]
+            : item.services;
+          return {
+            id: item.id,
+            service_id: item.service_id,
+            serviceName: svcObj?.name ?? 'Laundry Service',
+            unitType: svcObj?.unit_type ?? null,
+            quantity: Number(item.quantity),
+            unit_price: Number(item.unit_price),
+            subtotal: Number(item.subtotal),
+          };
+        });
+
         return {
-          id: item.id,
-          service_id: item.service_id,
-          serviceName: svcObj?.name ?? 'Laundry Service',
-          unitType: svcObj?.unit_type ?? null,
-          quantity: Number(item.quantity),
-          unit_price: Number(item.unit_price),
-          subtotal: Number(item.subtotal),
+          id: row.id,
+          tracking_code: row.tracking_code,
+          customer_id: row.customer_id,
+          service_mode: row.service_mode,
+          pickup_address: row.pickup_address,
+          pickup_date: row.pickup_date,
+          status: row.status,
+          payment_method: row.payment_method,
+          payment_status: row.payment_status,
+          total_amount: Number(row.total_amount),
+          estimated_delivery_at: row.estimated_delivery_at,
+          assigned_rider: row.assigned_rider,
+          special_instructions: row.special_instructions,
+          created_at: row.created_at,
+          customerName: profileObj?.full_name ?? 'Unknown Customer',
+          customerPhone: profileObj?.phone ?? null,
+          items,
         };
       });
 
-      return {
-        id: row.id,
-        tracking_code: row.tracking_code,
-        customer_id: row.customer_id,
-        service_mode: row.service_mode,
-        pickup_address: row.pickup_address,
-        pickup_date: row.pickup_date,
-        status: row.status,
-        payment_method: row.payment_method,
-        payment_status: row.payment_status,
-        total_amount: Number(row.total_amount),
-        estimated_delivery_at: row.estimated_delivery_at,
-        assigned_rider: row.assigned_rider,
-        special_instructions: row.special_instructions,
-        created_at: row.created_at,
-        customerName: profileObj?.full_name ?? 'Unknown Customer',
-        customerPhone: profileObj?.phone ?? null,
-        items,
-      };
-    });
-
-    setOrders(mapped);
-    setLoading(false);
-    setRefreshing(false);
-  }, []);
+      setOrders(mapped);
+      setLoading(false);
+      setRefreshing(false);
+    },
+    [toast],
+  );
 
   useEffect(() => {
     void fetchAllOrders(false);
   }, [fetchAllOrders]);
 
-  // Live filtered orders
+  // Live filtered orders (order code, customer name, phone, notes)
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return orders.filter((order) => {
@@ -221,7 +239,8 @@ export default function AdminOrdersPage() {
         !q ||
         order.tracking_code.toLowerCase().includes(q) ||
         order.customerName.toLowerCase().includes(q) ||
-        (order.customerPhone?.toLowerCase().includes(q) ?? false);
+        (order.customerPhone?.toLowerCase().includes(q) ?? false) ||
+        (order.special_instructions?.toLowerCase().includes(q) ?? false);
       const matchesStatus = !statusFilter || order.status === statusFilter;
       const matchesMode = !modeFilter || order.service_mode === modeFilter;
       const matchesPayment =
@@ -229,6 +248,24 @@ export default function AdminOrdersPage() {
       return matchesQuery && matchesStatus && matchesMode && matchesPayment;
     });
   }, [orders, searchQuery, statusFilter, modeFilter, paymentFilter]);
+
+  // Status counts for quick-filter pills
+  const statusCounts = useMemo(() => {
+    const counts: Record<OrderStatus, number> = {
+      pending: 0,
+      picked_up: 0,
+      washing: 0,
+      drying: 0,
+      folding: 0,
+      out_for_delivery: 0,
+      completed: 0,
+      cancelled: 0,
+    };
+    for (const o of orders) {
+      counts[o.status] += 1;
+    }
+    return counts;
+  }, [orders]);
 
   const handleResetFilters = () => {
     setSearchQuery('');
@@ -243,6 +280,101 @@ export default function AdminOrdersPage() {
   const openManageModal = (order: AdminOrderRecord) => {
     setManagingOrder(order);
     setModalError(null);
+  };
+
+  // Inline Status Update (triggers trg_log_order_status_change audit log in DB)
+  const handleInlineStatusChange = async (
+    order: AdminOrderRecord,
+    nextStatus: OrderStatus,
+  ) => {
+    if (nextStatus === order.status) return;
+    setUpdatingStatusId(order.id);
+
+    const { error } = await supabase
+      .from('orders')
+      .update({ status: nextStatus })
+      .eq('id', order.id);
+
+    setUpdatingStatusId(null);
+
+    if (error) {
+      toast.error(
+        `Status Update Failed (${order.tracking_code})`,
+        error.message,
+      );
+      return;
+    }
+
+    setOrders((prev) =>
+      prev.map((item) =>
+        item.id === order.id ? { ...item, status: nextStatus } : item,
+      ),
+    );
+    toast.success(
+      `Order ${order.tracking_code} Updated`,
+      `Status changed to "${ORDER_STATUS_META[nextStatus].label}" and logged to timeline.`,
+    );
+  };
+
+  // Inline Payment Status Toggle
+  const handleInlinePaymentToggle = async (order: AdminOrderRecord) => {
+    const nextPayment: PaymentStatus =
+      order.payment_status === 'paid' ? 'unpaid' : 'paid';
+    setUpdatingPaymentId(order.id);
+
+    const { error } = await supabase
+      .from('orders')
+      .update({ payment_status: nextPayment })
+      .eq('id', order.id);
+
+    setUpdatingPaymentId(null);
+
+    if (error) {
+      toast.error(
+        `Payment Update Failed (${order.tracking_code})`,
+        error.message,
+      );
+      return;
+    }
+
+    setOrders((prev) =>
+      prev.map((item) =>
+        item.id === order.id ? { ...item, payment_status: nextPayment } : item,
+      ),
+    );
+    toast.success(
+      `Payment ${nextPayment === 'paid' ? 'Marked Paid' : 'Marked Unpaid'}`,
+      `Order ${order.tracking_code} is now ${PAYMENT_STATUS_META[nextPayment].label}.`,
+    );
+  };
+
+  // Confirm Delete Order (cascades order_items, order_status_logs, order_reviews)
+  const handleConfirmDeleteOrder = async () => {
+    if (!deletingOrder) return;
+    const target = deletingOrder;
+    setDeletingOrderLoading(true);
+
+    const { error } = await supabase
+      .from('orders')
+      .delete()
+      .eq('id', target.id);
+
+    setDeletingOrderLoading(false);
+    setDeletingOrder(null);
+
+    if (error) {
+      toast.error(
+        `Failed to Delete ${target.tracking_code}`,
+        error.message,
+      );
+      return;
+    }
+
+    setOrders((prev) => prev.filter((item) => item.id !== target.id));
+    toast.success(
+      'Order Deleted',
+      `Order ${target.tracking_code} (${target.customerName}) has been removed.`,
+    );
   };
 
   // Save updates from ManageOrderModal
@@ -269,6 +401,7 @@ export default function AdminOrdersPage() {
         setModalError(
           `Failed to update item quantities: ${failedItem.error.message}`,
         );
+        toast.error('Quantity Update Failed', failedItem.error.message);
         return;
       }
     }
@@ -288,6 +421,7 @@ export default function AdminOrdersPage() {
     if (orderError) {
       setSavingOrder(false);
       setModalError(`Failed to update order: ${orderError.message}`);
+      toast.error('Order Update Failed', orderError.message);
       return;
     }
 
@@ -314,14 +448,23 @@ export default function AdminOrdersPage() {
 
     setSavingOrder(false);
     setManagingOrder(null);
-    setFeedback({
-      type: noteWarning ? 'error' : 'success',
-      message: noteWarning
-        ? `Updated order ${code}, but failed to append staff remark: ${noteWarning}`
-        : statusChanged
-          ? `Updated order ${code} to "${ORDER_STATUS_META[payload.status].label}" and logged status change.`
-          : `Saved updates for order ${code} (${formatPHP(payload.total_amount)}).`,
-    });
+
+    if (noteWarning) {
+      toast.error(
+        `Order ${code} Saved (Remark Warning)`,
+        `Order updated, but failed to append staff remark: ${noteWarning}`,
+      );
+    } else if (statusChanged) {
+      toast.success(
+        `Order ${code} Updated`,
+        `Moved to "${ORDER_STATUS_META[payload.status].label}" and logged status change.`,
+      );
+    } else {
+      toast.success(
+        `Order ${code} Saved`,
+        `Updated details saved (${formatPHP(payload.total_amount)}).`,
+      );
+    }
 
     await fetchAllOrders(true);
   };
@@ -331,517 +474,705 @@ export default function AdminOrdersPage() {
   );
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-slate-50">
+    <div className="min-h-screen overflow-x-clip bg-[#F5F5F7] pb-16 text-[#1D1D1F]">
       <Navbar />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        {/* Page Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700">
-              <ClipboardList className="h-3.5 w-3.5" />
-              Admin Operations
+      <PageTransition>
+        <main className="mx-auto w-[calc(100%-32px)] max-w-[1600px] pt-8 sm:pt-10 lg:w-[92%]">
+          {/* Page Header */}
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <span className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1D1D1F]">
+                <ClipboardList className="h-3.5 w-3.5 text-[#0071E3]" />
+                Admin Operations
+              </span>
+              <h1 className="font-display mt-3 text-3xl font-extrabold tracking-[-0.03em] text-[#1D1D1F] sm:text-4xl">
+                Order Queue Management
+              </h1>
+              <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#3A3A3C] sm:text-[15px]">
+                Advance laundry stages inline, assign riders, set ETAs, weigh
+                garment loads, and reconcile payments in real time.
+              </p>
             </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Order Queue Management
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Advance laundry stages, assign riders, set ETAs, verify shop weights, and
-              reconcile payments in real time.
-            </p>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 font-mono text-xs font-bold text-[#1D1D1F]">
+                {filteredOrders.length}
+                <span className="font-sans font-medium text-[#6E6E73]">
+                  {filteredOrders.length === 1 ? 'order' : 'orders'}
+                </span>
+              </span>
+
+              <button
+                type="button"
+                onClick={() => void fetchAllOrders(true)}
+                disabled={loading || refreshing}
+                className="glass-pill inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`h-4 w-4 text-[#0071E3] ${
+                    loading || refreshing ? 'animate-spin' : ''
+                  }`}
+                />
+                Refresh Queue
+              </button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => void fetchAllOrders(true)}
-              disabled={loading || refreshing}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {loading || refreshing ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <RefreshCw className="h-4 w-4" />
-              )}
-              Refresh Queue
-            </button>
-          </div>
-        </div>
-
-        {/* Dismissible Feedback Banner */}
-        {feedback && (
-          <div
-            role={feedback.type === 'error' ? 'alert' : 'status'}
-            className={`mt-5 flex items-start justify-between gap-3 rounded-2xl border px-4 py-3.5 text-sm shadow-xs ${
-              feedback.type === 'error'
-                ? 'border-rose-200 bg-rose-50 text-rose-800'
-                : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-            }`}
+          {/* Frosted-Glass Filter Toolbar */}
+          <section
+            aria-label="Filter Order Queue"
+            className="glass-panel mt-7 rounded-[20px] p-4"
           >
-            <div className="flex items-start gap-2.5">
-              {feedback.type === 'error' ? (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-              ) : (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-              )}
-              <span className="leading-relaxed">{feedback.message}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              aria-label="Dismiss notification"
-              className="rounded-lg p-1 opacity-70 transition hover:bg-black/5 hover:opacity-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+              <div className="relative sm:col-span-2 lg:col-span-4">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6E6E73]" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search code, customer, phone, or notes..."
+                  aria-label="Search by order code, customer name, phone, or notes"
+                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-3.5 pl-10 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                />
+              </div>
 
-        {/* Queue Card: Filters + Table/Cards */}
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
-          {/* Search & Multi-Facet Filter Bar */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-            <div className="relative sm:col-span-2 lg:col-span-4">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search order code or customer name..."
-                aria-label="Search by order code or customer name"
-                className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-              />
+              <div className="relative lg:col-span-3">
+                <Filter className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6E6E73]" />
+                <select
+                  value={statusFilter}
+                  onChange={(e) =>
+                    setStatusFilter(e.target.value as OrderStatus | '')
+                  }
+                  aria-label="Filter by order status"
+                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 py-2.5 pr-7 pl-10 text-sm font-medium text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                >
+                  <option value="">All Statuses</option>
+                  {ORDER_STATUSES.map((st) => (
+                    <option key={st} value={st}>
+                      {ORDER_STATUS_META[st].label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="relative lg:col-span-2">
+                <select
+                  value={modeFilter}
+                  onChange={(e) =>
+                    setModeFilter(e.target.value as ServiceMode | '')
+                  }
+                  aria-label="Filter by fulfillment type"
+                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 px-3 py-2.5 text-sm font-medium text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                >
+                  <option value="">All Fulfillment</option>
+                  <option value="pickup_delivery">Pick-Up &amp; Delivery</option>
+                  <option value="walk_in">Walk-In Drop-Off</option>
+                </select>
+              </div>
+
+              <div className="relative lg:col-span-2">
+                <select
+                  value={paymentFilter}
+                  onChange={(e) =>
+                    setPaymentFilter(e.target.value as PaymentStatus | '')
+                  }
+                  aria-label="Filter by payment status"
+                  className="block w-full rounded-xl border border-slate-200/85 bg-white/85 px-3 py-2.5 text-sm font-medium text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
+                >
+                  <option value="">All Payments</option>
+                  <option value="unpaid">Unpaid</option>
+                  <option value="paid">Paid</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 lg:col-span-1">
+                {hasActiveFilters ? (
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="inline-flex w-full items-center justify-center gap-1 rounded-xl border border-slate-200/85 bg-white/95 px-3 py-2.5 text-xs font-semibold text-[#1D1D1F] transition hover:bg-white"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Reset
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void fetchAllOrders(true)}
+                    disabled={loading || refreshing}
+                    title="Refresh order queue"
+                    aria-label="Refresh order queue"
+                    className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-slate-200/85 bg-white/85 text-[#0071E3] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <RefreshCw
+                      className={`h-4 w-4 ${
+                        loading || refreshing ? 'animate-spin' : ''
+                      }`}
+                    />
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="relative lg:col-span-3">
-              <Filter className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <select
-                value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value as OrderStatus | '')
-                }
-                aria-label="Filter by order status"
-                className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-7 pl-9 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+            {/* Quick Status Filter Pills */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-200/60 pt-3">
+              <button
+                type="button"
+                onClick={() => setStatusFilter('')}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  statusFilter === ''
+                    ? 'bg-[#0071E3] text-white shadow-[0_4px_12px_rgba(0,113,227,0.28)]'
+                    : 'bg-white/80 text-[#3A3A3C] ring-1 ring-slate-200/80 hover:bg-white hover:text-[#1D1D1F]'
+                }`}
               >
-                <option value="">All Statuses</option>
-                {ORDER_STATUSES.map((st) => (
-                  <option key={st} value={st}>
-                    {ORDER_STATUS_META[st].label}
-                  </option>
-                ))}
-              </select>
-            </div>
+                All
+                <span
+                  className={`font-mono text-[11px] ${
+                    statusFilter === '' ? 'text-white/90' : 'text-[#6E6E73]'
+                  }`}
+                >
+                  {orders.length}
+                </span>
+              </button>
 
-            <div className="relative lg:col-span-2">
-              <select
-                value={modeFilter}
-                onChange={(e) =>
-                  setModeFilter(e.target.value as ServiceMode | '')
-                }
-                aria-label="Filter by fulfillment type"
-                className="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-              >
-                <option value="">All Fulfillment</option>
-                <option value="pickup_delivery">Pick-Up &amp; Delivery</option>
-                <option value="walk_in">Walk-In Drop-Off</option>
-              </select>
+              {ORDER_STATUSES.map((st) => {
+                const active = statusFilter === st;
+                const meta = ORDER_STATUS_META[st];
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(active ? '' : st)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+                      active
+                        ? 'bg-[#0071E3] text-white shadow-[0_4px_12px_rgba(0,113,227,0.28)]'
+                        : 'bg-white/80 text-[#3A3A3C] ring-1 ring-slate-200/80 hover:bg-white hover:text-[#1D1D1F]'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        active ? 'bg-white' : meta.dotClass
+                      }`}
+                    />
+                    {meta.label}
+                    <span
+                      className={`font-mono text-[11px] ${
+                        active ? 'text-white/90' : 'text-[#6E6E73]'
+                      }`}
+                    >
+                      {statusCounts[st]}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+          </section>
 
-            <div className="relative lg:col-span-2">
-              <select
-                value={paymentFilter}
-                onChange={(e) =>
-                  setPaymentFilter(e.target.value as PaymentStatus | '')
-                }
-                aria-label="Filter by payment status"
-                className="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
-              >
-                <option value="">All Payments</option>
-                <option value="unpaid">Unpaid</option>
-                <option value="paid">Paid</option>
-              </select>
-            </div>
+          {/* Orders Display */}
+          <section aria-label="Order Queue List" className="mt-6">
+            {loading ? (
+              <>
+                {/* Desktop Loading Skeleton Table */}
+                <div className="glass-panel hidden overflow-hidden rounded-[24px] lg:block">
+                  <div className="border-b border-slate-200/70 bg-white/55 px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
+                    Loading laundry order queue...
+                  </div>
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <TableRowSkeleton key={idx} columns={7} />
+                  ))}
+                </div>
 
-            <div className="flex items-center lg:col-span-1">
-              {hasActiveFilters ? (
+                {/* Mobile Loading Skeleton Cards */}
+                <div className="space-y-4 lg:hidden">
+                  {Array.from({ length: 4 }).map((_, idx) => (
+                    <CardSkeleton key={idx} className="rounded-[20px]" />
+                  ))}
+                </div>
+              </>
+            ) : orders.length === 0 ? (
+              <div className="glass-panel rounded-[24px] px-6 py-16 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3]">
+                  <ClipboardList className="h-7 w-7" />
+                </div>
+                <h2 className="font-display mt-4 text-lg font-bold text-[#1D1D1F]">
+                  No orders in the queue yet
+                </h2>
+                <p className="mt-1.5 text-sm text-[#6E6E73]">
+                  Customer bookings will appear here automatically as soon as
+                  they are placed.
+                </p>
+              </div>
+            ) : filteredOrders.length === 0 ? (
+              <div className="glass-panel rounded-[24px] px-6 py-14 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-200/70 text-[#6E6E73]">
+                  <Search className="h-5 w-5" />
+                </div>
+                <p className="font-display mt-3.5 text-base font-bold text-[#1D1D1F]">
+                  No orders match your current search or filters
+                </p>
+                <p className="mt-1 text-xs text-[#6E6E73]">
+                  Try clearing your active filters or searching with another
+                  order code or customer name.
+                </p>
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="inline-flex w-full items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="btn-apple-blue mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
                 >
-                  <X className="h-3.5 w-3.5" />
-                  Reset
+                  Clear All Filters
                 </button>
-              ) : (
-                <span className="w-full text-center text-xs font-semibold text-slate-500">
-                  {filteredOrders.length} total
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Results Count Indicator when filtering */}
-          {!loading && hasActiveFilters && (
-            <p className="mt-3 text-xs text-slate-500">
-              Showing{' '}
-              <span className="font-semibold text-slate-800">
-                {filteredOrders.length}
-              </span>{' '}
-              of {orders.length} {orders.length === 1 ? 'order' : 'orders'}
-            </p>
-          )}
-
-          {/* Content */}
-          {loading ? (
-            <div className="flex flex-col items-center justify-center py-16">
-              <Loader2 className="h-7 w-7 animate-spin text-indigo-600" />
-              <p className="mt-2.5 text-sm text-slate-500">
-                Loading laundry order queue...
-              </p>
-            </div>
-          ) : orders.length === 0 ? (
-            <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-12 text-center">
-              <ClipboardList className="mx-auto h-8 w-8 text-slate-400" />
-              <p className="mt-2 text-sm font-semibold text-slate-700">
-                No orders in the queue yet.
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Customer bookings will appear here automatically as soon as they are placed.
-              </p>
-            </div>
-          ) : filteredOrders.length === 0 ? (
-            <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-10 text-center">
-              <p className="text-sm font-semibold text-slate-700">
-                No orders match your current search or filter criteria.
-              </p>
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
-              >
-                Clear All Filters
-              </button>
-            </div>
-          ) : (
-            <>
-              {/* Desktop Table (xl / 1280px+ zero horizontal overflow) */}
-              <div className="mt-5 hidden overflow-hidden rounded-xl border border-slate-200 xl:block">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    <tr>
-                      <th scope="col" className="px-4 py-3.5">
-                        Order Code
-                      </th>
-                      <th scope="col" className="px-4 py-3.5">
-                        Customer
-                      </th>
-                      <th scope="col" className="px-4 py-3.5">
-                        Fulfillment &amp; Rider
-                      </th>
-                      <th scope="col" className="px-4 py-3.5">
-                        Status
-                      </th>
-                      <th scope="col" className="px-4 py-3.5">
-                        Payment
-                      </th>
-                      <th scope="col" className="px-4 py-3.5 text-right">
-                        Total (₱)
-                      </th>
-                      <th scope="col" className="px-4 py-3.5 text-right">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
-                    {filteredOrders.map((order) => {
-                      const statusMeta = ORDER_STATUS_META[order.status];
-                      const paymentMeta = PAYMENT_STATUS_META[order.payment_status];
-                      const decodedNotes = decodeSpecialInstructions(
-                        order.special_instructions,
-                      );
-
-                      return (
-                        <tr
-                          key={order.id}
-                          className="align-top transition hover:bg-slate-50/80"
+              </div>
+            ) : (
+              <>
+                {/* Desktop Table (lg+, zero horizontal overflow) */}
+                <div className="glass-panel hidden overflow-hidden rounded-[24px] lg:block">
+                  <div className="overflow-x-auto">
+                  <table className="w-full table-auto divide-y divide-slate-200/70 text-left text-sm">
+                    <thead className="bg-white/55 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]">
+                      <tr>
+                        <th scope="col" className="px-3 py-4 xl:px-5">
+                          Order Code
+                        </th>
+                        <th scope="col" className="px-3 py-4 xl:px-5">
+                          Customer
+                        </th>
+                        <th scope="col" className="px-3 py-4 xl:px-5">
+                          Fulfillment &amp; Rider
+                        </th>
+                        <th scope="col" className="px-3 py-4 xl:px-5">
+                          Status
+                        </th>
+                        <th scope="col" className="px-3 py-4 xl:px-5">
+                          Payment
+                        </th>
+                        <th
+                          scope="col"
+                          className="px-3 py-4 text-right xl:px-5"
                         >
-                          <td className="px-4 py-4 whitespace-nowrap">
-                            <Link
-                              to={`/orders/${order.id}`}
-                              className="inline-block rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-bold text-slate-900 transition hover:bg-indigo-100 hover:text-indigo-800"
-                            >
-                              {order.tracking_code}
-                            </Link>
-                            <p className="mt-1 text-[11px] text-slate-500">
-                              {formatShortDate(order.created_at)}
-                            </p>
-                            <p className="text-[11px] font-medium text-slate-500">
-                              {order.items.length}{' '}
-                              {order.items.length === 1 ? 'item' : 'items'}
-                            </p>
-                          </td>
+                          Total (₱)
+                        </th>
+                        <th
+                          scope="col"
+                          className="px-3 py-4 text-right xl:px-5"
+                        >
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200/60 bg-white/40">
+                      {filteredOrders.map((order) => {
+                        const statusMeta = ORDER_STATUS_META[order.status];
+                        const paymentMeta =
+                          PAYMENT_STATUS_META[order.payment_status];
+                        const decodedNotes = decodeSpecialInstructions(
+                          order.special_instructions,
+                        );
+                        const isStatusBusy = updatingStatusId === order.id;
+                        const isPaymentBusy = updatingPaymentId === order.id;
 
-                          <td className="max-w-[200px] px-4 py-4">
-                            <p className="truncate text-sm font-semibold text-slate-900">
-                              {order.customerName}
-                            </p>
-                            {order.customerPhone && (
-                              <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                                <Phone className="h-3 w-3 shrink-0 text-slate-400" />
-                                <span className="truncate">{order.customerPhone}</span>
-                              </p>
-                            )}
-                            <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
-                              <Calendar className="h-3 w-3 shrink-0 text-slate-400" />
-                              <span>
-                                {formatShortDate(order.pickup_date)}
-                                {decodedNotes.preferredTime
-                                  ? ` · ${formatTime24To12(decodedNotes.preferredTime)}`
-                                  : ''}
-                              </span>
-                            </p>
-                          </td>
-
-                          <td className="max-w-[230px] px-4 py-4">
-                            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                              {order.service_mode === 'pickup_delivery' ? (
-                                <Truck className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-                              ) : (
-                                <Store className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                              )}
-                              <span>{SERVICE_MODE_LABELS[order.service_mode]}</span>
-                            </div>
-                            {order.assigned_rider?.trim() ? (
-                              <p className="mt-1 truncate text-xs text-slate-600">
-                                Rider: {order.assigned_rider}
-                              </p>
-                            ) : (
-                              <p className="mt-1 text-xs text-amber-700">
-                                Unassigned rider
-                              </p>
-                            )}
-                            {order.estimated_delivery_at && (
-                              <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
-                                <Clock className="h-3 w-3 shrink-0 text-slate-400" />
-                                <span className="truncate">
-                                  ETA: {formatDateTime(order.estimated_delivery_at)}
-                                </span>
-                              </p>
-                            )}
-                          </td>
-
-                          <td className="px-4 py-4 whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}
-                            >
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
-                              />
-                              {statusMeta.label}
-                            </span>
-                          </td>
-
-                          <td className="px-4 py-4 whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${paymentMeta.badgeClass}`}
-                            >
-                              {paymentMeta.label}
-                            </span>
-                            <p className="mt-1 text-xs text-slate-500">
-                              {PAYMENT_METHOD_LABELS[order.payment_method]}
-                            </p>
-                          </td>
-
-                          <td className="px-4 py-4 text-right font-mono text-sm font-bold text-slate-900 whitespace-nowrap">
-                            {formatPHP(order.total_amount)}
-                          </td>
-
-                          <td className="px-4 py-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => openManageModal(order)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-indigo-700"
-                              >
-                                <Settings2 className="h-3.5 w-3.5" />
-                                Manage Order
-                              </button>
+                        return (
+                          <tr
+                            key={order.id}
+                            className="align-top transition hover:bg-white/80"
+                          >
+                            {/* Order Code */}
+                            <td className="px-3 py-4 whitespace-nowrap xl:px-5">
                               <Link
                                 to={`/orders/${order.id}`}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                                className="inline-block rounded-xl border border-slate-200/85 bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs transition hover:border-[#0071E3]/40 hover:text-[#0071E3]"
                               >
-                                <Navigation className="h-3.5 w-3.5 text-sky-600" />
-                                View Tracker
+                                {order.tracking_code}
                               </Link>
+                              <p className="mt-1.5 font-mono text-[11px] text-[#6E6E73]">
+                                {formatShortDate(order.created_at)}
+                              </p>
+                              <p className="text-[11px] font-medium text-[#6E6E73]">
+                                {order.items.length}{' '}
+                                {order.items.length === 1 ? 'item' : 'items'}
+                              </p>
+                            </td>
+
+                            {/* Customer */}
+                            <td className="max-w-[140px] px-3 py-4 xl:max-w-[210px] xl:px-5">
+                              <p className="truncate text-sm font-bold text-[#1D1D1F]">
+                                {order.customerName}
+                              </p>
+                              {order.customerPhone && (
+                                <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-[#6E6E73]">
+                                  <Phone className="h-3 w-3 shrink-0" />
+                                  <span className="truncate">
+                                    {order.customerPhone}
+                                  </span>
+                                </p>
+                              )}
+                              <p className="mt-1 flex items-center gap-1 text-[11px] text-[#6E6E73]">
+                                <Calendar className="h-3 w-3 shrink-0" />
+                                <span className="truncate font-mono">
+                                  {formatShortDate(order.pickup_date)}
+                                  {decodedNotes.preferredTime
+                                    ? ` · ${formatTime24To12(decodedNotes.preferredTime)}`
+                                    : ''}
+                                </span>
+                              </p>
+                            </td>
+
+                            {/* Fulfillment & Rider */}
+                            <td className="max-w-[135px] px-3 py-4 xl:max-w-[220px] xl:px-5">
+                              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1D1D1F]">
+                                {order.service_mode === 'pickup_delivery' ? (
+                                  <Truck className="h-3.5 w-3.5 shrink-0 text-[#0071E3]" />
+                                ) : (
+                                  <Store className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                                )}
+                                <span className="truncate">
+                                  {SERVICE_MODE_LABELS[order.service_mode]}
+                                </span>
+                              </div>
+                              {order.assigned_rider?.trim() ? (
+                                <p className="mt-1 truncate text-xs text-[#3A3A3C]">
+                                  Rider: {order.assigned_rider}
+                                </p>
+                              ) : (
+                                <p className="mt-1 text-xs font-medium text-amber-700">
+                                  Unassigned rider
+                                </p>
+                              )}
+                              {order.estimated_delivery_at && (
+                                <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-[#6E6E73]">
+                                  <Clock className="h-3 w-3 shrink-0" />
+                                  <span className="truncate">
+                                    {formatDateTime(
+                                      order.estimated_delivery_at,
+                                    )}
+                                  </span>
+                                </p>
+                              )}
+                            </td>
+
+                            {/* Inline Status Update Control */}
+                            <td className="px-3 py-4 whitespace-nowrap xl:px-5">
+                              <div className="relative inline-flex items-center">
+                                <span
+                                  className={`pointer-events-none absolute left-2.5 h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
+                                />
+                                <select
+                                  aria-label={`Update status for ${order.tracking_code}`}
+                                  disabled={isStatusBusy}
+                                  value={order.status}
+                                  onChange={(e) =>
+                                    void handleInlineStatusChange(
+                                      order,
+                                      e.target.value as OrderStatus,
+                                    )
+                                  }
+                                  className={`max-w-[138px] cursor-pointer appearance-none truncate rounded-full py-1.5 pr-7 pl-6 text-xs font-semibold transition focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 xl:max-w-none ${statusMeta.badgeClass}`}
+                                >
+                                  {ORDER_STATUSES.map((st) => (
+                                    <option
+                                      key={st}
+                                      value={st}
+                                      className="bg-white text-[#1D1D1F]"
+                                    >
+                                      {ORDER_STATUS_META[st].label}
+                                    </option>
+                                  ))}
+                                </select>
+                                {isStatusBusy ? (
+                                  <Loader2 className="pointer-events-none absolute right-2 h-3 w-3 animate-spin" />
+                                ) : (
+                                  <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 opacity-70" />
+                                )}
+                              </div>
+                            </td>
+
+                            {/* Inline Payment Status Toggle */}
+                            <td className="max-w-[115px] px-3 py-4 xl:max-w-none xl:px-5 xl:whitespace-nowrap">
+                              <button
+                                type="button"
+                                disabled={isPaymentBusy}
+                                onClick={() =>
+                                  void handleInlinePaymentToggle(order)
+                                }
+                                title={`Click to mark as ${order.payment_status === 'paid' ? 'Unpaid' : 'Paid'}`}
+                                className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60 ${paymentMeta.badgeClass}`}
+                              >
+                                {isPaymentBusy ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : order.payment_status === 'paid' ? (
+                                  <CheckCircle2 className="h-3 w-3" />
+                                ) : null}
+                                {paymentMeta.label}
+                              </button>
+                              <p className="mt-1 truncate text-[11px] text-[#6E6E73]">
+                                {PAYMENT_METHOD_LABELS[order.payment_method]}
+                              </p>
+                            </td>
+
+                            {/* Total */}
+                            <td className="px-3 py-4 text-right font-mono text-sm font-extrabold whitespace-nowrap text-[#1D1D1F] xl:px-5">
+                              {formatPHP(order.total_amount)}
+                            </td>
+
+                            {/* Actions */}
+                            <td className="px-3 py-4 text-right whitespace-nowrap xl:px-5">
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openManageModal(order)}
+                                  title="Manage order details"
+                                  className="btn-apple-blue inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold xl:px-3"
+                                >
+                                  <Settings2 className="h-3.5 w-3.5" />
+                                  <span className="hidden xl:inline">
+                                    Manage
+                                  </span>
+                                </button>
+                                <Link
+                                  to={`/orders/${order.id}`}
+                                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-[#1D1D1F] transition hover:bg-white"
+                                >
+                                  <Eye className="h-3.5 w-3.5 text-[#0071E3]" />
+                                  <span>View</span>
+                                </Link>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeletingOrder(order)}
+                                  aria-label={`Delete order ${order.tracking_code}`}
+                                  title={`Delete order ${order.tracking_code}`}
+                                  className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white/95 px-2 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 xl:px-2.5"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <span className="hidden 2xl:inline">
+                                    Delete
+                                  </span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  </div>
+                </div>
+
+                {/* Mobile & Tablet Stacked Cards (< lg, 375px-safe zero overflow) */}
+                <div className="space-y-4 lg:hidden">
+                  {filteredOrders.map((order) => {
+                    const statusMeta = ORDER_STATUS_META[order.status];
+                    const paymentMeta =
+                      PAYMENT_STATUS_META[order.payment_status];
+                    const decodedNotes = decodeSpecialInstructions(
+                      order.special_instructions,
+                    );
+                    const isStatusBusy = updatingStatusId === order.id;
+                    const isPaymentBusy = updatingPaymentId === order.id;
+
+                    return (
+                      <article
+                        key={order.id}
+                        className="glass-panel rounded-[20px] p-5"
+                      >
+                        {/* Top Row: Code + Inline Status Select */}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Link
+                            to={`/orders/${order.id}`}
+                            className="rounded-xl border border-slate-200/85 bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#1D1D1F] shadow-2xs"
+                          >
+                            {order.tracking_code}
+                          </Link>
+
+                          <div className="relative inline-flex items-center">
+                            <span
+                              className={`pointer-events-none absolute left-2.5 h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
+                            />
+                            <select
+                              aria-label={`Update status for ${order.tracking_code}`}
+                              disabled={isStatusBusy}
+                              value={order.status}
+                              onChange={(e) =>
+                                void handleInlineStatusChange(
+                                  order,
+                                  e.target.value as OrderStatus,
+                                )
+                              }
+                              className={`cursor-pointer appearance-none rounded-full py-1 pr-7 pl-6 text-xs font-semibold transition focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none disabled:opacity-60 ${statusMeta.badgeClass}`}
+                            >
+                              {ORDER_STATUSES.map((st) => (
+                                <option
+                                  key={st}
+                                  value={st}
+                                  className="bg-white text-[#1D1D1F]"
+                                >
+                                  {ORDER_STATUS_META[st].label}
+                                </option>
+                              ))}
+                            </select>
+                            {isStatusBusy ? (
+                              <Loader2 className="pointer-events-none absolute right-2 h-3 w-3 animate-spin" />
+                            ) : (
+                              <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 opacity-70" />
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Customer & Fulfillment */}
+                        <div className="mt-3.5 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                          <div className="flex min-w-0 items-center gap-1.5 text-[#1D1D1F]">
+                            <UserIcon className="h-3.5 w-3.5 shrink-0 text-[#6E6E73]" />
+                            <span className="truncate font-bold">
+                              {order.customerName}
+                            </span>
+                            {order.customerPhone && (
+                              <span className="shrink-0 font-mono text-[11px] text-[#6E6E73]">
+                                &middot; {order.customerPhone}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1.5 text-[#3A3A3C]">
+                            {order.service_mode === 'pickup_delivery' ? (
+                              <Truck className="h-3.5 w-3.5 shrink-0 text-[#0071E3]" />
+                            ) : (
+                              <Store className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                            )}
+                            <span className="font-semibold">
+                              {SERVICE_MODE_LABELS[order.service_mode]}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 font-mono text-[11px] text-[#6E6E73]">
+                            <Calendar className="h-3.5 w-3.5 shrink-0" />
+                            <span>
+                              {formatShortDate(order.pickup_date)}
+                              {decodedNotes.preferredTime
+                                ? ` · ${formatTime24To12(decodedNotes.preferredTime)}`
+                                : ''}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isPaymentBusy}
+                              onClick={() =>
+                                void handleInlinePaymentToggle(order)
+                              }
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition disabled:opacity-60 ${paymentMeta.badgeClass}`}
+                            >
+                              {isPaymentBusy ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : order.payment_status === 'paid' ? (
+                                <CheckCircle2 className="h-3 w-3" />
+                              ) : null}
+                              {paymentMeta.label}
+                            </button>
+                            <span className="text-[#6E6E73]">
+                              &middot;{' '}
+                              {PAYMENT_METHOD_LABELS[order.payment_method]}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Address & Rider Info */}
+                        {order.service_mode === 'pickup_delivery' &&
+                          order.pickup_address && (
+                            <div className="mt-3 flex items-start gap-2 rounded-xl border border-slate-200/70 bg-white/80 px-3 py-2 text-xs text-[#3A3A3C]">
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0071E3]" />
+                              <span className="break-words">
+                                {order.pickup_address}
+                              </span>
                             </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          )}
 
-              {/* Mobile & Tablet Order Cards (< xl, 375px-friendly zero overflow) */}
-              <div className="mt-4 space-y-3.5 xl:hidden">
-                {filteredOrders.map((order) => {
-                  const statusMeta = ORDER_STATUS_META[order.status];
-                  const paymentMeta = PAYMENT_STATUS_META[order.payment_status];
-                  const decodedNotes = decodeSpecialInstructions(
-                    order.special_instructions,
-                  );
-
-                  return (
-                    <article
-                      key={order.id}
-                      className="rounded-xl border border-slate-200 bg-slate-50/50 p-4"
-                    >
-                      {/* Top Row: Code + Status */}
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Link
-                          to={`/orders/${order.id}`}
-                          className="rounded-lg bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold text-white"
-                        >
-                          {order.tracking_code}
-                        </Link>
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
-                          />
-                          {statusMeta.label}
-                        </span>
-                      </div>
-
-                      {/* Customer & Fulfillment */}
-                      <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                        <div className="flex items-center gap-1.5 text-slate-800">
-                          <UserIcon className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                          <span className="truncate font-semibold">
-                            {order.customerName}
+                        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#3A3A3C]">
+                          <span>
+                            <strong className="font-semibold text-[#1D1D1F]">
+                              Rider:
+                            </strong>{' '}
+                            {order.assigned_rider?.trim() ||
+                              'Pending assignment'}
                           </span>
-                          {order.customerPhone && (
-                            <span className="shrink-0 text-slate-500">
-                              &middot; {order.customerPhone}
+                          {order.estimated_delivery_at && (
+                            <span className="font-mono text-[11px] text-[#6E6E73]">
+                              <strong className="font-sans font-semibold text-[#1D1D1F]">
+                                ETA:
+                              </strong>{' '}
+                              {formatDateTime(order.estimated_delivery_at)}
                             </span>
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1.5 text-slate-700">
-                          {order.service_mode === 'pickup_delivery' ? (
-                            <Truck className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-                          ) : (
-                            <Store className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                          )}
-                          <span className="font-semibold">
-                            {SERVICE_MODE_LABELS[order.service_mode]}
-                          </span>
-                        </div>
+                        {/* Items Preview */}
+                        {order.items.length > 0 && (
+                          <ul className="mt-3 divide-y divide-slate-200/60 rounded-xl border border-slate-200/75 bg-white/75 px-3 py-1.5 text-xs">
+                            {order.items.map((item) => (
+                              <li
+                                key={item.id}
+                                className="flex items-center justify-between gap-2 py-1.5"
+                              >
+                                <span className="min-w-0 truncate font-medium text-[#1D1D1F]">
+                                  {item.serviceName} &times; {item.quantity}{' '}
+                                  {item.unitType
+                                    ? UNIT_TYPE_LABELS[item.unitType].short
+                                    : ''}
+                                </span>
+                                <span className="shrink-0 font-mono font-semibold text-[#1D1D1F]">
+                                  {formatPHP(item.subtotal)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
 
-                        <div className="flex items-center gap-1.5 text-slate-600">
-                          <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                          <span>
-                            {formatShortDate(order.pickup_date)}
-                            {decodedNotes.preferredTime
-                              ? ` · ${formatTime24To12(decodedNotes.preferredTime)}`
-                              : ''}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${paymentMeta.badgeClass}`}
-                          >
-                            {paymentMeta.label}
-                          </span>
-                          <span className="text-slate-500">
-                            &middot; {PAYMENT_METHOD_LABELS[order.payment_method]}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Address & Rider Info */}
-                      {order.service_mode === 'pickup_delivery' &&
-                        order.pickup_address && (
-                          <div className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-white px-3 py-2 text-xs text-slate-600">
-                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600" />
-                            <span className="break-words">{order.pickup_address}</span>
+                        {/* Footer: Total + Actions */}
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-3.5">
+                          <div>
+                            <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]">
+                              Total
+                            </span>
+                            <span className="font-mono text-base font-extrabold text-[#1D1D1F]">
+                              {formatPHP(order.total_amount)}
+                            </span>
                           </div>
-                        )}
 
-                      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                        <span>
-                          <strong className="font-semibold text-slate-700">Rider:</strong>{' '}
-                          {order.assigned_rider?.trim() || 'Pending assignment'}
-                        </span>
-                        {order.estimated_delivery_at && (
-                          <span>
-                            <strong className="font-semibold text-slate-700">ETA:</strong>{' '}
-                            {formatDateTime(order.estimated_delivery_at)}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Items Preview */}
-                      {order.items.length > 0 && (
-                        <ul className="mt-2.5 divide-y divide-slate-100 rounded-lg border border-slate-200/80 bg-white px-3 py-1.5 text-xs">
-                          {order.items.map((item) => (
-                            <li
-                              key={item.id}
-                              className="flex items-center justify-between gap-2 py-1"
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openManageModal(order)}
+                              className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
                             >
-                              <span className="min-w-0 truncate font-medium text-slate-700">
-                                {item.serviceName} &times; {item.quantity}{' '}
-                                {item.unitType
-                                  ? UNIT_TYPE_LABELS[item.unitType].short
-                                  : ''}
-                              </span>
-                              <span className="shrink-0 font-mono font-semibold text-slate-900">
-                                {formatPHP(item.subtotal)}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-
-                      {/* Footer: Total + Actions */}
-                      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-3">
-                        <div>
-                          <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                            Total
-                          </span>
-                          <span className="font-mono text-base font-bold text-slate-900">
-                            {formatPHP(order.total_amount)}
-                          </span>
+                              <Settings2 className="h-3.5 w-3.5" />
+                              Manage
+                            </button>
+                            <Link
+                              to={`/orders/${order.id}`}
+                              className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#1D1D1F] transition hover:bg-white"
+                            >
+                              <Eye className="h-3.5 w-3.5 text-[#0071E3]" />
+                              View
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingOrder(order)}
+                              aria-label={`Delete order ${order.tracking_code}`}
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200/90 bg-white/95 px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </button>
+                          </div>
                         </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openManageModal(order)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-indigo-700"
-                          >
-                            <Settings2 className="h-3.5 w-3.5" />
-                            Manage Order
-                          </button>
-                          <Link
-                            to={`/orders/${order.id}`}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                          >
-                            <Navigation className="h-3.5 w-3.5 text-sky-600" />
-                            View Tracker
-                          </Link>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </section>
-      </main>
+                      </article>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </section>
+        </main>
+      </PageTransition>
 
       {/* Manage Order Modal */}
       <ManageOrderModal
@@ -853,6 +1184,21 @@ export default function AdminOrdersPage() {
         onClose={() => {
           if (!savingOrder) setManagingOrder(null);
         }}
+      />
+
+      {/* Delete Order Confirmation Dialog */}
+      <ConfirmDialog
+        open={Boolean(deletingOrder)}
+        title="Delete Laundry Order?"
+        description={
+          deletingOrder
+            ? `Are you sure you want to permanently delete order ${deletingOrder.tracking_code} for ${deletingOrder.customerName} (${formatPHP(deletingOrder.total_amount)})? This will also remove its line items, status timeline logs, and review.`
+            : ''
+        }
+        confirmLabel="Delete Order"
+        loading={deletingOrderLoading}
+        onConfirm={() => void handleConfirmDeleteOrder()}
+        onCancel={() => setDeletingOrder(null)}
       />
     </div>
   );
