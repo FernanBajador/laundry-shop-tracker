@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeft,
@@ -34,6 +35,9 @@ import ClaimStubModal, {
   type ClaimStubLineItem,
 } from '../components/orders/ClaimStubModal';
 import OrderReviewCard from '../components/orders/OrderReviewCard';
+import PageTransition from '../components/ui/PageTransition';
+import { Skeleton, TableRowSkeleton } from '../components/ui/Skeleton';
+import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import type {
@@ -44,6 +48,11 @@ import type {
   ServiceMode,
   UnitType,
 } from '../types/database';
+import {
+  APPLE_EASE,
+  FADE_UP_ITEM,
+  STAGGER_CONTAINER,
+} from '../utils/motion';
 import {
   ACTIVE_ORDER_STAGES,
   ORDER_STATUS_META,
@@ -86,7 +95,8 @@ function getStageDisplay(
       return { label: 'Folding', icon: Layers };
     case 'out_for_delivery':
       return {
-        label: serviceMode === 'walk_in' ? 'Ready for Pickup' : 'Out for Delivery',
+        label:
+          serviceMode === 'walk_in' ? 'Ready for Pickup' : 'Out for Delivery',
         icon: serviceMode === 'walk_in' ? Store : Navigation,
       };
     case 'completed':
@@ -94,9 +104,90 @@ function getStageDisplay(
   }
 }
 
+function OrderDetailSkeleton() {
+  return (
+    <div aria-label="Loading order details" className="space-y-6">
+      {/* Header Card Skeleton */}
+      <div className="glass-panel rounded-[24px] p-6 lg:p-8">
+        <Skeleton className="h-4 w-32 rounded-md" />
+        <div className="mt-5 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Skeleton className="h-8 w-40 rounded-xl" />
+              <Skeleton className="h-7 w-28 rounded-full" />
+            </div>
+            <Skeleton className="h-8 w-56 rounded-lg" />
+            <Skeleton className="h-4 w-72 max-w-full rounded-md" />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Skeleton className="h-14 w-36 rounded-2xl" />
+            <Skeleton className="h-11 w-28 rounded-xl" />
+            <Skeleton className="h-11 w-44 rounded-xl" />
+          </div>
+        </div>
+      </div>
+
+      {/* Stepper Card Skeleton */}
+      <div className="glass-panel rounded-[24px] p-6 lg:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-4">
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-48 rounded-md" />
+            <Skeleton className="h-3.5 w-36 rounded-md" />
+          </div>
+          <Skeleton className="h-7 w-36 rounded-full" />
+        </div>
+        <div className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-4 md:grid-cols-7">
+          {Array.from({ length: 7 }).map((_, idx) => (
+            <div key={idx} className="flex flex-col items-center gap-2.5">
+              <Skeleton className="h-10 w-10 rounded-full" />
+              <Skeleton className="h-3 w-16 rounded-md" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Two-Column Detail Grid Skeleton */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 xl:gap-8">
+        <div className="space-y-6 lg:col-span-7 xl:col-span-8">
+          <div className="glass-panel rounded-[24px] p-6">
+            <Skeleton className="h-5 w-44 rounded-md" />
+            <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200/70 bg-white/60">
+              <TableRowSkeleton columns={4} />
+              <TableRowSkeleton columns={4} />
+              <TableRowSkeleton columns={4} />
+            </div>
+          </div>
+          <div className="glass-panel rounded-[24px] p-6">
+            <Skeleton className="h-5 w-52 rounded-md" />
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Skeleton className="h-28 rounded-2xl" />
+              <Skeleton className="h-28 rounded-2xl" />
+              <Skeleton className="h-28 rounded-2xl" />
+              <Skeleton className="h-28 rounded-2xl" />
+            </div>
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 xl:col-span-4">
+          <div className="glass-panel rounded-[24px] p-6">
+            <Skeleton className="h-5 w-40 rounded-md" />
+            <div className="mt-5 space-y-4">
+              <Skeleton className="h-24 rounded-2xl" />
+              <Skeleton className="h-24 rounded-2xl" />
+              <Skeleton className="h-24 rounded-2xl" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user, profile } = useAuth();
+  const { toast } = useToast();
+  const prefersReducedMotion = useReducedMotion();
 
   const [order, setOrder] = useState<Order | null>(null);
   const [customer, setCustomer] = useState<ClaimStubCustomer | null>(null);
@@ -172,7 +263,9 @@ export default function OrderDetailPage() {
           .maybeSingle(),
         supabase
           .from('order_status_logs')
-          .select('id, order_id, status, updated_by, location_note, notes, changed_at')
+          .select(
+            'id, order_id, status, updated_by, location_note, notes, changed_at',
+          )
           .eq('order_id', id)
           .order('changed_at', { ascending: false }),
         supabase
@@ -184,6 +277,9 @@ export default function OrderDetailPage() {
 
       if (orderRes.error) {
         setError(`Unable to load order details: ${orderRes.error.message}`);
+        if (isBackgroundRefresh) {
+          toast.error('Refresh Failed', orderRes.error.message);
+        }
         setReview(null);
         setLoading(false);
         setRefreshing(false);
@@ -200,9 +296,13 @@ export default function OrderDetailPage() {
       }
 
       if (logsRes.error) {
-        setError(`Loaded order, but failed to load status timeline: ${logsRes.error.message}`);
+        setError(
+          `Loaded order, but failed to load status timeline: ${logsRes.error.message}`,
+        );
       } else if (reviewRes.error) {
-        setError(`Loaded order, but failed to load order review: ${reviewRes.error.message}`);
+        setError(
+          `Loaded order, but failed to load order review: ${reviewRes.error.message}`,
+        );
       }
 
       const row = orderRes.data;
@@ -269,17 +369,16 @@ export default function OrderDetailPage() {
       setLoading(false);
       setRefreshing(false);
     },
-    [id],
+    [id, toast],
   );
 
   useEffect(() => {
     void loadOrderDetails(false);
   }, [loadOrderDetails]);
 
-  // Map earliest/latest logged timestamp per stage for stepper subtitles
+  // Map most recent logged timestamp per stage for stepper subtitles
   const stageTimestampMap = useMemo(() => {
     const map = new Map<OrderStatus, string>();
-    // statusLogs is newest-first; keep the most recent timestamp for each status
     for (const log of statusLogs) {
       if (!map.has(log.status)) {
         map.set(log.status, log.changed_at);
@@ -298,216 +397,416 @@ export default function OrderDetailPage() {
     return ACTIVE_ORDER_STAGES.indexOf(order.status);
   }, [order]);
 
+  const horizontalProgressRatio = useMemo(() => {
+    if (!order || order.status === 'cancelled' || currentStageIndex < 0) {
+      return 0;
+    }
+    if (order.status === 'completed') return 1;
+    return currentStageIndex / (ACTIVE_ORDER_STAGES.length - 1);
+  }, [order, currentStageIndex]);
+
   const cancelledLog = useMemo(
     () => statusLogs.find((log) => log.status === 'cancelled') ?? null,
     [statusLogs],
   );
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-slate-50">
+    <div className="min-h-screen overflow-x-clip bg-[#F5F5F7] pb-16 text-[#1D1D1F] print:min-h-0 print:bg-white print:pb-0 print:text-black">
       {/* Main Interactive Order Detail View (hidden when printing the Claim Stub modal) */}
       <div className={claimStubOpen ? 'print:hidden' : ''}>
         <Navbar />
 
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-          {/* Back Navigation Link */}
-          <div className="print:hidden">
-            <Link
-              to={backRoute}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 transition hover:text-sky-800"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              {backLabel}
-            </Link>
-          </div>
-
-          {loading ? (
-            <div className="mt-10 flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white py-20 shadow-xs">
-              <Loader2 className="h-8 w-8 animate-spin text-sky-600" />
-              <p className="mt-3 text-sm font-medium text-slate-600">
-                Loading live order tracking details...
-              </p>
-            </div>
-          ) : notFound ? (
-            <div className="mt-6 rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center shadow-xs">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
-                <AlertCircle className="h-6 w-6" />
-              </div>
-              <h1 className="mt-4 text-lg font-bold text-slate-900">
-                Order Not Found
-              </h1>
-              <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
-                We couldn&apos;t find this laundry order, or you don&apos;t have
-                permission to view it.
-              </p>
-              <Link
-                to={backRoute}
-                className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-sky-700"
+        <PageTransition>
+          <main className="mx-auto w-[calc(100%-32px)] max-w-[1600px] pt-8 sm:pt-10 lg:w-[92%] print:w-full print:max-w-none print:pt-0">
+            {loading ? (
+              <OrderDetailSkeleton />
+            ) : notFound ? (
+              <section
+                aria-label="Order Not Found"
+                className="glass-panel mx-auto max-w-xl rounded-[26px] px-6 py-16 text-center sm:px-10"
               >
-                <ArrowLeft className="h-4 w-4" />
-                {backLabel}
-              </Link>
-            </div>
-          ) : !order ? (
-            <div
-              role="alert"
-              className="mt-6 flex items-start justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-4 text-sm text-rose-800"
-            >
-              <div className="flex items-start gap-2.5">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                <span>{error ?? 'Something went wrong loading this order.'}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => void loadOrderDetails(false)}
-                className="shrink-0 rounded-lg bg-white px-3 py-1 text-xs font-semibold text-rose-700 shadow-2xs transition hover:bg-rose-100"
-              >
-                Retry
-              </button>
-            </div>
-          ) : (
-            <>
-              {/* Non-fatal warning banner (e.g. logs query failed while order succeeded) */}
-              {error && (
-                <div
-                  role="alert"
-                  className="mt-4 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                  <span>{error}</span>
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/12 text-amber-600 ring-1 ring-amber-500/20">
+                  <AlertCircle className="h-7 w-7" />
                 </div>
-              )}
+                <h1 className="font-display mt-5 text-2xl font-bold tracking-tight text-[#1D1D1F]">
+                  Order Not Found
+                </h1>
+                <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#3A3A3C]">
+                  We couldn&apos;t find this laundry order, or your account
+                  doesn&apos;t have permission to view it.
+                </p>
+                <Link
+                  to={backRoute}
+                  className="btn-apple-blue mt-6 inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  {backLabel}
+                </Link>
+              </section>
+            ) : !order ? (
+              <section
+                role="alert"
+                className="glass-panel mx-auto flex max-w-2xl flex-col items-start justify-between gap-4 rounded-[24px] border-rose-200/90 p-6 sm:flex-row sm:items-center"
+              >
+                <div className="flex items-start gap-3 text-sm text-rose-800">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-500/12 text-rose-600">
+                    <AlertCircle className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-display font-bold text-[#1D1D1F]">
+                      Unable to Load Order
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-rose-700 sm:text-sm">
+                      {error ?? 'Something went wrong loading this order.'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <Link
+                    to={backRoute}
+                    className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-[#1D1D1F] transition hover:bg-white"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    Back
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void loadOrderDetails(false)}
+                    className="btn-apple-blue inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Retry
+                  </button>
+                </div>
+              </section>
+            ) : (
+              <>
+                {/* Non-fatal warning banner (e.g. logs query failed while order succeeded) */}
+                {error && (
+                  <div
+                    role="alert"
+                    className="glass-panel mb-5 flex items-start gap-2.5 rounded-2xl border-amber-200/90 px-4 py-3.5 text-sm text-amber-800 print:hidden"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <span>{error}</span>
+                  </div>
+                )}
 
-              {/* Order Header Bar */}
-              <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-block rounded-lg bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold tracking-wider text-white sm:text-sm">
-                      {order.tracking_code}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${ORDER_STATUS_META[order.status].badgeClass}`}
+                {/* ==============================================================
+                    TOP NAVIGATION & HEADER CARD
+                ============================================================== */}
+                <section
+                  aria-label="Order Overview"
+                  className="glass-panel rounded-[24px] p-6 lg:p-8 print:rounded-none print:border print:border-slate-300 print:p-5"
+                >
+                  {/* Back Navigation Link */}
+                  <div className="print:hidden">
+                    <Link
+                      to={backRoute}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0071E3] transition hover:text-[#005BB5]"
                     >
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${ORDER_STATUS_META[order.status].dotClass}`}
-                      />
-                      {ORDER_STATUS_META[order.status].label}
-                    </span>
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      {backLabel}
+                    </Link>
                   </div>
 
-                  <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                    Live Order Tracker
-                  </h1>
-                  <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-                    Placed on {formatDateTime(order.created_at)}
-                    {customer?.full_name ? (
-                      <>
-                        {' '}
-                        &middot; Customer:{' '}
-                        <span className="font-semibold text-slate-700">
-                          {customer.full_name}
+                  <div className="mt-4 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+                    {/* Left: Order Code, Status Pill, Title & Timestamp */}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="inline-flex items-center rounded-xl bg-[#1D1D1F] px-3 py-1.5 font-mono text-xs font-bold tracking-wider text-white shadow-2xs sm:text-sm print:border print:border-black print:bg-white print:text-black">
+                          {order.tracking_code}
                         </span>
-                      </>
-                    ) : null}
-                  </p>
-                </div>
-
-                {/* Refresh & Print Claim Stub Actions */}
-                <div className="flex flex-wrap items-center gap-2.5 print:hidden">
-                  <button
-                    type="button"
-                    onClick={() => void loadOrderDetails(true)}
-                    disabled={refreshing}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {refreshing ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-4 w-4" />
-                    )}
-                    Refresh
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setClaimStubOpen(true)}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-sky-700"
-                  >
-                    <Printer className="h-4 w-4" />
-                    View / Print Claim Stub
-                  </button>
-                </div>
-              </div>
-
-              {/* ================================================================
-                  SECTION 1: Shopee-Style Visual Progress Stepper
-              ================================================================ */}
-              <section
-                aria-label="Order Progress Tracker"
-                className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
-              >
-                {order.status === 'cancelled' ? (
-                  <div className="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
-                        <XCircle className="h-5 w-5" />
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold print:border print:border-black print:bg-white print:text-black print:ring-0 ${ORDER_STATUS_META[order.status].badgeClass}`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full print:bg-black ${ORDER_STATUS_META[order.status].dotClass}`}
+                          />
+                          {ORDER_STATUS_META[order.status].label}
+                        </span>
+                        <span
+                          className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold print:border print:border-black print:bg-white print:text-black print:ring-0 ${PAYMENT_STATUS_META[order.payment_status].badgeClass}`}
+                        >
+                          {PAYMENT_STATUS_META[order.payment_status].label}
+                        </span>
                       </div>
-                      <div className="min-w-0">
-                        <h2 className="text-base font-bold text-rose-900">
-                          This Laundry Order Was Cancelled
-                        </h2>
-                        <p className="mt-0.5 text-xs leading-relaxed text-rose-700 sm:text-sm">
-                          {cancelledLog?.notes ||
-                            'This laundry order has been cancelled and is no longer queued for processing.'}
-                        </p>
+
+                      <h1 className="font-display mt-3 text-2xl font-extrabold tracking-[-0.03em] text-[#1D1D1F] sm:text-3xl print:text-black">
+                        Live Order Tracker
+                      </h1>
+
+                      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#3A3A3C] sm:text-sm print:text-black">
+                        <span>Placed</span>
+                        <time
+                          dateTime={order.created_at}
+                          className="font-mono text-xs font-medium text-[#1D1D1F] sm:text-[13px] print:text-black"
+                        >
+                          {formatDateTime(order.created_at)}
+                        </time>
+                        {customer?.full_name && (
+                          <>
+                            <span aria-hidden="true" className="text-slate-300">
+                              &middot;
+                            </span>
+                            <span>
+                              Customer:{' '}
+                              <span className="font-semibold text-[#1D1D1F] print:text-black">
+                                {customer.full_name}
+                              </span>
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+
+                    {/* Right: Grand Total Pill + Contextual Actions */}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
+                      <div className="flex items-baseline justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-2.5 shadow-2xs sm:flex-col sm:items-end sm:gap-0.5 print:border-black print:bg-white">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] print:text-black">
+                          Grand Total
+                        </span>
+                        <span className="font-mono text-xl font-extrabold tracking-tight text-[#1D1D1F] sm:text-2xl print:text-black">
+                          {formatPHP(order.total_amount)}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5 print:hidden">
+                        <button
+                          type="button"
+                          onClick={() => void loadOrderDetails(true)}
+                          disabled={refreshing}
+                          className="glass-pill inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 sm:flex-initial"
+                        >
+                          {refreshing ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
+                          ) : (
+                            <RefreshCw className="h-4 w-4 text-[#0071E3]" />
+                          )}
+                          Refresh
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setClaimStubOpen(true)}
+                          className="btn-apple-blue inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold sm:flex-initial"
+                        >
+                          <Printer className="h-4 w-4" />
+                          <span>Print Claim Stub</span>
+                        </button>
                       </div>
                     </div>
-                    {cancelledLog?.changed_at && (
-                      <span className="shrink-0 self-start rounded-full bg-white px-3 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 sm:self-center">
-                        {formatDateTime(cancelledLog.changed_at)}
-                      </span>
-                    )}
                   </div>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
-                      <div>
-                        <h2 className="text-base font-bold text-slate-900">
-                          Garment &amp; Delivery Progress
-                        </h2>
-                        <p className="text-xs text-slate-500">
-                          Stage {currentStageIndex + 1} of{' '}
-                          {ACTIVE_ORDER_STAGES.length} &middot;{' '}
-                          <span className="font-semibold text-sky-700">
-                            {
-                              getStageDisplay(
-                                order.status as ActiveStage,
-                                order.service_mode,
-                              ).label
-                            }
-                          </span>
-                        </p>
-                      </div>
+                </section>
 
-                      {order.status === 'completed' ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/20">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          Order Completed
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-700 ring-1 ring-sky-600/20">
-                          <span className="relative flex h-2 w-2">
-                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75" />
-                            <span className="relative inline-flex h-2 w-2 rounded-full bg-sky-600" />
-                          </span>
-                          Live Tracking Active
-                        </span>
+                {/* ==============================================================
+                    ANIMATED LIVE PROGRESS STEPPER (Shopee-Style Apple Glass)
+                ============================================================== */}
+                <section
+                  aria-label="Order Progress Tracker"
+                  className="glass-panel mt-6 rounded-[24px] p-5 sm:p-6 lg:p-8 print:rounded-none print:border print:border-slate-300 print:p-5"
+                >
+                  {order.status === 'cancelled' ? (
+                    <div className="flex flex-col gap-4 rounded-2xl border border-rose-200/90 bg-rose-50/75 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 print:border-black print:bg-white">
+                      <div className="flex items-start gap-3.5">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-500/12 text-rose-600 ring-1 ring-rose-500/20 print:border print:border-black print:bg-white print:text-black">
+                          <XCircle className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-display text-base font-bold text-[#1D1D1F] print:text-black">
+                              Order Cancelled
+                            </h2>
+                            <span className="inline-flex items-center rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 print:border print:border-black print:bg-white print:text-black">
+                              Cancelled
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-[#3A3A3C] sm:text-sm print:text-black">
+                            {cancelledLog?.notes ||
+                              'This laundry order has been cancelled and is no longer queued for processing.'}
+                          </p>
+                        </div>
+                      </div>
+                      {cancelledLog?.changed_at && (
+                        <time
+                          dateTime={cancelledLog.changed_at}
+                          className="shrink-0 self-start rounded-full border border-rose-200/90 bg-white/90 px-3 py-1.5 font-mono text-xs font-semibold text-rose-700 sm:self-center print:border-black print:text-black"
+                        >
+                          {formatDateTime(cancelledLog.changed_at)}
+                        </time>
                       )}
                     </div>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-4 print:border-slate-300">
+                        <div>
+                          <h2 className="font-display text-base font-bold tracking-tight text-[#1D1D1F] sm:text-lg print:text-black">
+                            Garment &amp; Delivery Progress
+                          </h2>
+                          <p className="mt-0.5 text-xs text-[#3A3A3C] print:text-black">
+                            Stage{' '}
+                            <span className="font-mono font-semibold text-[#1D1D1F] print:text-black">
+                              {currentStageIndex + 1}/{ACTIVE_ORDER_STAGES.length}
+                            </span>{' '}
+                            &middot;{' '}
+                            <span className="font-semibold text-[#0071E3] print:text-black">
+                              {
+                                getStageDisplay(
+                                  order.status as ActiveStage,
+                                  order.service_mode,
+                                ).label
+                              }
+                            </span>
+                          </p>
+                        </div>
 
-                    {/* Desktop Horizontal Stepper (md+) */}
-                    <div className="mt-6 hidden md:block">
-                      <ol className="relative grid grid-cols-7 gap-2">
+                        {order.status === 'completed' ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20 print:border print:border-black print:bg-white print:text-black print:ring-0">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Order Completed
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-2 rounded-full bg-[#0071E3]/10 px-3 py-1 text-xs font-semibold text-[#0071E3] ring-1 ring-inset ring-[#0071E3]/20 print:border print:border-black print:bg-white print:text-black print:ring-0">
+                            <span className="relative flex h-2 w-2 print:hidden">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#0071E3]/60 opacity-75" />
+                              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#0071E3]" />
+                            </span>
+                            Live Tracking Active
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Desktop Horizontal Stepper (md+) */}
+                      <div className="relative mt-7 hidden md:block">
+                        {/* Continuous Center-to-Center Background & Animated Fill Track */}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-5 right-[7.142857%] left-[7.142857%] h-1 -translate-y-1/2 overflow-hidden rounded-full bg-slate-200/85 print:bg-slate-300"
+                        >
+                          <motion.div
+                            initial={{
+                              scaleX: prefersReducedMotion
+                                ? horizontalProgressRatio
+                                : 0,
+                            }}
+                            animate={{ scaleX: horizontalProgressRatio }}
+                            transition={{
+                              duration: prefersReducedMotion ? 0 : 0.72,
+                              ease: APPLE_EASE,
+                            }}
+                            style={{ transformOrigin: '0% 50%' }}
+                            className="h-full w-full rounded-full bg-gradient-to-r from-[#0A84FF] to-[#0071E3] print:bg-black print:bg-none"
+                          />
+                        </div>
+
+                        <ol className="relative grid grid-cols-7 gap-2">
+                          {ACTIVE_ORDER_STAGES.map((stage, idx) => {
+                            const stageInfo = getStageDisplay(
+                              stage,
+                              order.service_mode,
+                            );
+                            const StageIcon = stageInfo.icon;
+                            const isCompleted =
+                              order.status === 'completed'
+                                ? true
+                                : idx < currentStageIndex;
+                            const isCurrent =
+                              order.status !== 'completed' &&
+                              idx === currentStageIndex;
+                            const loggedAt = stageTimestampMap.get(stage);
+
+                            return (
+                              <li
+                                key={stage}
+                                className="relative flex flex-col items-center text-center"
+                              >
+                                {/* Stage Node */}
+                                <div className="relative z-10 flex h-10 w-10 items-center justify-center">
+                                  {isCurrent && !prefersReducedMotion && (
+                                    <motion.span
+                                      aria-hidden="true"
+                                      initial={{ scale: 1, opacity: 0.45 }}
+                                      animate={{
+                                        scale: [1, 1.52],
+                                        opacity: [0.45, 0],
+                                      }}
+                                      transition={{
+                                        duration: 1.9,
+                                        repeat: Infinity,
+                                        ease: 'easeOut',
+                                      }}
+                                      className="pointer-events-none absolute inset-0 rounded-full bg-[#0071E3]/35 print:hidden"
+                                    />
+                                  )}
+
+                                  <motion.div
+                                    initial={
+                                      prefersReducedMotion
+                                        ? false
+                                        : { scale: 0.9, opacity: 0 }
+                                    }
+                                    animate={{ scale: 1, opacity: 1 }}
+                                    transition={{
+                                      duration: prefersReducedMotion ? 0 : 0.35,
+                                      delay: prefersReducedMotion
+                                        ? 0
+                                        : idx * 0.045,
+                                      ease: APPLE_EASE,
+                                    }}
+                                    className={`relative flex h-10 w-10 items-center justify-center rounded-full border-2 transition-colors ${
+                                      isCompleted
+                                        ? 'border-[#0071E3] bg-[#0071E3] text-white shadow-[0_6px_16px_rgba(0,113,227,0.28)] print:border-black print:bg-black print:shadow-none'
+                                        : isCurrent
+                                          ? 'border-[#0071E3] bg-[#0071E3] text-white shadow-[0_8px_22px_rgba(0,113,227,0.34)] ring-4 ring-[#0071E3]/18 print:border-black print:bg-black print:ring-0 print:shadow-none'
+                                          : 'border-slate-200/90 bg-white/95 text-slate-400 print:border-slate-400 print:bg-white print:text-slate-500'
+                                    }`}
+                                  >
+                                    {isCompleted ? (
+                                      <Check
+                                        className="h-5 w-5"
+                                        strokeWidth={2.5}
+                                      />
+                                    ) : (
+                                      <StageIcon className="h-4 w-4" />
+                                    )}
+                                  </motion.div>
+                                </div>
+
+                                {/* Stage Label */}
+                                <span
+                                  className={`mt-3 text-xs font-bold leading-snug ${
+                                    isCurrent
+                                      ? 'text-[#0071E3] print:text-black'
+                                      : isCompleted
+                                        ? 'text-[#1D1D1F] print:text-black'
+                                        : 'text-[#6E6E73] print:text-slate-500'
+                                  }`}
+                                >
+                                  {stageInfo.label}
+                                </span>
+
+                                {isCurrent && (
+                                  <span className="mt-1 inline-flex rounded-full bg-[#0071E3]/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0071E3] print:border print:border-black print:bg-white print:text-black">
+                                    Current
+                                  </span>
+                                )}
+
+                                {loggedAt && (
+                                  <time
+                                    dateTime={loggedAt}
+                                    className="mt-1 font-mono text-[10px] leading-tight text-[#6E6E73] print:text-black"
+                                  >
+                                    {formatDateTime(loggedAt)}
+                                  </time>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      </div>
+
+                      {/* Mobile Vertical Stepper (< md, zero overflow at 375px) */}
+                      <ol className="mt-5 space-y-0 md:hidden">
                         {ACTIVE_ORDER_STAGES.map((stage, idx) => {
                           const stageInfo = getStageDisplay(
                             stage,
@@ -521,571 +820,578 @@ export default function OrderDetailPage() {
                           const isCurrent =
                             order.status !== 'completed' &&
                             idx === currentStageIndex;
+                          const isSegmentFilled =
+                            order.status === 'completed' ||
+                            idx < currentStageIndex;
                           const loggedAt = stageTimestampMap.get(stage);
+                          const isLast = idx === ACTIVE_ORDER_STAGES.length - 1;
 
                           return (
                             <li
                               key={stage}
-                              className="relative flex flex-col items-center text-center"
+                              className="relative flex gap-3.5 pb-5 last:pb-0"
                             >
-                              {/* Connector line to the right */}
-                              {idx < ACTIVE_ORDER_STAGES.length - 1 && (
-                                <div
+                              {!isLast && (
+                                <span
                                   aria-hidden="true"
-                                  className={`absolute top-5 left-1/2 h-1 w-full -translate-y-1/2 ${
-                                    idx < currentStageIndex
-                                      ? 'bg-emerald-500'
-                                      : 'bg-slate-200'
-                                  }`}
-                                />
+                                  className="absolute top-9 bottom-0 left-[18px] w-0.5 -translate-x-1/2 overflow-hidden rounded-full bg-slate-200/90 print:bg-slate-300"
+                                >
+                                  {isSegmentFilled && (
+                                    <motion.span
+                                      initial={{
+                                        scaleY: prefersReducedMotion ? 1 : 0,
+                                      }}
+                                      animate={{ scaleY: 1 }}
+                                      transition={{
+                                        duration: prefersReducedMotion
+                                          ? 0
+                                          : 0.4,
+                                        delay: prefersReducedMotion
+                                          ? 0
+                                          : idx * 0.06,
+                                        ease: APPLE_EASE,
+                                      }}
+                                      style={{ transformOrigin: '50% 0%' }}
+                                      className="block h-full w-full bg-[#0071E3] print:bg-black"
+                                    />
+                                  )}
+                                </span>
                               )}
 
-                              {/* Stage Node */}
-                              <div className="relative z-10 flex h-10 w-10 items-center justify-center">
-                                {isCurrent && (
-                                  <span
+                              <div className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center">
+                                {isCurrent && !prefersReducedMotion && (
+                                  <motion.span
                                     aria-hidden="true"
-                                    className="absolute inline-flex h-10 w-10 animate-ping rounded-full bg-sky-400/35"
+                                    initial={{ scale: 1, opacity: 0.45 }}
+                                    animate={{
+                                      scale: [1, 1.5],
+                                      opacity: [0.45, 0],
+                                    }}
+                                    transition={{
+                                      duration: 1.9,
+                                      repeat: Infinity,
+                                      ease: 'easeOut',
+                                    }}
+                                    className="pointer-events-none absolute inset-0 rounded-full bg-[#0071E3]/35 print:hidden"
                                   />
                                 )}
                                 <div
-                                  className={`relative flex h-10 w-10 items-center justify-center rounded-full border-2 transition ${
+                                  className={`relative flex h-9 w-9 items-center justify-center rounded-full border-2 ${
                                     isCompleted
-                                      ? 'border-emerald-500 bg-emerald-500 text-white shadow-xs'
+                                      ? 'border-[#0071E3] bg-[#0071E3] text-white shadow-[0_4px_12px_rgba(0,113,227,0.25)] print:border-black print:bg-black print:shadow-none'
                                       : isCurrent
-                                        ? 'border-sky-600 bg-sky-600 text-white shadow-md ring-4 ring-sky-100'
-                                        : 'border-slate-200 bg-white text-slate-400'
+                                        ? 'border-[#0071E3] bg-[#0071E3] text-white ring-4 ring-[#0071E3]/18 print:border-black print:bg-black print:ring-0'
+                                        : 'border-slate-200/90 bg-white/95 text-slate-400 print:border-slate-400 print:bg-white'
                                   }`}
                                 >
                                   {isCompleted ? (
-                                    <Check className="h-5 w-5" />
+                                    <Check
+                                      className="h-4 w-4"
+                                      strokeWidth={2.5}
+                                    />
                                   ) : (
                                     <StageIcon className="h-4 w-4" />
                                   )}
                                 </div>
                               </div>
 
-                              {/* Label & Status Pill */}
-                              <span
-                                className={`mt-2.5 text-xs font-bold leading-tight ${
-                                  isCurrent
-                                    ? 'text-sky-700'
-                                    : isCompleted
-                                      ? 'text-slate-900'
-                                      : 'text-slate-400'
-                                }`}
-                              >
-                                {stageInfo.label}
-                              </span>
-
-                              {isCurrent && (
-                                <span className="mt-1 inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700">
-                                  Current
-                                </span>
-                              )}
-
-                              {loggedAt && (
-                                <span className="mt-1 text-[10px] leading-tight text-slate-500">
-                                  {formatDateTime(loggedAt)}
-                                </span>
-                              )}
+                              <div className="min-w-0 flex-1 pt-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span
+                                    className={`text-sm font-bold ${
+                                      isCurrent
+                                        ? 'text-[#0071E3] print:text-black'
+                                        : isCompleted
+                                          ? 'text-[#1D1D1F] print:text-black'
+                                          : 'text-[#6E6E73] print:text-slate-500'
+                                    }`}
+                                  >
+                                    {stageInfo.label}
+                                  </span>
+                                  {isCurrent && (
+                                    <span className="inline-flex rounded-full bg-[#0071E3]/12 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0071E3] print:border print:border-black print:bg-white print:text-black">
+                                      Current Stage
+                                    </span>
+                                  )}
+                                </div>
+                                {loggedAt && (
+                                  <time
+                                    dateTime={loggedAt}
+                                    className="mt-0.5 block font-mono text-[11px] text-[#6E6E73] print:text-black"
+                                  >
+                                    {formatDateTime(loggedAt)}
+                                  </time>
+                                )}
+                              </div>
                             </li>
                           );
                         })}
                       </ol>
-                    </div>
-
-                    {/* Mobile Vertical Stepper (< md, zero overflow on 375px) */}
-                    <ol className="mt-5 space-y-0 md:hidden">
-                      {ACTIVE_ORDER_STAGES.map((stage, idx) => {
-                        const stageInfo = getStageDisplay(
-                          stage,
-                          order.service_mode,
-                        );
-                        const StageIcon = stageInfo.icon;
-                        const isCompleted =
-                          order.status === 'completed'
-                            ? true
-                            : idx < currentStageIndex;
-                        const isCurrent =
-                          order.status !== 'completed' &&
-                          idx === currentStageIndex;
-                        const loggedAt = stageTimestampMap.get(stage);
-                        const isLast = idx === ACTIVE_ORDER_STAGES.length - 1;
-
-                        return (
-                          <li key={stage} className="relative flex gap-3 pb-4 last:pb-0">
-                            {!isLast && (
-                              <span
-                                aria-hidden="true"
-                                className={`absolute top-8 bottom-0 left-4 w-0.5 -translate-x-1/2 ${
-                                  idx < currentStageIndex
-                                    ? 'bg-emerald-500'
-                                    : 'bg-slate-200'
-                                }`}
-                              />
-                            )}
-
-                            <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center">
-                              {isCurrent && (
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute inline-flex h-8 w-8 animate-ping rounded-full bg-sky-400/35"
-                                />
-                              )}
-                              <div
-                                className={`relative flex h-8 w-8 items-center justify-center rounded-full border-2 ${
-                                  isCompleted
-                                    ? 'border-emerald-500 bg-emerald-500 text-white'
-                                    : isCurrent
-                                      ? 'border-sky-600 bg-sky-600 text-white ring-4 ring-sky-100'
-                                      : 'border-slate-200 bg-white text-slate-400'
-                                }`}
-                              >
-                                {isCompleted ? (
-                                  <Check className="h-4 w-4" />
-                                ) : (
-                                  <StageIcon className="h-3.5 w-3.5" />
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="min-w-0 flex-1 pt-0.5">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span
-                                  className={`text-sm font-bold ${
-                                    isCurrent
-                                      ? 'text-sky-700'
-                                      : isCompleted
-                                        ? 'text-slate-900'
-                                        : 'text-slate-400'
-                                  }`}
-                                >
-                                  {stageInfo.label}
-                                </span>
-                                {isCurrent && (
-                                  <span className="inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700">
-                                    Current Stage
-                                  </span>
-                                )}
-                              </div>
-                              {loggedAt && (
-                                <p className="mt-0.5 text-[11px] text-slate-500">
-                                  {formatDateTime(loggedAt)}
-                                </p>
-                              )}
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  </>
-                )}
-              </section>
-
-              {/* ================================================================
-                  SECTION 1.5: Order Review Card (Completed Orders / Submitted Reviews)
-              ================================================================ */}
-              <OrderReviewCard
-                order={order}
-                review={review}
-                currentUserId={user?.id ?? profile?.id ?? null}
-                isAdmin={isAdmin}
-                customerName={customer?.full_name ?? null}
-                onReviewSubmitted={(createdReview) => setReview(createdReview)}
-              />
-
-              {/* ================================================================
-                  SECTION 2: Live ETA / Fulfillment & Payment Banner
-              ================================================================ */}
-              <section
-                aria-label="Fulfillment and Delivery Information"
-                className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-              >
-                {/* Fulfillment Type & Address */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    {order.service_mode === 'pickup_delivery' ? (
-                      <Truck className="h-4 w-4 text-sky-600" />
-                    ) : (
-                      <Store className="h-4 w-4 text-indigo-600" />
-                    )}
-                    Fulfillment
-                  </div>
-                  <p className="mt-2 text-sm font-bold text-slate-900">
-                    {SERVICE_MODE_LABELS[order.service_mode]}
-                  </p>
-                  <div className="mt-1.5 flex items-start gap-1.5 text-xs text-slate-600">
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
-                    <span className="break-words">
-                      {order.service_mode === 'pickup_delivery'
-                        ? order.pickup_address || 'Address not provided'
-                        : 'FreshPress Laundry Shop Front Desk'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Preferred Schedule & Live ETA */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    <Calendar className="h-4 w-4 text-sky-600" />
-                    Schedule &amp; ETA
-                  </div>
-                  <p className="mt-2 text-sm font-bold text-slate-900">
-                    {formatShortDate(order.pickup_date)}
-                    {decodedNotes.preferredTime
-                      ? ` · ${formatTime24To12(decodedNotes.preferredTime)}`
-                      : ''}
-                  </p>
-                  <div className="mt-1.5 flex items-start gap-1.5 text-xs text-slate-600">
-                    <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
-                    <span>
-                      <strong className="font-semibold text-slate-700">
-                        {order.service_mode === 'walk_in'
-                          ? 'Est. Ready:'
-                          : 'Est. Delivery:'}
-                      </strong>{' '}
-                      {order.estimated_delivery_at
-                        ? formatDateTime(order.estimated_delivery_at)
-                        : order.status === 'completed'
-                          ? 'Completed'
-                          : order.status === 'cancelled'
-                            ? 'Cancelled'
-                            : 'To be confirmed by shop'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Assigned Rider & Customer Contact */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    <UserIcon className="h-4 w-4 text-sky-600" />
-                    Assigned Rider
-                  </div>
-                  <p
-                    className={`mt-2 break-words text-sm font-bold ${
-                      order.assigned_rider?.trim()
-                        ? 'text-slate-900'
-                        : 'text-amber-700'
-                    }`}
-                  >
-                    {order.assigned_rider?.trim()
-                      ? order.assigned_rider.trim()
-                      : 'Pending rider assignment'}
-                  </p>
-                  {customer?.phone && (
-                    <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
-                      <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                      <span className="truncate">
-                        Customer: {customer.phone}
-                      </span>
-                    </div>
+                    </>
                   )}
-                </div>
+                </section>
 
-                {/* Payment Method & Status */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    {order.payment_method === 'gcash' ? (
-                      <Smartphone className="h-4 w-4 text-sky-600" />
-                    ) : (
-                      <Banknote className="h-4 w-4 text-sky-600" />
-                    )}
-                    Payment
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-slate-900">
-                      {PAYMENT_METHOD_LABELS[order.payment_method]}
-                    </span>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${PAYMENT_STATUS_META[order.payment_status].badgeClass}`}
+                {/* ==============================================================
+                    TWO-COLUMN DETAIL GRID
+                ============================================================== */}
+                <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12 xl:gap-8">
+                  {/* LEFT COLUMN: Itemized Services, Fulfillment & Payment, Review Card */}
+                  <div className="min-w-0 space-y-6 lg:col-span-7 xl:col-span-8">
+                    {/* 1. Itemized Services Card */}
+                    <section
+                      aria-label="Itemized Services"
+                      className="glass-panel rounded-[24px] p-5 sm:p-6 lg:p-7 print:rounded-none print:border print:border-slate-300 print:p-5"
                     >
-                      {PAYMENT_STATUS_META[order.payment_status].label}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 font-mono text-sm font-extrabold text-slate-900">
-                    Total: {formatPHP(order.total_amount)}
-                  </p>
-                </div>
-              </section>
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-4 print:border-slate-300">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3] ring-1 ring-[#0071E3]/15 print:border print:border-black print:bg-white print:text-black print:ring-0">
+                            <ShoppingBag className="h-4.5 w-4.5" />
+                          </div>
+                          <div>
+                            <h2 className="font-display text-base font-bold tracking-tight text-[#1D1D1F] print:text-black">
+                              Itemized Services
+                            </h2>
+                            <p className="text-xs text-[#6E6E73] print:text-black">
+                              {items.length}{' '}
+                              {items.length === 1
+                                ? 'service item'
+                                : 'service items'}{' '}
+                              with locked unit price snapshots
+                            </p>
+                          </div>
+                        </div>
 
-              {/* ================================================================
-                  SECTION 3: Itemized Breakdown (Left) + Status Audit Timeline (Right)
-              ================================================================ */}
-              <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-                {/* LEFT COLUMN: Itemized Order Breakdown & Special Care Notes */}
-                <div className="min-w-0 space-y-6 lg:col-span-7">
-                  <section
-                    aria-label="Itemized Order Breakdown"
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
-                  >
-                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-                          <ShoppingBag className="h-4 w-4" />
+                        <span className="rounded-full bg-[#0071E3]/10 px-3 py-1 font-mono text-xs font-bold text-[#0071E3] print:border print:border-black print:bg-white print:text-black">
+                          {items.length}{' '}
+                          {items.length === 1 ? 'item' : 'items'}
+                        </span>
+                      </div>
+
+                      {items.length === 0 ? (
+                        <p className="py-10 text-center text-sm text-[#6E6E73]">
+                          No service line items recorded for this order.
+                        </p>
+                      ) : (
+                        <>
+                          {/* Desktop & Tablet Table (sm+) */}
+                          <div className="mt-5 hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-white/75 sm:block print:rounded-none print:border-black print:bg-white">
+                            <table className="min-w-full divide-y divide-slate-200/80 text-left text-sm print:divide-slate-300">
+                              <thead className="bg-slate-100/70 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] print:bg-white print:text-black">
+                                <tr>
+                                  <th scope="col" className="px-4 py-3">
+                                    Service
+                                  </th>
+                                  <th
+                                    scope="col"
+                                    className="px-4 py-3 text-right"
+                                  >
+                                    Qty / Weight
+                                  </th>
+                                  <th
+                                    scope="col"
+                                    className="px-4 py-3 text-right"
+                                  >
+                                    Unit Rate
+                                  </th>
+                                  <th
+                                    scope="col"
+                                    className="px-4 py-3 text-right"
+                                  >
+                                    Subtotal
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-200/60 print:divide-slate-300">
+                                {items.map((item) => {
+                                  const unitShort = item.unitType
+                                    ? UNIT_TYPE_LABELS[item.unitType].short
+                                    : 'unit';
+                                  const perUnit = item.unitType
+                                    ? UNIT_TYPE_LABELS[item.unitType].perUnit
+                                    : 'per unit';
+                                  return (
+                                    <tr
+                                      key={item.id}
+                                      className="transition-colors hover:bg-white/80"
+                                    >
+                                      <td className="px-4 py-3.5 font-semibold text-[#1D1D1F] print:text-black">
+                                        {item.serviceName}
+                                      </td>
+                                      <td className="px-4 py-3.5 text-right font-mono text-[#3A3A3C] print:text-black">
+                                        {item.quantity} {unitShort}
+                                      </td>
+                                      <td className="px-4 py-3.5 text-right font-mono text-[#3A3A3C] print:text-black">
+                                        {formatPHP(item.unit_price)}{' '}
+                                        <span className="font-sans text-xs text-[#6E6E73] print:text-black">
+                                          {perUnit}
+                                        </span>
+                                      </td>
+                                      <td className="px-4 py-3.5 text-right font-mono font-semibold text-[#1D1D1F] print:text-black">
+                                        {formatPHP(item.subtotal)}
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                              <tfoot className="bg-slate-100/80 print:bg-white">
+                                <tr>
+                                  <td
+                                    colSpan={3}
+                                    className="px-4 py-3.5 text-right text-xs font-bold uppercase tracking-wider text-[#3A3A3C] print:text-black"
+                                  >
+                                    Grand Total
+                                  </td>
+                                  <td className="px-4 py-3.5 text-right font-mono text-base font-extrabold text-[#1D1D1F] print:text-black">
+                                    {formatPHP(order.total_amount)}
+                                  </td>
+                                </tr>
+                              </tfoot>
+                            </table>
+                          </div>
+
+                          {/* Mobile Breakdown List (< sm, zero overflow at 375px) */}
+                          <div className="mt-4 space-y-2.5 sm:hidden">
+                            {items.map((item) => {
+                              const unitShort = item.unitType
+                                ? UNIT_TYPE_LABELS[item.unitType].short
+                                : 'unit';
+                              return (
+                                <div
+                                  key={item.id}
+                                  className="rounded-2xl border border-slate-200/80 bg-white/80 p-3.5 print:rounded-none print:border-black print:bg-white"
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <span className="min-w-0 break-words text-sm font-semibold text-[#1D1D1F] print:text-black">
+                                      {item.serviceName}
+                                    </span>
+                                    <span className="shrink-0 font-mono text-sm font-bold text-[#1D1D1F] print:text-black">
+                                      {formatPHP(item.subtotal)}
+                                    </span>
+                                  </div>
+                                  <p className="mt-1 font-mono text-xs text-[#6E6E73] print:text-black">
+                                    {item.quantity} {unitShort} &times;{' '}
+                                    {formatPHP(item.unit_price)}
+                                  </p>
+                                </div>
+                              );
+                            })}
+
+                            <div className="flex items-center justify-between rounded-2xl bg-[#1D1D1F] px-4 py-3.5 text-white print:rounded-none print:border print:border-black print:bg-white print:text-black">
+                              <span className="text-xs font-bold uppercase tracking-wider text-slate-300 print:text-black">
+                                Grand Total
+                              </span>
+                              <span className="font-mono text-base font-extrabold">
+                                {formatPHP(order.total_amount)}
+                              </span>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </section>
+
+                    {/* 2. Fulfillment & Payment Details Card */}
+                    <section
+                      aria-label="Fulfillment and Payment Details"
+                      className="glass-panel rounded-[24px] p-5 sm:p-6 lg:p-7 print:rounded-none print:border print:border-slate-300 print:p-5"
+                    >
+                      <div className="flex items-center gap-3 border-b border-slate-200/70 pb-4 print:border-slate-300">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3] ring-1 ring-[#0071E3]/15 print:border print:border-black print:bg-white print:text-black print:ring-0">
+                          {order.service_mode === 'pickup_delivery' ? (
+                            <Truck className="h-4.5 w-4.5" />
+                          ) : (
+                            <Store className="h-4.5 w-4.5" />
+                          )}
                         </div>
                         <div>
-                          <h2 className="text-base font-bold text-slate-900">
-                            Itemized Order Breakdown
+                          <h2 className="font-display text-base font-bold tracking-tight text-[#1D1D1F] print:text-black">
+                            Fulfillment &amp; Payment Details
                           </h2>
-                          <p className="text-xs text-slate-500">
-                            {items.length}{' '}
-                            {items.length === 1 ? 'service item' : 'service items'}{' '}
-                            with locked unit price snapshots
+                          <p className="text-xs text-[#6E6E73] print:text-black">
+                            Schedule, address, assigned rider, and payment
+                            summary
                           </p>
                         </div>
                       </div>
-                    </div>
 
-                    {items.length === 0 ? (
-                      <p className="py-8 text-center text-sm text-slate-500">
-                        No service line items recorded for this order.
-                      </p>
-                    ) : (
-                      <>
-                        {/* Desktop & Tablet Table (sm+) */}
-                        <div className="mt-4 hidden overflow-hidden rounded-xl border border-slate-200 sm:block">
-                          <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                              <tr>
-                                <th scope="col" className="px-4 py-3">
-                                  Service
-                                </th>
-                                <th scope="col" className="px-4 py-3 text-right">
-                                  Quantity &amp; Unit
-                                </th>
-                                <th scope="col" className="px-4 py-3 text-right">
-                                  Unit Price
-                                </th>
-                                <th scope="col" className="px-4 py-3 text-right">
-                                  Subtotal
-                                </th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 bg-white">
-                              {items.map((item) => {
-                                const unitShort = item.unitType
-                                  ? UNIT_TYPE_LABELS[item.unitType].short
-                                  : 'unit';
-                                const perUnit = item.unitType
-                                  ? UNIT_TYPE_LABELS[item.unitType].perUnit
-                                  : 'per unit';
-                                return (
-                                  <tr key={item.id}>
-                                    <td className="px-4 py-3.5 font-semibold text-slate-900">
-                                      {item.serviceName}
-                                    </td>
-                                    <td className="px-4 py-3.5 text-right font-mono text-slate-700">
-                                      {item.quantity} {unitShort}
-                                    </td>
-                                    <td className="px-4 py-3.5 text-right font-mono text-slate-600">
-                                      {formatPHP(item.unit_price)}{' '}
-                                      <span className="font-sans text-xs text-slate-400">
-                                        {perUnit}
-                                      </span>
-                                    </td>
-                                    <td className="px-4 py-3.5 text-right font-mono font-semibold text-slate-900">
-                                      {formatPHP(item.subtotal)}
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                            <tfoot className="bg-slate-50/90">
-                              <tr>
-                                <td
-                                  colSpan={3}
-                                  className="px-4 py-3.5 text-right text-xs font-bold uppercase tracking-wider text-slate-600"
-                                >
-                                  Grand Total
-                                </td>
-                                <td className="px-4 py-3.5 text-right font-mono text-base font-extrabold text-slate-900">
-                                  {formatPHP(order.total_amount)}
-                                </td>
-                              </tr>
-                            </tfoot>
-                          </table>
-                        </div>
-
-                        {/* Mobile Breakdown Cards (< sm, 375px zero overflow) */}
-                        <div className="mt-4 space-y-2.5 sm:hidden">
-                          {items.map((item) => {
-                            const unitShort = item.unitType
-                              ? UNIT_TYPE_LABELS[item.unitType].short
-                              : 'unit';
-                            return (
-                              <div
-                                key={item.id}
-                                className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5"
-                              >
-                                <div className="flex items-start justify-between gap-2">
-                                  <span className="min-w-0 break-words text-sm font-semibold text-slate-900">
-                                    {item.serviceName}
-                                  </span>
-                                  <span className="shrink-0 font-mono text-sm font-bold text-slate-900">
-                                    {formatPHP(item.subtotal)}
-                                  </span>
-                                </div>
-                                <p className="mt-1 font-mono text-xs text-slate-500">
-                                  {item.quantity} {unitShort} &times;{' '}
-                                  {formatPHP(item.unit_price)}
-                                </p>
-                              </div>
-                            );
-                          })}
-
-                          <div className="flex items-center justify-between rounded-xl bg-slate-900 px-4 py-3 text-white">
-                            <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                              Grand Total
-                            </span>
-                            <span className="font-mono text-base font-extrabold">
-                              {formatPHP(order.total_amount)}
+                      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        {/* Fulfillment & Address */}
+                        <div className="rounded-2xl border border-slate-200/75 bg-white/75 p-4 print:rounded-none print:border-slate-300 print:bg-white">
+                          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] print:text-black">
+                            {order.service_mode === 'pickup_delivery' ? (
+                              <Truck className="h-3.5 w-3.5 text-[#0071E3] print:text-black" />
+                            ) : (
+                              <Store className="h-3.5 w-3.5 text-indigo-600 print:text-black" />
+                            )}
+                            Fulfillment Type
+                          </div>
+                          <p className="mt-2 text-sm font-bold text-[#1D1D1F] print:text-black">
+                            {SERVICE_MODE_LABELS[order.service_mode]}
+                          </p>
+                          <div className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-[#3A3A3C] print:text-black">
+                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0071E3] print:text-black" />
+                            <span className="break-words">
+                              {order.service_mode === 'pickup_delivery'
+                                ? order.pickup_address || 'Address not provided'
+                                : 'FreshPress Laundry Shop Front Desk'}
                             </span>
                           </div>
                         </div>
-                      </>
-                    )}
-                  </section>
 
-                  {/* Special Garment Care Notes Card */}
-                  <section
-                    aria-label="Special Garment Care Notes"
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
-                  >
-                    <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                      <FileText className="h-4 w-4 text-sky-600" />
-                      Special Garment Care Notes
-                    </div>
-                    <p className="mt-2.5 break-words text-sm leading-relaxed text-slate-600">
-                      {decodedNotes.careNotes ||
-                        'No special garment care instructions were added for this order.'}
-                    </p>
-                  </section>
-                </div>
+                        {/* Preferred Schedule & Live ETA */}
+                        <div className="rounded-2xl border border-slate-200/75 bg-white/75 p-4 print:rounded-none print:border-slate-300 print:bg-white">
+                          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] print:text-black">
+                            <Calendar className="h-3.5 w-3.5 text-[#0071E3] print:text-black" />
+                            Schedule &amp; ETA
+                          </div>
+                          <p className="mt-2 font-mono text-sm font-bold text-[#1D1D1F] print:text-black">
+                            {formatShortDate(order.pickup_date)}
+                            {decodedNotes.preferredTime
+                              ? ` · ${formatTime24To12(decodedNotes.preferredTime)}`
+                              : ''}
+                          </p>
+                          <div className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-[#3A3A3C] print:text-black">
+                            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6E6E73] print:text-black" />
+                            <span>
+                              <strong className="font-semibold text-[#1D1D1F] print:text-black">
+                                {order.service_mode === 'walk_in'
+                                  ? 'Est. Ready:'
+                                  : 'Est. Delivery:'}
+                              </strong>{' '}
+                              <span
+                                className={
+                                  order.estimated_delivery_at
+                                    ? 'font-mono text-[11.5px]'
+                                    : ''
+                                }
+                              >
+                                {order.estimated_delivery_at
+                                  ? formatDateTime(order.estimated_delivery_at)
+                                  : order.status === 'completed'
+                                    ? 'Completed'
+                                    : order.status === 'cancelled'
+                                      ? 'Cancelled'
+                                      : 'To be confirmed by shop'}
+                              </span>
+                            </span>
+                          </div>
+                        </div>
 
-                {/* RIGHT COLUMN: Timestamped Status Audit Timeline (public.order_status_logs) */}
-                <section
-                  aria-label="Status Audit Timeline"
-                  className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 lg:col-span-5"
-                >
-                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                        <History className="h-4 w-4" />
+                        {/* Assigned Rider & Customer Contact */}
+                        <div className="rounded-2xl border border-slate-200/75 bg-white/75 p-4 print:rounded-none print:border-slate-300 print:bg-white">
+                          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] print:text-black">
+                            <UserIcon className="h-3.5 w-3.5 text-[#0071E3] print:text-black" />
+                            Assigned Rider
+                          </div>
+                          <p
+                            className={`mt-2 break-words text-sm font-bold ${
+                              order.assigned_rider?.trim()
+                                ? 'text-[#1D1D1F] print:text-black'
+                                : 'text-amber-700 print:text-black'
+                            }`}
+                          >
+                            {order.assigned_rider?.trim()
+                              ? order.assigned_rider.trim()
+                              : 'Pending rider assignment'}
+                          </p>
+                          {customer?.phone && (
+                            <div className="mt-2 flex items-center gap-1.5 text-xs text-[#3A3A3C] print:text-black">
+                              <Phone className="h-3.5 w-3.5 shrink-0 text-[#6E6E73] print:text-black" />
+                              <span className="truncate">
+                                Customer:{' '}
+                                <span className="font-mono font-medium">
+                                  {customer.phone}
+                                </span>
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Payment Method & Status */}
+                        <div className="rounded-2xl border border-slate-200/75 bg-white/75 p-4 print:rounded-none print:border-slate-300 print:bg-white">
+                          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] print:text-black">
+                            {order.payment_method === 'gcash' ? (
+                              <Smartphone className="h-3.5 w-3.5 text-[#0071E3] print:text-black" />
+                            ) : (
+                              <Banknote className="h-3.5 w-3.5 text-[#0071E3] print:text-black" />
+                            )}
+                            Payment
+                          </div>
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-[#1D1D1F] print:text-black">
+                              {PAYMENT_METHOD_LABELS[order.payment_method]}
+                            </span>
+                            <span
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold print:border print:border-black print:bg-white print:text-black print:ring-0 ${PAYMENT_STATUS_META[order.payment_status].badgeClass}`}
+                            >
+                              {PAYMENT_STATUS_META[order.payment_status].label}
+                            </span>
+                          </div>
+                          <p className="mt-2 font-mono text-sm font-extrabold text-[#1D1D1F] print:text-black">
+                            Total: {formatPHP(order.total_amount)}
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <h2 className="text-base font-bold text-slate-900">
-                          Status Audit Timeline
-                        </h2>
-                        <p className="text-xs text-slate-500">
-                          Live chronological updates from{' '}
-                          <code className="font-mono">order_status_logs</code>
+
+                      {/* Special Garment Care Notes */}
+                      <div className="mt-4 rounded-2xl border border-slate-200/75 bg-white/75 p-4 print:rounded-none print:border-slate-300 print:bg-white">
+                        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73] print:text-black">
+                          <FileText className="h-3.5 w-3.5 text-[#0071E3] print:text-black" />
+                          Special Garment Care Notes
+                        </div>
+                        <p className="mt-2 break-words text-sm leading-relaxed text-[#3A3A3C] print:text-black">
+                          {decodedNotes.careNotes ||
+                            'No special garment care instructions were added for this order.'}
                         </p>
                       </div>
-                    </div>
+                    </section>
 
-                    <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                      {statusLogs.length}{' '}
-                      {statusLogs.length === 1 ? 'log' : 'logs'}
-                    </span>
+                    {/* 3. Customer Rating / Review Card */}
+                    <OrderReviewCard
+                      order={order}
+                      review={review}
+                      currentUserId={user?.id ?? profile?.id ?? null}
+                      isAdmin={isAdmin}
+                      customerName={customer?.full_name ?? null}
+                      onReviewSubmitted={(createdReview) =>
+                        setReview(createdReview)
+                      }
+                    />
                   </div>
 
-                  {statusLogs.length === 0 ? (
-                    <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-8 text-center">
-                      <p className="text-sm font-medium text-slate-700">
-                        No status updates logged yet.
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Updates will appear automatically whenever this order
-                        changes stage.
-                      </p>
-                    </div>
-                  ) : (
-                    <ol className="mt-5 space-y-0">
-                      {statusLogs.map((log, index) => {
-                        const isLatest = index === 0;
-                        const isLast = index === statusLogs.length - 1;
-                        const logStatusMeta = ORDER_STATUS_META[log.status];
+                  {/* RIGHT COLUMN: Timestamped Status Audit Timeline */}
+                  <div className="min-w-0 space-y-6 lg:col-span-5 xl:col-span-4">
+                    <section
+                      aria-label="Status Audit Timeline"
+                      className="glass-panel rounded-[24px] p-5 sm:p-6 print:rounded-none print:border print:border-slate-300 print:p-5"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4 print:border-slate-300">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0071E3]/10 text-[#0071E3] ring-1 ring-[#0071E3]/15 print:border print:border-black print:bg-white print:text-black print:ring-0">
+                            <History className="h-4.5 w-4.5" />
+                          </div>
+                          <div>
+                            <h2 className="font-display text-base font-bold tracking-tight text-[#1D1D1F] print:text-black">
+                              Status Audit Timeline
+                            </h2>
+                            <p className="text-xs text-[#6E6E73] print:text-black">
+                              Chronological updates &amp; shop checkpoints
+                            </p>
+                          </div>
+                        </div>
 
-                        return (
-                          <li
-                            key={log.id}
-                            className="relative flex gap-3.5 pb-6 last:pb-0"
-                          >
-                            {/* Vertical Rail */}
-                            {!isLast && (
-                              <span
-                                aria-hidden="true"
-                                className="absolute top-6 bottom-0 left-2.5 w-0.5 -translate-x-1/2 bg-slate-200"
-                              />
-                            )}
+                        <span className="shrink-0 rounded-full bg-slate-900/[0.05] px-2.5 py-1 font-mono text-xs font-semibold text-[#3A3A3C] print:border print:border-black print:bg-white print:text-black">
+                          {statusLogs.length}{' '}
+                          {statusLogs.length === 1 ? 'log' : 'logs'}
+                        </span>
+                      </div>
 
-                            {/* Timeline Dot */}
-                            <div className="relative z-10 mt-1 flex h-5 w-5 shrink-0 items-center justify-center">
-                              {isLatest && log.status !== 'cancelled' && (
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute inline-flex h-5 w-5 animate-ping rounded-full bg-sky-400/40"
-                                />
-                              )}
-                              <span
-                                className={`relative inline-flex h-3 w-3 rounded-full ring-4 ring-white ${
-                                  isLatest
-                                    ? log.status === 'cancelled'
-                                      ? 'bg-rose-500'
-                                      : log.status === 'completed'
-                                        ? 'bg-emerald-500'
-                                        : 'bg-sky-600'
-                                    : 'bg-slate-300'
-                                }`}
-                              />
-                            </div>
+                      {statusLogs.length === 0 ? (
+                        <div className="mt-5 rounded-2xl border border-dashed border-slate-300/80 bg-white/60 px-4 py-10 text-center">
+                          <p className="font-display text-sm font-semibold text-[#1D1D1F]">
+                            No status updates logged yet
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-[#6E6E73]">
+                            Updates will appear here automatically whenever this
+                            order advances to a new stage.
+                          </p>
+                        </div>
+                      ) : (
+                        <motion.ol
+                          key={`${order.id}-${statusLogs.length}`}
+                          variants={STAGGER_CONTAINER}
+                          initial={prefersReducedMotion ? false : 'hidden'}
+                          animate="visible"
+                          className="mt-5 space-y-0"
+                        >
+                          {statusLogs.map((log, index) => {
+                            const isLatest = index === 0;
+                            const isLast = index === statusLogs.length - 1;
+                            const logStatusMeta = ORDER_STATUS_META[log.status];
 
-                            {/* Log Content */}
-                            <div
-                              className={`min-w-0 flex-1 rounded-xl border p-3.5 ${
-                                isLatest
-                                  ? 'border-sky-200 bg-sky-50/40'
-                                  : 'border-slate-100 bg-slate-50/60'
-                              }`}
-                            >
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span
-                                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${logStatusMeta.badgeClass}`}
-                                >
+                            return (
+                              <motion.li
+                                key={log.id}
+                                variants={FADE_UP_ITEM}
+                                className="relative flex gap-3.5 pb-5 last:pb-0"
+                              >
+                                {/* Vertical Rail */}
+                                {!isLast && (
                                   <span
-                                    className={`h-1.5 w-1.5 rounded-full ${logStatusMeta.dotClass}`}
+                                    aria-hidden="true"
+                                    className="absolute top-6 bottom-0 left-2.5 w-0.5 -translate-x-1/2 bg-slate-200/90 print:bg-slate-400"
                                   />
-                                  {logStatusMeta.label}
-                                </span>
-                                <time
-                                  dateTime={log.changed_at}
-                                  className="text-[11px] font-medium text-slate-500"
+                                )}
+
+                                {/* Timeline Dot */}
+                                <div className="relative z-10 mt-1.5 flex h-5 w-5 shrink-0 items-center justify-center">
+                                  {isLatest &&
+                                    log.status !== 'cancelled' &&
+                                    !prefersReducedMotion && (
+                                      <span
+                                        aria-hidden="true"
+                                        className="absolute inline-flex h-5 w-5 animate-ping rounded-full bg-[#0071E3]/35 print:hidden"
+                                      />
+                                    )}
+                                  <span
+                                    className={`relative inline-flex h-3 w-3 rounded-full ring-4 ring-white print:ring-0 ${
+                                      isLatest
+                                        ? log.status === 'cancelled'
+                                          ? 'bg-rose-500 print:bg-black'
+                                          : log.status === 'completed'
+                                            ? 'bg-emerald-500 print:bg-black'
+                                            : 'bg-[#0071E3] print:bg-black'
+                                        : 'bg-slate-300 print:bg-slate-500'
+                                    }`}
+                                  />
+                                </div>
+
+                                {/* Log Content */}
+                                <div
+                                  className={`min-w-0 flex-1 rounded-2xl border p-3.5 transition-colors print:rounded-none print:border-slate-300 print:bg-white ${
+                                    isLatest
+                                      ? 'border-[#0071E3]/25 bg-[#0071E3]/[0.05]'
+                                      : 'border-slate-200/75 bg-white/75'
+                                  }`}
                                 >
-                                  {formatDateTime(log.changed_at)}
-                                </time>
-                              </div>
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span
+                                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold print:border print:border-black print:bg-white print:text-black print:ring-0 ${logStatusMeta.badgeClass}`}
+                                    >
+                                      <span
+                                        className={`h-1.5 w-1.5 rounded-full print:bg-black ${logStatusMeta.dotClass}`}
+                                      />
+                                      {logStatusMeta.label}
+                                    </span>
+                                    <time
+                                      dateTime={log.changed_at}
+                                      className="font-mono text-[11px] font-medium text-[#6E6E73] print:text-black"
+                                    >
+                                      {formatDateTime(log.changed_at)}
+                                    </time>
+                                  </div>
 
-                              <p className="mt-2 break-words text-xs font-bold text-slate-900">
-                                {log.location_note}
-                              </p>
+                                  <p className="mt-2 break-words text-xs font-bold text-[#1D1D1F] print:text-black">
+                                    {log.location_note}
+                                  </p>
 
-                              {log.notes && (
-                                <p className="mt-1 break-words text-xs leading-relaxed text-slate-600">
-                                  {log.notes}
-                                </p>
-                              )}
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  )}
-                </section>
-              </div>
-            </>
-          )}
-        </main>
+                                  {log.notes && (
+                                    <p className="mt-1 break-words text-xs leading-relaxed text-[#3A3A3C] print:text-black">
+                                      {log.notes}
+                                    </p>
+                                  )}
+                                </div>
+                              </motion.li>
+                            );
+                          })}
+                        </motion.ol>
+                      )}
+                    </section>
+                  </div>
+                </div>
+              </>
+            )}
+          </main>
+        </PageTransition>
       </div>
 
       {/* Printable Digital Claim Stub Modal */}
