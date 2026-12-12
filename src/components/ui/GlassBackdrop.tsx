@@ -19,7 +19,7 @@ export default function GlassBackdrop() {
     <div
       aria-hidden="true"
       data-testid="glass-backdrop"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden select-none print:hidden"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none print:hidden"
     >
       {theme === 'glass' ? (
         <>
@@ -28,7 +28,7 @@ export default function GlassBackdrop() {
 
           {/* Top-Left: Soft Apple Sky Blue Glow */}
           <div
-            className="glass-orb-drift-a absolute -top-32 -left-24 h-[520px] w-[580px] rounded-full opacity-35 blur-[110px]"
+            className="glass-orb-drift-a absolute -top-28 -left-20 h-[560px] w-[660px] rounded-full opacity-45 blur-[100px]"
             style={{
               background:
                 'radial-gradient(circle, #38BDF8 0%, #60A5FA 52%, transparent 76%)',
@@ -37,7 +37,7 @@ export default function GlassBackdrop() {
 
           {/* Top-Right / Upper-Right: Fresh Luminous Aqua Cyan Glow */}
           <div
-            className="glass-orb-drift-b absolute -top-28 -right-20 h-[540px] w-[600px] rounded-full opacity-32 blur-[120px]"
+            className="glass-orb-drift-b absolute -top-24 -right-16 h-[580px] w-[660px] rounded-full opacity-40 blur-[110px]"
             style={{
               background:
                 'radial-gradient(circle, #22D3EE 0%, #67E8F9 50%, transparent 76%)',
@@ -46,7 +46,7 @@ export default function GlassBackdrop() {
 
           {/* Mid-Right / Lower-Right: Gentle Periwinkle Lavender Glow */}
           <div
-            className="glass-orb-drift-a absolute top-[32%] -right-24 h-[560px] w-[560px] rounded-full opacity-28 blur-[120px]"
+            className="glass-orb-drift-a absolute top-[28%] -right-20 h-[580px] w-[600px] rounded-full opacity-35 blur-[115px]"
             style={{
               background:
                 'radial-gradient(circle, #818CF8 0%, #A5B4FC 52%, transparent 76%)',
@@ -55,7 +55,7 @@ export default function GlassBackdrop() {
 
           {/* Lower-Left: Soft Ice Blue Glow */}
           <div
-            className="glass-orb-drift-b absolute -bottom-28 -left-20 h-[500px] w-[560px] rounded-full opacity-26 blur-[110px]"
+            className="glass-orb-drift-b absolute -bottom-24 -left-16 h-[520px] w-[600px] rounded-full opacity-32 blur-[105px]"
             style={{
               background:
                 'radial-gradient(circle, #93C5FD 0%, #BFDBFE 52%, transparent 76%)',
@@ -77,7 +77,7 @@ export default function GlassBackdrop() {
             src={HERO_RIBBON_SRC}
             alt=""
             aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-auto w-full object-cover opacity-55 blur-[1.5px]"
+            className="absolute inset-x-0 bottom-0 h-auto w-full object-cover opacity-30 blur-[2px] sm:opacity-55 sm:blur-[1.5px]"
           />
         </>
       ) : (
@@ -87,7 +87,7 @@ export default function GlassBackdrop() {
 
           {/* Top-Left: Subtle Deep Sapphire Orb */}
           <div
-            className="glass-orb-drift-a absolute -top-36 -left-24 h-[560px] w-[580px] rounded-full opacity-15 blur-[120px]"
+            className="glass-orb-drift-a absolute -top-36 -left-24 h-[560px] w-[580px] rounded-full opacity-18 blur-[120px]"
             style={{
               background:
                 'radial-gradient(circle, #0A84FF 0%, #1D4ED8 55%, transparent 78%)',
@@ -96,7 +96,7 @@ export default function GlassBackdrop() {
 
           {/* Upper-Right: Subtle Teal-Sky Orb */}
           <div
-            className="glass-orb-drift-b absolute -top-24 -right-24 h-[540px] w-[560px] rounded-full opacity-12 blur-[120px]"
+            className="glass-orb-drift-b absolute -top-24 -right-24 h-[540px] w-[560px] rounded-full opacity-14 blur-[120px]"
             style={{
               background:
                 'radial-gradient(circle, #38BDF8 0%, #0284C7 52%, transparent 78%)',
@@ -105,7 +105,7 @@ export default function GlassBackdrop() {
 
           {/* Mid-Right: Subtle Indigo Depth Orb */}
           <div
-            className="glass-orb-drift-a absolute top-[34%] -right-24 h-[520px] w-[520px] rounded-full opacity-12 blur-[120px]"
+            className="glass-orb-drift-a absolute top-[34%] -right-24 h-[520px] w-[520px] rounded-full opacity-14 blur-[120px]"
             style={{
               background:
                 'radial-gradient(circle, #6366F1 0%, #4338CA 52%, transparent 78%)',
@@ -127,7 +127,7 @@ export default function GlassBackdrop() {
             src={HERO_RIBBON_SRC}
             alt=""
             aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-auto w-full object-cover opacity-20 mix-blend-screen blur-[1.5px]"
+            className="absolute inset-x-0 bottom-0 h-auto w-full object-cover opacity-12 brightness-75 blur-[2px] mix-blend-screen sm:opacity-20"
           />
         </>
       )}

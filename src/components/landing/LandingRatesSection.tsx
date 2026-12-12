@@ -332,7 +332,7 @@ export default function LandingRatesSection({
     <section
       id="rates"
       aria-labelledby="rates-heading"
-      className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 overflow-x-clip py-20 lg:w-[92%] lg:py-24"
+      className="relative z-10 isolate mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 overflow-x-clip pt-10 pb-12 sm:py-16 lg:w-[92%] lg:py-24"
     >
       {/* Header */}
       <AppleScrollRevealRow className="mx-auto max-w-2xl text-center">
@@ -349,14 +349,14 @@ export default function LandingRatesSection({
       </AppleScrollRevealRow>
 
       {/* Pricing Grid — AppleScrollRevealRow stays ALWAYS mounted so useScroll ref never misses initial hydration */}
-      <AppleScrollRevealRow className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+      <AppleScrollRevealRow className="mt-8 grid grid-cols-1 gap-5 sm:mt-12 sm:gap-6 md:grid-cols-3">
         {(progress) =>
           loading
             ? [0, 1, 2].map((idx) => (
                 <div
                   key={idx}
                   aria-hidden="true"
-                  className="glass-panel flex flex-col justify-between rounded-3xl p-7"
+                  className="glass-panel flex flex-col justify-between rounded-3xl p-5 sm:p-7"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-3">
@@ -388,7 +388,7 @@ export default function LandingRatesSection({
                   <AppleGlassCard
                     as="article"
                     highlightSweep={service.featured}
-                    className={`flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-6 sm:p-7 ${
+                    className={`flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-5 sm:p-7 ${
                       service.featured
                         ? 'ring-1 ring-[#007AFF]/40 shadow-[0_18px_46px_rgba(0,122,255,0.12)]'
                         : ''

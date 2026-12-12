@@ -49,7 +49,7 @@ export default function WhyFreshPressSection() {
     <section
       id="why-freshpress"
       aria-labelledby="why-freshpress-heading"
-      className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 overflow-x-clip py-14 lg:w-[92%] lg:py-20"
+      className="relative z-10 isolate mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 overflow-x-clip py-12 sm:py-16 lg:w-[92%] lg:py-24"
     >
       {/* Header */}
       <AppleScrollRevealRow className="mx-auto max-w-2xl text-center">
@@ -65,14 +65,14 @@ export default function WhyFreshPressSection() {
       </AppleScrollRevealRow>
 
       {/* 3 Equal-Height Frosted Bento Cards */}
-      <AppleScrollRevealRow className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+      <AppleScrollRevealRow className="mt-8 grid grid-cols-1 gap-5 sm:mt-12 sm:gap-6 md:grid-cols-3">
         {(progress) => (
           <>
             {/* Card 1: Transparent Shop Weigh-In */}
             <AppleScrollCard index={0} progress={progress} className="flex min-w-0">
               <AppleGlassCard
             as="article"
-            className="flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-6 sm:p-7"
+            className="flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-5 sm:p-7"
           >
             <div>
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#007AFF]/10 text-[#007AFF] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-[#007AFF]/16 dark:group-hover:bg-[#0A84FF]/20">
@@ -116,7 +116,7 @@ export default function WhyFreshPressSection() {
             <AppleScrollCard index={1} progress={progress} className="flex min-w-0">
               <AppleGlassCard
             as="article"
-            className="flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-6 sm:p-7"
+            className="flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-5 sm:p-7"
           >
             <div>
               <div className="flex items-center justify-between gap-2">
@@ -279,7 +279,7 @@ export default function WhyFreshPressSection() {
             <AppleScrollCard index={2} progress={progress} className="flex min-w-0">
               <AppleGlassCard
             as="article"
-            className="flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-6 sm:p-7"
+            className="flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-5 sm:p-7"
           >
             <div>
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-emerald-500/20 dark:text-emerald-400">

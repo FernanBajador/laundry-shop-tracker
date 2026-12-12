@@ -210,39 +210,39 @@ export default function Navbar() {
 
   return (
     <>
-      {/* In-flow height spacer matching pt-4 (mobile) / pt-7 (sm) / pt-10 (lg) + 72px pill (zero overlap & zero layout shift) */}
+      {/* In-flow height spacer matching pt-3 (mobile) / pt-6 (sm) / pt-8 (lg) + pill height */}
       <div
         aria-hidden="true"
-        className="h-[88px] w-full shrink-0 sm:h-[100px] lg:h-[112px] print:hidden"
+        className="h-[68px] w-full shrink-0 sm:h-[92px] lg:h-[104px] print:hidden"
       />
 
       <header
-        className={`fixed inset-x-0 top-0 z-40 w-full pt-4 sm:pt-7 lg:pt-10 print:hidden transition-all duration-300 ease-out ${
+        className={`fixed inset-x-0 top-0 z-40 w-full pt-3 sm:pt-6 lg:pt-8 print:hidden transition-all duration-300 ease-out ${
           navShown
             ? 'translate-y-0 opacity-100 pointer-events-auto'
             : '-translate-y-4 opacity-0 pointer-events-none'
         }`}
       >
-        {/* Top-Edge Theme-Adaptive Gradient Mask: covers full height from top-0 down behind the lowered floating pill */}
+        {/* Top-Edge Theme-Adaptive Gradient Mask: smoothly hides scrolled cards behind floating pill */}
         <div
           aria-hidden="true"
           style={topEdgeMaskStyle}
-          className={`pointer-events-none absolute inset-x-0 top-0 h-24 backdrop-blur-md sm:h-28 lg:h-36 transition-opacity duration-300 ${
+          className={`pointer-events-none absolute inset-x-0 top-0 h-20 backdrop-blur-md sm:h-28 lg:h-36 transition-opacity duration-300 ${
             isScrolled && navShown ? 'opacity-100' : 'opacity-0'
           }`}
         />
 
         <nav
           aria-label="Primary"
-          className="nav-glass relative z-10 mx-auto flex h-[72px] w-[calc(100%-32px)] max-w-[1600px] items-center justify-between gap-3 rounded-3xl px-5 lg:w-[92%] lg:gap-4 lg:px-8"
+          className="nav-glass relative z-10 mx-auto flex h-[54px] w-[calc(100%-24px)] max-w-[1600px] items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2 sm:w-[calc(100%-32px)] md:h-[72px] md:rounded-full md:px-6 md:py-3 lg:w-[92%] lg:gap-4 lg:px-8"
         >
           {/* Left: Brand Logo */}
           <Link
             to={homeRoute}
-            className="group flex min-w-0 items-center gap-3 focus:outline-none active:scale-[0.97] transition-transform"
+            className="group flex min-w-0 items-center gap-2.5 md:gap-3 focus:outline-none active:scale-[0.97] transition-transform"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white shadow-[0_6px_16px_rgba(0,122,255,0.28),inset_0_1px_0_rgba(255,255,255,0.35)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:shadow-[0_10px_22px_rgba(0,122,255,0.38),inset_0_1px_0_rgba(255,255,255,0.4)]">
-              <Shirt className="h-5 w-5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-3" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white shadow-[0_6px_16px_rgba(0,122,255,0.28),inset_0_1px_0_rgba(255,255,255,0.35)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:shadow-[0_10px_22px_rgba(0,122,255,0.38),inset_0_1px_0_rgba(255,255,255,0.4)] md:h-10 md:w-10 md:rounded-xl">
+              <Shirt className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-3 md:h-5 md:w-5" />
             </div>
             <div className="min-w-0">
               <span className="font-display block truncate text-[15px] font-bold tracking-tight text-[#1D1D1F] sm:hidden">

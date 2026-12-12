@@ -28,9 +28,9 @@ export default function ProtectedRoute({
 
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
-        <Loader2 className="h-9 w-9 animate-spin text-sky-600" />
-        <p className="mt-3 text-sm font-medium text-slate-600">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-transparent px-4">
+        <Loader2 className="h-9 w-9 animate-spin text-[#007AFF]" />
+        <p className="mt-3 text-sm font-medium text-[#3A3A3C]">
           Verifying your FreshPress session...
         </p>
       </div>
@@ -49,8 +49,8 @@ export default function ProtectedRoute({
 
   if (!profile) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+      <div className="flex min-h-screen items-center justify-center bg-transparent px-4">
+        <div className="glass-panel w-full max-w-md rounded-3xl p-6 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-600">
             <AlertCircle className="h-6 w-6" />
           </div>

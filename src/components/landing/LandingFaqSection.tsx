@@ -54,7 +54,7 @@ export default function LandingFaqSection() {
     <section
       id="faq"
       aria-labelledby="faq-heading"
-      className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 overflow-x-clip py-16 lg:w-[92%] lg:py-22"
+      className="relative z-10 isolate mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 overflow-x-clip py-12 sm:py-16 lg:w-[92%] lg:py-24"
     >
       <div className="mx-auto max-w-3xl">
         {/* Header */}
@@ -71,7 +71,7 @@ export default function LandingFaqSection() {
         </AppleScrollRevealRow>
 
         {/* Accordion List — each FAQ row scrubs smoothly on its own ref */}
-        <div className="mt-10 space-y-3.5">
+        <div className="mt-8 space-y-3 sm:mt-10 sm:space-y-3.5">
           {FAQ_ITEMS.map((item, idx) => {
             const isOpen = openId === item.id;
             const panelId = `faq-panel-${item.id}`;

@@ -73,7 +73,7 @@ export default function InteractiveWasherHero({
 
   return (
     <div className="relative flex w-full min-w-0 items-center justify-center overflow-visible lg:justify-end">
-      <div className="relative flex w-full max-w-[580px] select-none items-center justify-center overflow-visible lg:-ml-6 lg:max-w-[740px] xl:max-w-[820px]">
+      <div className="relative mx-auto flex w-full max-w-[300px] select-none items-center justify-center overflow-visible sm:max-w-[420px] lg:mx-0 lg:-ml-6 lg:max-w-[740px] xl:max-w-[820px]">
         {/* Subtle Theme-Adaptive Soft Radial Ambient Glow with Gentle Pulse */}
         <motion.div
           aria-hidden="true"
@@ -171,7 +171,7 @@ export default function InteractiveWasherHero({
                         repeat: Infinity,
                       }
                 }
-                className="h-auto w-full max-w-[580px] origin-center object-contain transition-[filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] drop-shadow-[0_24px_40px_rgba(15,23,42,0.14)] group-hover:drop-shadow-[0_34px_56px_rgba(0,122,255,0.22)] lg:max-w-[740px] lg:scale-[1.14] xl:max-w-[820px] xl:scale-[1.18] dark:drop-shadow-[0_28px_48px_rgba(0,0,0,0.55)] dark:group-hover:drop-shadow-[0_36px_62px_rgba(10,132,255,0.28)]"
+                className="mx-auto h-auto w-full max-w-[300px] origin-center object-contain transition-[filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] drop-shadow-[0_24px_40px_rgba(15,23,42,0.14)] group-hover:drop-shadow-[0_34px_56px_rgba(0,122,255,0.22)] sm:max-w-[420px] lg:mx-0 lg:max-w-[740px] lg:scale-[1.14] xl:max-w-[820px] xl:scale-[1.18] dark:drop-shadow-[0_28px_48px_rgba(0,0,0,0.55)] dark:group-hover:drop-shadow-[0_36px_62px_rgba(10,132,255,0.28)]"
               />
             </motion.div>
           </motion.div>
