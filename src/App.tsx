@@ -1,5 +1,6 @@
-import { Route, Routes } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { useEffect } from 'react';
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { useTheme } from './context/ThemeContext';
 import { ToastProvider } from './components/ui/ToastProvider';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -16,13 +17,43 @@ import ProfilePage from './pages/ProfilePage';
 import UnauthorizedPage from './pages/UnauthorizedPage';
 import NotFoundPage from './pages/NotFoundPage';
 
+function GuestExitListener() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { isGuest, exitGuestMode } = useAuth();
+
+  useEffect(() => {
+    const state = location.state as { exitGuest?: boolean } | null;
+    if (state?.exitGuest) {
+      if (isGuest) {
+        exitGuestMode();
+      }
+      navigate(`${location.pathname}${location.search}${location.hash}`, {
+        replace: true,
+        state: null,
+      });
+    }
+  }, [
+    exitGuestMode,
+    isGuest,
+    location.hash,
+    location.pathname,
+    location.search,
+    location.state,
+    navigate,
+  ]);
+
+  return null;
+}
+
 export default function App() {
   const { theme } = useTheme();
 
   return (
     <ToastProvider>
       <AuthProvider>
-        {/* Ambient Mesh Layer: visionOS Vibrant Orbs (Glass), Subtle Obsidian Depth (Dark), Hidden (Light) */}
+        <GuestExitListener />
+        {/* Ambient Mesh Layer: visionOS Vibrant Orbs (Glass) & Subtle Obsidian Depth (Dark) */}
         {theme === 'glass' && (
           <div
             aria-hidden="true"
@@ -112,7 +143,7 @@ export default function App() {
         <Route
           path="/customer"
           element={
-            <ProtectedRoute allowedRoles={['customer']}>
+            <ProtectedRoute allowedRoles={['customer']} allowGuest>
               <CustomerDashboard />
             </ProtectedRoute>
           }
@@ -120,7 +151,7 @@ export default function App() {
         <Route
           path="/customer/book"
           element={
-            <ProtectedRoute allowedRoles={['customer']}>
+            <ProtectedRoute allowedRoles={['customer']} allowGuest>
               <CustomerBookingPage />
             </ProtectedRoute>
           }
@@ -128,7 +159,7 @@ export default function App() {
         <Route
           path="/orders/:id"
           element={
-            <ProtectedRoute allowedRoles={['customer', 'admin']}>
+            <ProtectedRoute allowedRoles={['customer', 'admin']} allowGuest>
               <OrderDetailPage />
             </ProtectedRoute>
           }

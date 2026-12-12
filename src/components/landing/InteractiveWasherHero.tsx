@@ -66,19 +66,14 @@ export default function InteractiveWasherHero({
           background:
             'radial-gradient(circle at 50% 52%, rgba(148, 163, 184, 0.22) 0%, rgba(10, 132, 255, 0.16) 40%, transparent 72%)',
         }
-      : theme === 'glass'
-        ? {
-            background:
-              'radial-gradient(circle at 50% 52%, rgba(56, 189, 248, 0.18) 0%, rgba(0, 122, 255, 0.10) 42%, transparent 72%)',
-          }
-        : {
-            background:
-              'radial-gradient(circle at 50% 52%, rgba(0, 122, 255, 0.08) 0%, rgba(148, 163, 184, 0.06) 44%, transparent 72%)',
-          };
+      : {
+          background:
+            'radial-gradient(circle at 50% 52%, rgba(56, 189, 248, 0.18) 0%, rgba(0, 122, 255, 0.10) 42%, transparent 72%)',
+        };
 
   return (
-    <div className="relative flex w-full min-w-0 items-center justify-center overflow-visible lg:justify-start">
-      <div className="relative flex w-full max-w-[680px] select-none items-center justify-center overflow-visible">
+    <div className="relative flex w-full min-w-0 items-center justify-center overflow-visible lg:justify-end">
+      <div className="relative flex w-full max-w-[580px] select-none items-center justify-center overflow-visible lg:-ml-6 lg:max-w-[740px] xl:max-w-[820px]">
         {/* Subtle Theme-Adaptive Soft Radial Ambient Glow with Gentle Pulse */}
         <motion.div
           aria-hidden="true"
@@ -119,7 +114,7 @@ export default function InteractiveWasherHero({
                   scale: parallaxScale,
                 }
           }
-          className="relative z-10 flex w-full items-center justify-center overflow-visible lg:justify-start"
+          className="relative z-10 flex w-full items-center justify-center overflow-visible lg:justify-end"
         >
           <motion.div
             initial={
@@ -135,7 +130,7 @@ export default function InteractiveWasherHero({
             }
             onPointerMove={handlePointerMove}
             onPointerLeave={handlePointerLeave}
-            className="group flex w-full items-center justify-center overflow-visible transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.03] motion-reduce:hover:scale-100 lg:justify-start"
+            className="group flex w-full items-center justify-center overflow-visible transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.03] motion-reduce:hover:scale-100 lg:justify-end"
           >
             <motion.div
               style={
@@ -147,7 +142,7 @@ export default function InteractiveWasherHero({
                       transformPerspective: 1100,
                     }
               }
-              className="flex w-full items-center justify-center overflow-visible will-change-transform lg:justify-start"
+              className="flex w-full items-center justify-center overflow-visible will-change-transform lg:justify-end"
             >
               <motion.img
                 src={imgSrc}
@@ -176,7 +171,7 @@ export default function InteractiveWasherHero({
                         repeat: Infinity,
                       }
                 }
-                className="h-auto w-full max-w-[680px] origin-center object-contain transition-[filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] drop-shadow-[0_24px_40px_rgba(15,23,42,0.14)] group-hover:drop-shadow-[0_34px_56px_rgba(0,122,255,0.22)] lg:scale-[1.12] dark:drop-shadow-[0_28px_48px_rgba(0,0,0,0.55)] dark:group-hover:drop-shadow-[0_36px_62px_rgba(10,132,255,0.28)]"
+                className="h-auto w-full max-w-[580px] origin-center object-contain transition-[filter] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] drop-shadow-[0_24px_40px_rgba(15,23,42,0.14)] group-hover:drop-shadow-[0_34px_56px_rgba(0,122,255,0.22)] lg:max-w-[740px] lg:scale-[1.14] xl:max-w-[820px] xl:scale-[1.18] dark:drop-shadow-[0_28px_48px_rgba(0,0,0,0.55)] dark:group-hover:drop-shadow-[0_36px_62px_rgba(10,132,255,0.28)]"
               />
             </motion.div>
           </motion.div>

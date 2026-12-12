@@ -9,17 +9,17 @@
 }
 
 /* ============================================================================
-   3-MODE THEME CSS VARIABLE ARCHITECTURE (60-30-10 Apple HIG Rule)
-   Modes: [data-theme="light"] | [data-theme="dark"] | [data-theme="glass"]
+   2-MODE THEME CSS VARIABLE ARCHITECTURE (Glass Default & Dark Smoked-Glass)
+   Modes: [data-theme="glass"] | [data-theme="dark"]
 ============================================================================ */
 :root,
 [data-theme="glass"] {
   color-scheme: light;
   --canvas-bg: #F5F5F7;
-  --surface-bg: rgba(255, 255, 255, 0.58);
-  --surface-dense-bg: rgba(255, 255, 255, 0.76);
+  --surface-bg: rgba(255, 255, 255, 0.65);
+  --surface-dense-bg: rgba(255, 255, 255, 0.78);
   --surface-inner-bg: rgba(255, 255, 255, 0.72);
-  --surface-border: rgba(255, 255, 255, 0.72);
+  --surface-border: rgba(255, 255, 255, 0.60);
   --surface-shadow: 0 12px 40px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.88);
   --surface-backdrop: blur(24px) saturate(180%);
 
@@ -48,50 +48,15 @@
   --skeleton-highlight: rgba(255, 255, 255, 0.68);
 }
 
-[data-theme="light"] {
-  color-scheme: light;
-  --canvas-bg: #F5F5F7;
-  --surface-bg: #FFFFFF;
-  --surface-dense-bg: #FFFFFF;
-  --surface-inner-bg: #F8FAFC;
-  --surface-border: rgba(0, 0, 0, 0.06);
-  --surface-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
-  --surface-backdrop: none;
-
-  --nav-bg: rgba(255, 255, 255, 0.94);
-  --nav-border: rgba(0, 0, 0, 0.06);
-  --nav-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
-  --nav-backdrop: blur(12px);
-
-  --pill-bg: #FFFFFF;
-  --pill-hover-bg: #F8FAFC;
-  --pill-border: rgba(0, 0, 0, 0.08);
-  --pill-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-  --pill-backdrop: none;
-
-  --text-primary: #1D1D1F;
-  --text-secondary: #4B5563;
-  --text-muted: #6E6E73;
-  --divider-color: rgba(0, 0, 0, 0.07);
-
-  --accent: #007AFF;
-  --accent-top: #1A8BFF;
-  --accent-shadow: 0 6px 18px rgba(0, 122, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  --spotlight-primary: rgba(0, 122, 255, 0.09);
-  --spotlight-secondary: rgba(56, 189, 248, 0.03);
-  --skeleton-bg: rgba(226, 232, 240, 0.72);
-  --skeleton-highlight: rgba(255, 255, 255, 0.8);
-}
-
 [data-theme="dark"] {
   color-scheme: dark;
   --canvas-bg: #0B0F17;
-  --surface-bg: #161B26;
-  --surface-dense-bg: #161B26;
+  --surface-bg: rgba(15, 23, 42, 0.65);
+  --surface-dense-bg: rgba(22, 27, 38, 0.88);
   --surface-inner-bg: #1E2534;
-  --surface-border: rgba(255, 255, 255, 0.08);
-  --surface-shadow: 0 16px 44px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  --surface-backdrop: blur(20px);
+  --surface-border: rgba(255, 255, 255, 0.10);
+  --surface-shadow: 0 16px 44px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --surface-backdrop: blur(24px) saturate(160%);
 
   --nav-bg: rgba(22, 27, 38, 0.86);
   --nav-border: rgba(255, 255, 255, 0.09);
@@ -122,6 +87,7 @@
   html {
     background-color: var(--canvas-bg);
     color: var(--text-primary);
+    overflow-x: clip;
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -138,6 +104,7 @@
   body {
     background-color: var(--canvas-bg);
     color: var(--text-primary);
+    overflow-x: clip;
     font-family: var(--font-sans);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1), color 220ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -157,8 +124,8 @@
       box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* Higher opacity surface for dense Admin/Customer data cards in Glass mode */
-  [data-theme="glass"] .glass-panel-dense {
+  /* Higher opacity surface for dense Admin/Customer data cards & modals */
+  .glass-panel-dense {
     background-color: var(--surface-dense-bg);
   }
 
@@ -584,7 +551,6 @@
 
   html,
   html[data-theme="dark"],
-  html[data-theme="light"],
   html[data-theme="glass"],
   body {
     background: #ffffff !important;

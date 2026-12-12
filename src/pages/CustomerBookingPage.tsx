@@ -23,6 +23,7 @@ import {
   FileText,
   Hash,
   Loader2,
+  Lock,
   MapPin,
   Minus,
   Plus,
@@ -39,10 +40,16 @@ import {
   X,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import GuestBanner from '../components/GuestBanner';
+import GuestPromptModal from '../components/GuestPromptModal';
 import PageTransition from '../components/ui/PageTransition';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
+import {
+  GUEST_FALLBACK_CATEGORIES,
+  GUEST_FALLBACK_SERVICES,
+} from '../data/guestDemoData';
 import { supabase } from '../lib/supabase';
 import type {
   OrderItemInsert,
@@ -123,10 +130,13 @@ function validateWeightKg(
 }
 
 export default function CustomerBookingPage() {
-  const { user, profile } = useAuth();
+  const { user, profile, isGuest } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const prefersReducedMotion = useReducedMotion();
+
+  // Guest Mode auth modal state
+  const [guestModalOpen, setGuestModalOpen] = useState(false);
 
   // Catalog state
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
@@ -206,16 +216,18 @@ export default function CustomerBookingPage() {
         .order('name', { ascending: true }),
     ]);
 
-    if (categoriesRes.error) {
-      const msg = `Failed to load categories: ${categoriesRes.error.message}`;
-      setCatalogError(msg);
-      toast.error('Catalog Unavailable', msg);
-      setLoadingCatalog(false);
-      return;
-    }
+    if (categoriesRes.error || servicesRes.error) {
+      if (isGuest) {
+        setCategories(GUEST_FALLBACK_CATEGORIES);
+        setServices(GUEST_FALLBACK_SERVICES);
+        setCatalogError(null);
+        setLoadingCatalog(false);
+        return;
+      }
 
-    if (servicesRes.error) {
-      const msg = `Failed to load active services: ${servicesRes.error.message}`;
+      const msg = categoriesRes.error
+        ? `Failed to load categories: ${categoriesRes.error.message}`
+        : `Failed to load active services: ${servicesRes.error?.message}`;
       setCatalogError(msg);
       toast.error('Catalog Unavailable', msg);
       setLoadingCatalog(false);
@@ -242,10 +254,17 @@ export default function CustomerBookingPage() {
       };
     });
 
+    if (isGuest && mappedServices.length === 0) {
+      setCategories(GUEST_FALLBACK_CATEGORIES);
+      setServices(GUEST_FALLBACK_SERVICES);
+      setLoadingCatalog(false);
+      return;
+    }
+
     setCategories(categoriesRes.data ?? []);
     setServices(mappedServices);
     setLoadingCatalog(false);
-  }, [toast]);
+  }, [isGuest, toast]);
 
   useEffect(() => {
     void loadCatalog();
@@ -255,8 +274,11 @@ export default function CustomerBookingPage() {
   useEffect(() => {
     let active = true;
     const checkPartialOrders = async () => {
-      if (!user) {
-        if (active) setCheckingBalanceLock(false);
+      if (!user || isGuest) {
+        if (active) {
+          setUnsettledOrder(null);
+          setCheckingBalanceLock(false);
+        }
         return;
       }
       setCheckingBalanceLock(true);
@@ -302,7 +324,7 @@ export default function CustomerBookingPage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [isGuest, user]);
 
   // Filtered catalog services (instant live search + category filter)
   const filteredServices = useMemo(() => {
@@ -551,6 +573,11 @@ export default function CustomerBookingPage() {
     setSubmitError(null);
     setReceiptError(null);
 
+    if (isGuest) {
+      setGuestModalOpen(true);
+      return;
+    }
+
     if (!user) {
       failValidation('Your session expired. Please sign in again.');
       return;
@@ -754,6 +781,8 @@ export default function CustomerBookingPage() {
 
       <PageTransition>
         <main className="mx-auto w-[calc(100%-32px)] max-w-[1600px] pt-8 sm:pt-10 lg:w-[92%]">
+          <GuestBanner />
+
           {/* Page Header */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -1361,7 +1390,11 @@ export default function CustomerBookingPage() {
                             <MapPin className="h-3.5 w-3.5 text-[#007AFF]" />
                             Pick-Up Address <span className="text-rose-500">*</span>
                           </label>
-                          {profile?.default_address?.trim() ? (
+                          {isGuest ? (
+                            <span className="text-[11px] font-medium text-[#6E6E73]">
+                              Preview field
+                            </span>
+                          ) : profile?.default_address?.trim() ? (
                             pickupAddress.trim() !== profile.default_address.trim() && (
                               <button
                                 type="button"
@@ -1870,6 +1903,16 @@ export default function CustomerBookingPage() {
                           : 'Confirming Booking...'}
                       </span>
                     </>
+                  ) : isGuest ? (
+                    <>
+                      <Lock className="h-4 w-4" />
+                      <span>Place Laundry Order</span>
+                      {cart.length > 0 && (
+                        <span className="font-sans text-xs tabular-nums opacity-95">
+                          &middot; {formatPHP(grandTotal)}
+                        </span>
+                      )}
+                    </>
                   ) : (
                     <>
                       <span>Confirm Booking</span>
@@ -1881,6 +1924,17 @@ export default function CustomerBookingPage() {
                     </>
                   )}
                 </button>
+
+                {isGuest && (
+                  <p className="flex items-center justify-center gap-1.5 text-center text-[11.5px] font-medium text-[#6E6E73]">
+                    <Lock className="h-3 w-3 shrink-0 text-[#007AFF]" />
+                    <span>
+                      {cart.length === 0
+                        ? 'Select a service above to preview checkout · Account required to submit'
+                        : 'Account required to submit real laundry orders'}
+                    </span>
+                  </p>
+                )}
               </form>
             </aside>
           </div>
@@ -1918,6 +1972,13 @@ export default function CustomerBookingPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Guest Mode Auth Prompt Modal */}
+      <GuestPromptModal
+        open={guestModalOpen}
+        actionLabel="Place Laundry Order"
+        onClose={() => setGuestModalOpen(false)}
+      />
     </div>
   );
 }

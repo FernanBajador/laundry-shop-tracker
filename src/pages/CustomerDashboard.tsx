@@ -7,6 +7,7 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Eye,
   Filter,
   Loader2,
   MapPin,
@@ -27,6 +28,8 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import ConfirmDialog from '../components/ConfirmDialog';
+import GuestBanner from '../components/GuestBanner';
+import GuestPromptModal from '../components/GuestPromptModal';
 import EditOrderModal, {
   type EditOrderValues,
 } from '../components/customer/EditOrderModal';
@@ -34,6 +37,7 @@ import PageTransition from '../components/ui/PageTransition';
 import { CardSkeleton, StatSkeleton } from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
+import { buildGuestDemoOrders } from '../data/guestDemoData';
 import { supabase } from '../lib/supabase';
 import {
   ORDER_STATUSES,
@@ -85,11 +89,17 @@ interface LocationBookingState {
 }
 
 export default function CustomerDashboard() {
-  const { profile } = useAuth();
+  const { profile, isGuest } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const { toast } = useToast();
   const prefersReducedMotion = useReducedMotion();
+
+  // Guest Prompt Modal state
+  const [guestModalOpen, setGuestModalOpen] = useState(false);
+  const [guestActionLabel, setGuestActionLabel] = useState<string | undefined>(
+    undefined,
+  );
 
   // Orders state
   const [orders, setOrders] = useState<CustomerOrderWithItems[]>([]);
@@ -125,6 +135,12 @@ export default function CustomerDashboard() {
   // Fetch customer's orders (automatically scoped to auth.uid() = customer_id by Supabase RLS)
   const fetchOrders = useCallback(async () => {
     setLoadingOrders(true);
+
+    if (isGuest) {
+      setOrders(buildGuestDemoOrders());
+      setLoadingOrders(false);
+      return;
+    }
 
     const { data, error } = await supabase
       .from('orders')
@@ -244,7 +260,7 @@ export default function CustomerDashboard() {
 
     setOrders(mapped);
     setLoadingOrders(false);
-  }, [toast]);
+  }, [isGuest, toast]);
 
   useEffect(() => {
     void fetchOrders();
@@ -287,12 +303,23 @@ export default function CustomerDashboard() {
   // Edit Pending Order Handler
   // --------------------------------------------------------------------------
   const openEditModal = (order: CustomerOrderWithItems) => {
+    if (isGuest) {
+      setGuestActionLabel('Edit Laundry Order');
+      setGuestModalOpen(true);
+      return;
+    }
     if (order.status !== 'pending') return;
     setEditingOrder(order);
     setEditModalError(null);
   };
 
   const handleSaveEditedOrder = async (values: EditOrderValues) => {
+    if (isGuest) {
+      setEditingOrder(null);
+      setGuestActionLabel('Edit Laundry Order');
+      setGuestModalOpen(true);
+      return;
+    }
     if (!editingOrder) return;
     setSavingEdit(true);
     setEditModalError(null);
@@ -338,6 +365,12 @@ export default function CustomerDashboard() {
   // Cancel Pending Order Handler
   // --------------------------------------------------------------------------
   const handleConfirmCancelOrder = async () => {
+    if (isGuest) {
+      setCancellingOrder(null);
+      setGuestActionLabel('Cancel Laundry Order');
+      setGuestModalOpen(true);
+      return;
+    }
     if (!cancellingOrder) return;
     const target = cancellingOrder;
     setCancellingLoading(true);
@@ -381,22 +414,37 @@ export default function CustomerDashboard() {
 
       <PageTransition>
         <main className="mx-auto w-[calc(100%-32px)] max-w-[1600px] pt-8 sm:pt-10 lg:w-[92%]">
+          <GuestBanner />
+
           {/* Page Header & Actions */}
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <span className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#1D1D1F]">
                 <PackageSearch className="h-3.5 w-3.5 text-[#007AFF]" />
-                Customer Portal
+                {isGuest ? 'Customer Portal Preview' : 'Customer Portal'}
               </span>
               <h1 className="font-display mt-3 text-3xl font-extrabold tracking-[-0.03em] text-[#1D1D1F] sm:text-4xl">
                 My Laundry Orders
               </h1>
               <p className="mt-1.5 text-sm leading-relaxed text-[#3A3A3C] sm:text-[15px]">
-                Welcome back,{' '}
-                <span className="font-semibold text-[#1D1D1F]">
-                  {profile?.full_name ?? 'Customer'}
-                </span>
-                . Track your live laundry loads or manage upcoming pick-ups.
+                {isGuest ? (
+                  <>
+                    Exploring as a{' '}
+                    <span className="font-semibold text-[#1D1D1F]">
+                      Guest Visitor
+                    </span>
+                    . Preview realistic sample orders below or test our live
+                    booking flow.
+                  </>
+                ) : (
+                  <>
+                    Welcome back,{' '}
+                    <span className="font-semibold text-[#1D1D1F]">
+                      {profile?.full_name ?? 'Customer'}
+                    </span>
+                    . Track your live laundry loads or manage upcoming pick-ups.
+                  </>
+                )}
               </p>
             </div>
 
@@ -637,15 +685,23 @@ export default function CustomerDashboard() {
                       className="glass-panel glass-panel-dense group flex cursor-pointer flex-col justify-between rounded-3xl p-5 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)] sm:p-6"
                     >
                       <div>
-                        {/* Card Top Row: Tracking Code + Status Pill */}
+                        {/* Card Top Row: Tracking Code + Sample Preview + Status Pill */}
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <Link
-                            to={`/orders/${order.id}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center rounded-xl border border-slate-200/80 bg-white/95 px-3 py-1 font-mono text-xs font-bold tracking-tight text-[#1D1D1F] shadow-2xs transition group-hover:border-[#007AFF]/35 group-hover:text-[#007AFF] active:scale-[0.97]"
-                          >
-                            {order.tracking_code}
-                          </Link>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Link
+                              to={`/orders/${order.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center rounded-xl border border-slate-200/80 bg-white/95 px-3 py-1 font-mono text-xs font-bold tracking-tight text-[#1D1D1F] shadow-2xs transition group-hover:border-[#007AFF]/35 group-hover:text-[#007AFF] active:scale-[0.97]"
+                            >
+                              {order.tracking_code}
+                            </Link>
+                            {isGuest && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[10.5px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-500/25 dark:text-amber-300">
+                                <Eye className="h-3 w-3" />
+                                Sample Preview
+                              </span>
+                            )}
+                          </div>
 
                           <span
                             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}
@@ -879,6 +935,13 @@ export default function CustomerDashboard() {
         onCancel={() => {
           if (!cancellingLoading) setCancellingOrder(null);
         }}
+      />
+
+      {/* Guest Mode Auth Prompt Modal */}
+      <GuestPromptModal
+        open={guestModalOpen}
+        actionLabel={guestActionLabel}
+        onClose={() => setGuestModalOpen(false)}
       />
     </div>
   );

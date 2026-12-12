@@ -11,9 +11,8 @@ import {
 import {
   APPLE_EASE,
   AppleGlassCard,
-  AppleReveal,
-  AppleStaggerGrid,
-  AppleStaggerItem,
+  AppleScrollCard,
+  AppleScrollRevealRow,
 } from './AppleMotion';
 
 const TRACKING_STAGES = [
@@ -53,26 +52,25 @@ export default function WhyFreshPressSection() {
       className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 overflow-x-clip py-14 lg:w-[92%] lg:py-20"
     >
       {/* Header */}
-      <AppleReveal className="mx-auto max-w-2xl text-center">
-        <span className="glass-pill inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold text-[#007AFF]">
-          Why FreshPress
-        </span>
+      <AppleScrollRevealRow className="mx-auto max-w-2xl text-center">
         <h2
           id="why-freshpress-heading"
-          className="font-display mt-3.5 text-3xl font-extrabold tracking-[-0.025em] text-[#1D1D1F] sm:text-4xl"
+          className="font-display text-3xl font-extrabold tracking-[-0.025em] text-[#1D1D1F] sm:text-4xl"
         >
           Why FreshPress
         </h2>
         <p className="mt-3 text-base leading-relaxed text-[#3A3A3C]">
           Built for real-world laundry tracking and customer peace of mind.
         </p>
-      </AppleReveal>
+      </AppleScrollRevealRow>
 
       {/* 3 Equal-Height Frosted Bento Cards */}
-      <AppleStaggerGrid className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
-        {/* Card 1: Transparent Shop Weigh-In */}
-        <AppleStaggerItem className="flex min-w-0">
-          <AppleGlassCard
+      <AppleScrollRevealRow className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+        {(progress) => (
+          <>
+            {/* Card 1: Transparent Shop Weigh-In */}
+            <AppleScrollCard index={0} progress={progress} className="flex min-w-0">
+              <AppleGlassCard
             as="article"
             className="flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-6 sm:p-7"
           >
@@ -111,12 +109,12 @@ export default function WhyFreshPressSection() {
                 </span>
               </div>
             </div>
-          </AppleGlassCard>
-        </AppleStaggerItem>
+              </AppleGlassCard>
+            </AppleScrollCard>
 
-        {/* Card 2: Living 6-Stage Progress Card */}
-        <AppleStaggerItem className="flex min-w-0">
-          <AppleGlassCard
+            {/* Card 2: Living 6-Stage Progress Card */}
+            <AppleScrollCard index={1} progress={progress} className="flex min-w-0">
+              <AppleGlassCard
             as="article"
             className="flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-6 sm:p-7"
           >
@@ -274,12 +272,12 @@ export default function WhyFreshPressSection() {
                 })}
               </div>
             </div>
-          </AppleGlassCard>
-        </AppleStaggerItem>
+              </AppleGlassCard>
+            </AppleScrollCard>
 
-        {/* Card 3: Two-Way Delivery Confirmation */}
-        <AppleStaggerItem className="flex min-w-0">
-          <AppleGlassCard
+            {/* Card 3: Two-Way Delivery Confirmation */}
+            <AppleScrollCard index={2} progress={progress} className="flex min-w-0">
+              <AppleGlassCard
             as="article"
             className="flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-6 sm:p-7"
           >
@@ -314,9 +312,11 @@ export default function WhyFreshPressSection() {
                 Logged with customer timestamp on every completed delivery.
               </p>
             </div>
-          </AppleGlassCard>
-        </AppleStaggerItem>
-      </AppleStaggerGrid>
+              </AppleGlassCard>
+            </AppleScrollCard>
+          </>
+        )}
+      </AppleScrollRevealRow>
     </section>
   );
 }

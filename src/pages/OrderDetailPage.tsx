@@ -12,6 +12,7 @@ import {
   ClipboardList,
   Clock,
   Droplets,
+  Eye,
   FileText,
   History,
   Layers,
@@ -28,11 +29,14 @@ import {
   Smartphone,
   Store,
   Truck,
+  UploadCloud,
   User as UserIcon,
   Wind,
   XCircle,
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import GuestBanner from '../components/GuestBanner';
+import GuestPromptModal from '../components/GuestPromptModal';
 import WeighVerifyModal, {
   type WeighVerifySubmitPayload,
 } from '../components/admin/WeighVerifyModal';
@@ -48,6 +52,7 @@ import ReceiptViewerModal from '../components/ui/ReceiptViewerModal';
 import { Skeleton, TableRowSkeleton } from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/ToastProvider';
 import { useAuth } from '../context/AuthContext';
+import { getGuestDemoOrderDetail } from '../data/guestDemoData';
 import { supabase } from '../lib/supabase';
 import type {
   Order,
@@ -197,9 +202,19 @@ function OrderDetailSkeleton() {
 
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { user, profile } = useAuth();
+  const { user, profile, isGuest } = useAuth();
   const { toast } = useToast();
   const prefersReducedMotion = useReducedMotion();
+
+  const [guestModalOpen, setGuestModalOpen] = useState(false);
+  const [guestActionLabel, setGuestActionLabel] = useState<string | undefined>(
+    undefined,
+  );
+
+  const openGuestModal = useCallback((actionLabel?: string) => {
+    setGuestActionLabel(actionLabel);
+    setGuestModalOpen(true);
+  }, []);
 
   const [order, setOrder] = useState<Order | null>(null);
   const [customer, setCustomer] = useState<ClaimStubCustomer | null>(null);
@@ -228,6 +243,35 @@ export default function OrderDetailPage() {
 
   const loadOrderDetails = useCallback(
     async (isBackgroundRefresh = false) => {
+      if (isGuest) {
+        const demo = getGuestDemoOrderDetail(id);
+        if (!demo) {
+          setOrder(null);
+          setCustomer(null);
+          setItems([]);
+          setPayments([]);
+          setStatusLogs([]);
+          setReview(null);
+          setError(null);
+          setNotFound(true);
+          setLoading(false);
+          setRefreshing(false);
+          return;
+        }
+
+        setOrder(demo.order);
+        setCustomer(demo.customer);
+        setItems(demo.items);
+        setPayments(demo.payments);
+        setStatusLogs(demo.statusLogs);
+        setReview(demo.review);
+        setError(null);
+        setNotFound(false);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+
       if (!id || !UUID_REGEX.test(id)) {
         setNotFound(true);
         setLoading(false);
@@ -427,7 +471,7 @@ export default function OrderDetailPage() {
       setLoading(false);
       setRefreshing(false);
     },
-    [id, toast],
+    [id, isGuest, toast],
   );
 
   useEffect(() => {
@@ -484,6 +528,10 @@ export default function OrderDetailPage() {
   );
 
   const openOrderReceiptModal = (payment: OrderPayment | null = null) => {
+    if (isGuest) {
+      openGuestModal('View Payment Receipt');
+      return;
+    }
     setActiveReceiptPayment(payment);
     setReceiptModalOpen(true);
   };
@@ -668,6 +716,7 @@ export default function OrderDetailPage() {
 
         <PageTransition>
           <main className="mx-auto w-[calc(100%-32px)] max-w-[1600px] pt-8 sm:pt-10 lg:w-[92%] print:w-full print:max-w-none print:pt-0">
+            <GuestBanner />
             {loading ? (
               <OrderDetailSkeleton />
             ) : notFound ? (
@@ -767,6 +816,12 @@ export default function OrderDetailPage() {
                         <span className="inline-flex items-center rounded-xl bg-[#1D1D1F] px-3 py-1.5 font-mono text-xs font-bold tracking-wider text-white shadow-2xs sm:text-sm print:border print:border-black print:bg-white print:text-black">
                           {order.tracking_code}
                         </span>
+                        {isGuest && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-500/25 dark:text-amber-300 print:hidden">
+                            <Eye className="h-3.5 w-3.5" />
+                            Sample Order Preview
+                          </span>
+                        )}
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold print:border print:border-black print:bg-white print:text-black print:ring-0 ${ORDER_STATUS_META[order.status].badgeClass}`}
                         >
@@ -910,6 +965,8 @@ export default function OrderDetailPage() {
                   order={order}
                   currentUserId={user?.id ?? profile?.id ?? null}
                   isAdmin={isAdmin}
+                  isGuest={isGuest}
+                  onGuestAction={openGuestModal}
                   onOrderUpdated={() => loadOrderDetails(true)}
                 />
 
@@ -1257,6 +1314,8 @@ export default function OrderDetailPage() {
                       payments={payments}
                       currentUserId={user?.id ?? profile?.id ?? null}
                       isAdmin={isAdmin}
+                      isGuest={isGuest}
+                      onGuestAction={openGuestModal}
                       onViewPaymentReceipt={(entry) =>
                         openOrderReceiptModal(entry)
                       }
@@ -1592,6 +1651,21 @@ export default function OrderDetailPage() {
                               </button>
                             </div>
                           )}
+
+                          {isGuest && order.payment_status !== 'Paid' && (
+                            <div className="mt-3 print:hidden">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openGuestModal('Upload GCash Receipt')
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#007AFF]/25 bg-[#007AFF]/[0.09] px-3 py-2 text-xs font-semibold text-[#007AFF] transition-all hover:bg-[#007AFF]/15 active:scale-[0.97]"
+                              >
+                                <UploadCloud className="h-3.5 w-3.5" />
+                                <span>Upload GCash Receipt</span>
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -1614,6 +1688,8 @@ export default function OrderDetailPage() {
                       review={review}
                       currentUserId={user?.id ?? profile?.id ?? null}
                       isAdmin={isAdmin}
+                      isGuest={isGuest}
+                      onGuestAction={openGuestModal}
                       customerName={customer?.full_name ?? null}
                       onReviewSubmitted={(createdReview) =>
                         setReview(createdReview)
@@ -1815,6 +1891,12 @@ export default function OrderDetailPage() {
           }}
         />
       )}
+      {/* Guest Mode Auth Prompt Modal */}
+      <GuestPromptModal
+        open={guestModalOpen}
+        actionLabel={guestActionLabel}
+        onClose={() => setGuestModalOpen(false)}
+      />
     </div>
   );
 }

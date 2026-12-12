@@ -1,30 +1,24 @@
 import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
-import { Moon, Sparkles, Sun } from 'lucide-react';
+import { Moon, Sparkles } from 'lucide-react';
 import { useTheme, type ThemeMode } from '../../context/ThemeContext';
 
 const THEME_OPTIONS: ReadonlyArray<{
   mode: ThemeMode;
   label: string;
   title: string;
-  icon: typeof Sun;
+  icon: typeof Sparkles;
 }> = [
   {
-    mode: 'light',
-    label: 'Light',
-    title: 'Light Mode — Clean macOS Store',
-    icon: Sun,
+    mode: 'glass',
+    label: 'Glass',
+    title: 'Glass Mode',
+    icon: Sparkles,
   },
   {
     mode: 'dark',
     label: 'Dark',
-    title: 'Dark Mode — OLED Studio Pro',
+    title: 'Dark Mode',
     icon: Moon,
-  },
-  {
-    mode: 'glass',
-    label: 'Glass',
-    title: 'Glass Mode — visionOS Translucent Vibrancy',
-    icon: Sparkles,
   },
 ];
 

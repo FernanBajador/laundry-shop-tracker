@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -111,19 +112,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const toastHelpers = {
-    success: (title: string, description?: string) =>
-      showToast({ type: 'success', title, description }),
-    error: (title: string, description?: string) =>
-      showToast({ type: 'error', title, description }),
-    info: (title: string, description?: string) =>
-      showToast({ type: 'info', title, description }),
-  };
+  const toastHelpers = useMemo(
+    () => ({
+      success: (title: string, description?: string) =>
+        showToast({ type: 'success', title, description }),
+      error: (title: string, description?: string) =>
+        showToast({ type: 'error', title, description }),
+      info: (title: string, description?: string) =>
+        showToast({ type: 'info', title, description }),
+    }),
+    [showToast],
+  );
+
+  const contextValue = useMemo(
+    () => ({ showToast, dismissToast, toast: toastHelpers }),
+    [dismissToast, showToast, toastHelpers],
+  );
 
   return (
-    <ToastContext.Provider
-      value={{ showToast, dismissToast, toast: toastHelpers }}
-    >
+    <ToastContext.Provider value={contextValue}>
       {children}
 
       {/* Floating Top-Right Frosted-Glass Toast Viewport */}

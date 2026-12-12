@@ -33,6 +33,9 @@ interface AuthContextValue {
   profile: Profile | null;
   loading: boolean;
   profileError: string | null;
+  isGuest: boolean;
+  enterGuestMode: () => void;
+  exitGuestMode: () => void;
   signIn: (email: string, password: string) => Promise<AuthActionResult>;
   signUp: (payload: SignUpPayload) => Promise<SignUpResult>;
   signOut: () => Promise<AuthActionResult>;
@@ -42,6 +45,27 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 const PROFILE_COLUMNS = 'id, full_name, phone, default_address, role, created_at';
+const GUEST_MODE_STORAGE_KEY = 'freshpress_guest_mode';
+
+function readStoredGuestMode(): boolean {
+  try {
+    return window.sessionStorage.getItem(GUEST_MODE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function writeStoredGuestMode(enabled: boolean): void {
+  try {
+    if (enabled) {
+      window.sessionStorage.setItem(GUEST_MODE_STORAGE_KEY, 'true');
+    } else {
+      window.sessionStorage.removeItem(GUEST_MODE_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota or restricted context errors
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -49,7 +73,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [isGuestState, setIsGuestState] = useState<boolean>(() =>
+    readStoredGuestMode(),
+  );
   const isMountedRef = useRef(true);
+
+  const clearGuestMode = useCallback(() => {
+    writeStoredGuestMode(false);
+    setIsGuestState(false);
+  }, []);
+
+  const enterGuestMode = useCallback(() => {
+    if (user) return;
+    writeStoredGuestMode(true);
+    setIsGuestState(true);
+  }, [user]);
+
+  const exitGuestMode = useCallback(() => {
+    clearGuestMode();
+  }, [clearGuestMode]);
 
   const fetchProfileById = useCallback(async (userId: string): Promise<Profile | null> => {
     setProfileError(null);
@@ -116,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(initialSession?.user ?? null);
 
         if (initialSession?.user) {
+          clearGuestMode();
           await fetchProfileById(initialSession.user.id);
         } else {
           setProfile(null);
@@ -131,11 +174,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!isMountedRef.current) return;
 
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
+
+      if (nextSession?.user || event === 'SIGNED_OUT') {
+        clearGuestMode();
+      }
 
       if (!nextSession?.user) {
         setProfile(null);
@@ -160,7 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isMountedRef.current = false;
       subscription.unsubscribe();
     };
-  }, [fetchProfileById]);
+  }, [clearGuestMode, fetchProfileById]);
 
   const signIn = useCallback(
     async (email: string, password: string): Promise<AuthActionResult> => {
@@ -173,9 +220,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: error.message };
       }
 
+      clearGuestMode();
       return { error: null };
     },
-    [],
+    [clearGuestMode],
   );
 
   const signUp = useCallback(
@@ -202,15 +250,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { error: error.message, needsEmailConfirmation: false };
       }
 
+      clearGuestMode();
       return {
         error: null,
         needsEmailConfirmation: !data.session,
       };
     },
-    [],
+    [clearGuestMode],
   );
 
   const signOut = useCallback(async (): Promise<AuthActionResult> => {
+    clearGuestMode();
     const { error } = await supabase.auth.signOut();
     if (error) {
       return { error: error.message };
@@ -220,7 +270,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null);
     setProfileError(null);
     return { error: null };
-  }, []);
+  }, [clearGuestMode]);
+
+  const isGuest = !user && isGuestState;
 
   return (
     <AuthContext.Provider
@@ -230,6 +282,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         loading,
         profileError,
+        isGuest,
+        enterGuestMode,
+        exitGuestMode,
         signIn,
         signUp,
         signOut,

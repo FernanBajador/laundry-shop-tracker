@@ -4,6 +4,7 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-m
 import {
   ClipboardList,
   Compass,
+  Eye,
   HelpCircle,
   LayoutDashboard,
   Loader2,
@@ -50,7 +51,7 @@ const PUBLIC_NAV_ITEMS: NavItem[] = [
 ];
 
 export default function Navbar() {
-  const { profile, user, loading, signOut } = useAuth();
+  const { profile, user, loading, isGuest, exitGuestMode, signOut } = useAuth();
   const { theme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -62,12 +63,15 @@ export default function Navbar() {
   const prefersReducedMotion = useReducedMotion();
 
   const isLoggedIn = !loading && Boolean(user);
+  const isGuestActive = !loading && !user && isGuest;
   const isAdmin = profile?.role === 'admin';
   const navItems = isLoggedIn
     ? isAdmin
       ? ADMIN_NAV_ITEMS
       : CUSTOMER_NAV_ITEMS
-    : PUBLIC_NAV_ITEMS;
+    : isGuestActive
+      ? CUSTOMER_NAV_ITEMS
+      : PUBLIC_NAV_ITEMS;
   const homeRoute = isLoggedIn ? (isAdmin ? '/admin' : '/customer') : '/';
   const displayName = profile?.full_name || user?.email || 'Account';
 
@@ -164,46 +168,68 @@ export default function Navbar() {
     navigate('/login', { replace: true });
   };
 
+  const handleExitGuest = () => {
+    setMobileMenuOpen(false);
+    if (location.pathname === '/') {
+      exitGuestMode();
+      return;
+    }
+    navigate('/', { replace: true, state: { exitGuest: true } });
+  };
+
+  const handleGuestCreateAccount = () => {
+    setMobileMenuOpen(false);
+    if (location.pathname === '/register') {
+      exitGuestMode();
+      return;
+    }
+    navigate('/register', { state: { exitGuest: true } });
+  };
+
+  const handleGuestSignIn = () => {
+    setMobileMenuOpen(false);
+    if (location.pathname === '/login') {
+      exitGuestMode();
+      return;
+    }
+    navigate('/login', { state: { exitGuest: true } });
+  };
+
   const navShown = isVisible || mobileMenuOpen;
 
   const topEdgeMaskStyle =
     theme === 'dark'
       ? {
           background:
-            'linear-gradient(to bottom, rgba(11, 15, 23, 0.96) 0%, rgba(11, 15, 23, 0.82) 52%, rgba(11, 15, 23, 0) 100%)',
+            'linear-gradient(to bottom, rgba(11, 15, 23, 0.99) 0%, rgba(11, 15, 23, 0.92) 52%, rgba(11, 15, 23, 0) 100%)',
         }
-      : theme === 'glass'
-        ? {
-            background:
-              'linear-gradient(to bottom, rgba(245, 245, 247, 0.94) 0%, rgba(245, 245, 247, 0.72) 55%, rgba(245, 245, 247, 0) 100%)',
-          }
-        : {
-            background:
-              'linear-gradient(to bottom, rgba(245, 245, 247, 0.98) 0%, rgba(245, 245, 247, 0.88) 55%, rgba(245, 245, 247, 0) 100%)',
-          };
+      : {
+          background:
+            'linear-gradient(to bottom, rgba(245, 245, 247, 0.97) 0%, rgba(245, 245, 247, 0.84) 54%, rgba(245, 245, 247, 0) 100%)',
+        };
 
   return (
     <>
-      {/* In-flow height spacer preserving exact 92px header footprint (zero layout shift) */}
+      {/* In-flow height spacer matching pt-4 (mobile) / pt-7 (sm) / pt-10 (lg) + 72px pill (zero overlap & zero layout shift) */}
       <div
         aria-hidden="true"
-        className="h-[92px] w-full shrink-0 print:hidden"
+        className="h-[88px] w-full shrink-0 sm:h-[100px] lg:h-[112px] print:hidden"
       />
 
       <header
-        className={`fixed inset-x-0 top-0 z-40 w-full pt-5 print:hidden transition-all duration-300 ease-out ${
+        className={`fixed inset-x-0 top-0 z-40 w-full pt-4 sm:pt-7 lg:pt-10 print:hidden transition-all duration-300 ease-out ${
           navShown
             ? 'translate-y-0 opacity-100 pointer-events-auto'
             : '-translate-y-4 opacity-0 pointer-events-none'
         }`}
       >
-        {/* Top-Edge Theme-Adaptive Gradient Mask: prevents scrolled headlines from peeking above the floating pill */}
+        {/* Top-Edge Theme-Adaptive Gradient Mask: covers full height from top-0 down behind the lowered floating pill */}
         <div
           aria-hidden="true"
           style={topEdgeMaskStyle}
-          className={`pointer-events-none absolute inset-x-0 top-0 h-16 transition-opacity duration-300 ${
-            theme === 'glass' ? 'backdrop-blur-md' : ''
-          } ${isScrolled && navShown ? 'opacity-100' : 'opacity-0'}`}
+          className={`pointer-events-none absolute inset-x-0 top-0 h-24 backdrop-blur-md sm:h-28 lg:h-36 transition-opacity duration-300 ${
+            isScrolled && navShown ? 'opacity-100' : 'opacity-0'
+          }`}
         />
 
         <nav
@@ -258,7 +284,7 @@ export default function Navbar() {
                       />
                     )}
                     <span className="relative z-10 inline-flex items-center gap-1.5">
-                      {isLoggedIn && <Icon className="h-4 w-4" />}
+                      {(isLoggedIn || isGuestActive) && <Icon className="h-4 w-4" />}
                       <span>{item.label}</span>
                     </span>
                   </Link>
@@ -267,7 +293,7 @@ export default function Navbar() {
             </div>
           </LayoutGroup>
 
-          {/* Right: Desktop 3-Mode Theme Switcher + User Profile/Logout OR Public Auth CTAs */}
+          {/* Right: Desktop 2-Mode Theme Switcher (Glass & Dark) + User Profile/Logout OR Public Auth CTAs */}
           <div className="hidden items-center gap-2.5 md:flex lg:gap-3">
             <ThemeSwitcher layoutId="theme-switcher-pill" />
 
@@ -316,6 +342,28 @@ export default function Navbar() {
                   <span>Logout</span>
                 </button>
               </>
+            ) : isGuestActive ? (
+              <>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-3 py-1.5 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-500/25 dark:text-amber-300">
+                  <Eye className="h-3.5 w-3.5 shrink-0" />
+                  <span>Guest Mode</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleGuestCreateAccount}
+                  className="btn-apple-blue inline-flex items-center justify-center rounded-xl px-4 py-2 text-[13.5px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:brightness-105 hover:shadow-[0_12px_28px_-6px_rgba(0,122,255,0.45)] active:scale-[0.97]"
+                >
+                  Create Account
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExitGuest}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/70 bg-white/80 px-3.5 py-2 text-[13px] font-semibold text-[#3A3A3C] shadow-[0_4px_12px_rgba(15,23,42,0.04)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-slate-300 hover:bg-white hover:text-[#1D1D1F] active:scale-[0.97]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Exit Guest</span>
+                </button>
+              </>
             ) : (
               <>
                 <Link
@@ -336,13 +384,24 @@ export default function Navbar() {
 
           {/* Mobile Hamburger Controls (< md) */}
           <div className="flex items-center gap-2 md:hidden">
-            {!isLoggedIn && location.pathname !== '/login' && (
-              <Link
-                to="/login"
+            {isGuestActive ? (
+              <button
+                type="button"
+                onClick={handleGuestCreateAccount}
                 className="btn-apple-blue inline-flex items-center justify-center rounded-xl px-3 py-1.5 text-xs font-semibold active:scale-[0.97]"
               >
-                Sign In
-              </Link>
+                Sign Up
+              </button>
+            ) : (
+              !isLoggedIn &&
+              location.pathname !== '/login' && (
+                <Link
+                  to="/login"
+                  className="btn-apple-blue inline-flex items-center justify-center rounded-xl px-3 py-1.5 text-xs font-semibold active:scale-[0.97]"
+                >
+                  Sign In
+                </Link>
+              )
             )}
             <button
               type="button"
@@ -411,7 +470,7 @@ export default function Navbar() {
                   </button>
                 </div>
 
-                {/* Mobile 3-Mode Theme Switcher */}
+                {/* Mobile 2-Mode Theme Switcher (Glass & Dark) */}
                 <div className="mt-4">
                   <span className="mb-1.5 block text-[10.5px] font-semibold uppercase tracking-wider text-[#6E6E73]">
                     Appearance
@@ -422,6 +481,23 @@ export default function Navbar() {
                     className="w-full"
                   />
                 </div>
+
+                {isGuestActive && (
+                  <div className="mt-4 flex items-center justify-between gap-2 rounded-2xl border border-amber-300/70 bg-amber-50/75 p-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#1D1D1F]">
+                        Guest Preview
+                      </p>
+                      <p className="truncate text-xs text-[#6E6E73]">
+                        Read-only exploration
+                      </p>
+                    </div>
+                    <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                      <Eye className="h-3 w-3" />
+                      Guest Mode
+                    </span>
+                  </div>
+                )}
 
                 {isLoggedIn && (
                   <Link
@@ -505,6 +581,33 @@ export default function Navbar() {
                     )}
                     <span>Logout</span>
                   </button>
+                ) : isGuestActive ? (
+                  <div className="space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={handleGuestCreateAccount}
+                      className="btn-apple-blue flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold active:scale-[0.97]"
+                    >
+                      <UserPlus className="h-4 w-4" />
+                      <span>Create Account</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleGuestSignIn}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition active:scale-[0.97]"
+                    >
+                      <LogIn className="h-4 w-4 text-[#007AFF]" />
+                      <span>Sign In</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExitGuest}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-[#6E6E73] transition hover:bg-slate-900/[0.04] hover:text-[#1D1D1F] active:scale-[0.97]"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>Exit Guest</span>
+                    </button>
+                  </div>
                 ) : (
                   <div className="space-y-2.5">
                     <Link

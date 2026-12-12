@@ -6,11 +6,24 @@ import type { UserRole } from '../types/database';
 
 interface ProtectedRouteProps {
   allowedRoles?: UserRole | UserRole[];
+  allowGuest?: boolean;
   children: ReactNode;
 }
 
-export default function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) {
-  const { user, profile, loading, profileError, refreshProfile, signOut } = useAuth();
+export default function ProtectedRoute({
+  allowedRoles,
+  allowGuest = false,
+  children,
+}: ProtectedRouteProps) {
+  const {
+    user,
+    profile,
+    loading,
+    profileError,
+    isGuest,
+    refreshProfile,
+    signOut,
+  } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -25,6 +38,12 @@ export default function ProtectedRoute({ allowedRoles, children }: ProtectedRout
   }
 
   if (!user) {
+    if (allowGuest && isGuest) {
+      return <>{children}</>;
+    }
+    if (isGuest) {
+      return <Navigate to="/customer" state={{ from: location }} replace />;
+    }
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

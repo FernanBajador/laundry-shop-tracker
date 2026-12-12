@@ -4,7 +4,6 @@ import {
   ArrowRight,
   BedDouble,
   Check,
-  Scale,
   Shirt,
   Sparkles,
   Zap,
@@ -14,9 +13,8 @@ import { Skeleton } from '../ui/Skeleton';
 import { formatPHP } from '../../utils/orders';
 import {
   AppleGlassCard,
-  AppleReveal,
-  AppleStaggerGrid,
-  AppleStaggerItem,
+  AppleScrollCard,
+  AppleScrollRevealRow,
 } from './AppleMotion';
 
 interface LandingServiceCard {
@@ -337,14 +335,10 @@ export default function LandingRatesSection({
       className="mx-auto w-[calc(100%-32px)] max-w-[1600px] scroll-mt-24 overflow-x-clip py-20 lg:w-[92%] lg:py-24"
     >
       {/* Header */}
-      <AppleReveal className="mx-auto max-w-2xl text-center">
-        <span className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold text-[#007AFF]">
-          <Scale className="h-3.5 w-3.5" />
-          <span>Per-Kilo Pricing</span>
-        </span>
+      <AppleScrollRevealRow className="mx-auto max-w-2xl text-center">
         <h2
           id="rates-heading"
-          className="font-display mt-3.5 text-3xl font-extrabold tracking-[-0.025em] text-[#1D1D1F] sm:text-4xl"
+          className="font-display text-3xl font-extrabold tracking-[-0.025em] text-[#1D1D1F] sm:text-4xl"
         >
           Transparent Per-Kilo Rates
         </h2>
@@ -352,51 +346,54 @@ export default function LandingRatesSection({
           Simple, honest pricing with no hidden fees &mdash; verified on our
           shop scale upon arrival.
         </p>
-      </AppleReveal>
+      </AppleScrollRevealRow>
 
-      {/* Pricing Grid */}
-      {loading ? (
-        <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
-          {[0, 1, 2].map((idx) => (
-            <div
-              key={idx}
-              aria-hidden="true"
-              className="glass-panel flex flex-col justify-between rounded-3xl p-7"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-3">
-                  <Skeleton className="h-11 w-11 rounded-2xl" />
-                  <Skeleton className="h-6 w-24 rounded-full" />
-                </div>
-                <Skeleton className="mt-5 h-6 w-2/3 rounded-lg" />
-                <Skeleton className="mt-4 h-10 w-40 rounded-xl" />
-                <Skeleton className="mt-3 h-4 w-full rounded-md" />
-                <Skeleton className="mt-2 h-4 w-5/6 rounded-md" />
-                <div className="mt-6 space-y-3 border-t border-slate-200/70 pt-5">
-                  <Skeleton className="h-4 w-4/5 rounded-md" />
-                  <Skeleton className="h-4 w-3/4 rounded-md" />
-                  <Skeleton className="h-4 w-5/6 rounded-md" />
-                </div>
-              </div>
-              <Skeleton className="mt-8 h-12 w-full rounded-2xl" />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <AppleStaggerGrid className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
-          {cards.map((service) => {
-            const Icon = service.icon;
-            return (
-              <AppleStaggerItem key={service.id} className="flex min-w-0">
-                <AppleGlassCard
-                  as="article"
-                  highlightSweep={service.featured}
-                  className={`flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-6 sm:p-7 ${
-                    service.featured
-                      ? 'ring-1 ring-[#007AFF]/40 shadow-[0_18px_46px_rgba(0,122,255,0.12)]'
-                      : ''
-                  }`}
+      {/* Pricing Grid — AppleScrollRevealRow stays ALWAYS mounted so useScroll ref never misses initial hydration */}
+      <AppleScrollRevealRow className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+        {(progress) =>
+          loading
+            ? [0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  aria-hidden="true"
+                  className="glass-panel flex flex-col justify-between rounded-3xl p-7"
                 >
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
+                      <Skeleton className="h-11 w-11 rounded-2xl" />
+                      <Skeleton className="h-6 w-24 rounded-full" />
+                    </div>
+                    <Skeleton className="mt-5 h-6 w-2/3 rounded-lg" />
+                    <Skeleton className="mt-4 h-10 w-40 rounded-xl" />
+                    <Skeleton className="mt-3 h-4 w-full rounded-md" />
+                    <Skeleton className="mt-2 h-4 w-5/6 rounded-md" />
+                    <div className="mt-6 space-y-3 border-t border-slate-200/70 pt-5">
+                      <Skeleton className="h-4 w-4/5 rounded-md" />
+                      <Skeleton className="h-4 w-3/4 rounded-md" />
+                      <Skeleton className="h-4 w-5/6 rounded-md" />
+                    </div>
+                  </div>
+                  <Skeleton className="mt-8 h-12 w-full rounded-2xl" />
+                </div>
+              ))
+            : cards.map((service, idx) => {
+              const Icon = service.icon;
+              return (
+                <AppleScrollCard
+                  key={service.id}
+                  index={idx}
+                  progress={progress}
+                  className="flex min-w-0"
+                >
+                  <AppleGlassCard
+                    as="article"
+                    highlightSweep={service.featured}
+                    className={`flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-6 sm:p-7 ${
+                      service.featured
+                        ? 'ring-1 ring-[#007AFF]/40 shadow-[0_18px_46px_rgba(0,122,255,0.12)]'
+                        : ''
+                    }`}
+                  >
                   <div>
                     {/* Top Icon + Category / Most Popular Badge */}
                     <div className="flex items-center justify-between gap-3">
@@ -472,16 +469,16 @@ export default function LandingRatesSection({
                       <ArrowRight className="h-4 w-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1" />
                     </Link>
                   </div>
-                </AppleGlassCard>
-              </AppleStaggerItem>
-            );
-          })}
-        </AppleStaggerGrid>
-      )}
+                  </AppleGlassCard>
+                </AppleScrollCard>
+              );
+            })
+        }
+      </AppleScrollRevealRow>
 
       {/* Compact Strip for Additional Active Supabase Services */}
       {!loading && extraServices.length > 0 && (
-        <AppleReveal delay={0.12} y={20} blur={4} className="mt-6">
+        <AppleScrollRevealRow className="mt-6">
           <div className="glass-panel flex flex-col items-start justify-between gap-4 rounded-3xl px-5 py-4 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#007AFF]/40 dark:hover:border-[#0A84FF]/50 sm:px-6 lg:flex-row lg:items-center">
             <div className="shrink-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#6E6E73]">
@@ -506,7 +503,7 @@ export default function LandingRatesSection({
               ))}
             </div>
           </div>
-        </AppleReveal>
+        </AppleScrollRevealRow>
       )}
     </section>
   );

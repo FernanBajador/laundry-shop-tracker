@@ -53,6 +53,8 @@ interface OrderPaymentsSectionProps {
   payments: OrderPayment[];
   currentUserId: string | null;
   isAdmin: boolean;
+  isGuest?: boolean;
+  onGuestAction?: (actionLabel: string) => void;
   onViewPaymentReceipt: (payment: OrderPayment) => void;
   onPaymentsChanged: () => Promise<void>;
 }
@@ -62,6 +64,8 @@ export default function OrderPaymentsSection({
   payments,
   currentUserId,
   isAdmin,
+  isGuest = false,
+  onGuestAction,
   onViewPaymentReceipt,
   onPaymentsChanged,
 }: OrderPaymentsSectionProps) {
@@ -71,7 +75,9 @@ export default function OrderPaymentsSection({
   const normalizedPayStatus = normalizePaymentStatus(order.payment_status);
   const { total, amountPaid, remainingBalance, refundDue } =
     getOrderBalanceSummary(order);
-  const isOwner = Boolean(currentUserId && currentUserId === order.customer_id);
+  const isOwner = Boolean(
+    isGuest || (currentUserId && currentUserId === order.customer_id),
+  );
   const releaseBlocked = isOrderReleaseBlocked(order, payments);
   const pendingCodBalance = hasPendingCodBalanceSettlement(payments);
 
@@ -177,6 +183,10 @@ export default function OrderPaymentsSection({
     event: FormEvent<HTMLFormElement>,
   ) => {
     event.preventDefault();
+    if (isGuest) {
+      onGuestAction?.('Upload GCash Receipt');
+      return;
+    }
     if (!currentUserId || remainingBalance <= 0) return;
 
     if (!receiptFile) {
@@ -242,6 +252,10 @@ export default function OrderPaymentsSection({
 
   // Customer chooses COD on Delivery for remaining balance
   const handleScheduleCodBalance = async () => {
+    if (isGuest) {
+      onGuestAction?.('Schedule COD Balance');
+      return;
+    }
     if (!currentUserId || remainingBalance <= 0) return;
     setSubmittingBalance(true);
 

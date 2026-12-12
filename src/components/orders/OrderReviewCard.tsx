@@ -20,6 +20,8 @@ interface OrderReviewCardProps {
   review: OrderReview | null;
   currentUserId: string | null;
   isAdmin: boolean;
+  isGuest?: boolean;
+  onGuestAction?: (actionLabel: string) => void;
   customerName: string | null;
   onReviewSubmitted: (review: OrderReview) => void;
 }
@@ -31,6 +33,8 @@ export default function OrderReviewCard({
   review,
   currentUserId,
   isAdmin,
+  isGuest = false,
+  onGuestAction,
   customerName,
   onReviewSubmitted,
 }: OrderReviewCardProps) {
@@ -57,12 +61,19 @@ export default function OrderReviewCard({
 
   const isCompleted = order.status === 'completed';
   const isOwningCustomer =
-    !isAdmin && currentUserId !== null && currentUserId === order.customer_id;
+    !isAdmin &&
+    (Boolean(isGuest) ||
+      (currentUserId !== null && currentUserId === order.customer_id));
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setValidationError(null);
     setSubmitError(null);
+
+    if (isGuest) {
+      onGuestAction?.('Submit Order Rating');
+      return;
+    }
 
     if (!currentUserId || !isOwningCustomer || !isCompleted) {
       const msg =

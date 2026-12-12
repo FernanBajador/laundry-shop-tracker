@@ -24,6 +24,8 @@ interface DeliveryConfirmationCardProps {
   order: Order;
   currentUserId: string | null;
   isAdmin: boolean;
+  isGuest?: boolean;
+  onGuestAction?: (actionLabel: string) => void;
   onOrderUpdated: () => Promise<void>;
 }
 
@@ -31,6 +33,8 @@ export default function DeliveryConfirmationCard({
   order,
   currentUserId,
   isAdmin,
+  isGuest = false,
+  onGuestAction,
   onOrderUpdated,
 }: DeliveryConfirmationCardProps) {
   const { toast } = useToast();
@@ -45,7 +49,9 @@ export default function DeliveryConfirmationCard({
 
   const isEligibleStage =
     order.status === 'out_for_delivery' || order.status === 'completed';
-  const isOwner = Boolean(currentUserId && currentUserId === order.customer_id);
+  const isOwner = Boolean(
+    isGuest || (currentUserId && currentUserId === order.customer_id),
+  );
   const isConfirmed = Boolean(order.delivery_confirmed_by_customer);
   const isDisputed = Boolean(order.delivery_disputed);
 
@@ -67,6 +73,11 @@ export default function DeliveryConfirmationCard({
   }, [disputeModalOpen, submittingDispute]);
 
   const handleConfirmReceived = async () => {
+    if (isGuest) {
+      onGuestAction?.('Confirm Order Received');
+      return;
+    }
+
     setConfirming(true);
     const { error } = await supabase.rpc(
       'customer_confirm_or_dispute_delivery',
@@ -96,6 +107,11 @@ export default function DeliveryConfirmationCard({
 
   const handleSubmitDispute = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isGuest) {
+      setDisputeModalOpen(false);
+      onGuestAction?.('Report Delivery Issue');
+      return;
+    }
     const parts = [selectedPreset.trim(), disputeNote.trim()].filter(Boolean);
     const combinedNote = parts.join(' — ') || null;
 
@@ -356,7 +372,13 @@ export default function DeliveryConfirmationCard({
                 <button
                   type="button"
                   disabled={confirming}
-                  onClick={() => setDisputeModalOpen(true)}
+                  onClick={() => {
+                    if (isGuest) {
+                      onGuestAction?.('Report Delivery Issue');
+                      return;
+                    }
+                    setDisputeModalOpen(true);
+                  }}
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200/90 bg-rose-50/85 px-4 py-2.5 text-sm font-semibold text-rose-700 shadow-2xs transition-all hover:bg-rose-100 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <AlertTriangle className="h-4 w-4" />

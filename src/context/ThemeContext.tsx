@@ -7,13 +7,13 @@ import {
   type ReactNode,
 } from 'react';
 
-export type ThemeMode = 'light' | 'dark' | 'glass';
+export type ThemeMode = 'glass' | 'dark';
 
 export const THEME_STORAGE_KEY = 'freshpress-theme';
 const DEFAULT_THEME: ThemeMode = 'glass';
 
 function isValidThemeMode(value: unknown): value is ThemeMode {
-  return value === 'light' || value === 'dark' || value === 'glass';
+  return value === 'dark' || value === 'glass';
 }
 
 function readInitialTheme(): ThemeMode {
@@ -21,6 +21,9 @@ function readInitialTheme(): ThemeMode {
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (isValidThemeMode(stored)) return stored;
+    if (stored !== null) {
+      window.localStorage.setItem(THEME_STORAGE_KEY, DEFAULT_THEME);
+    }
   } catch {
     // Ignore storage access errors (private browsing / restricted storage)
   }
@@ -66,8 +69,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // Keep multiple tabs in sync
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === THEME_STORAGE_KEY && isValidThemeMode(event.newValue)) {
-        setThemeState(event.newValue);
+      if (event.key === THEME_STORAGE_KEY) {
+        setThemeState(
+          isValidThemeMode(event.newValue) ? event.newValue : DEFAULT_THEME,
+        );
       }
     };
     window.addEventListener('storage', handleStorage);

@@ -9,10 +9,10 @@
         try {
           var key = 'freshpress-theme';
           var saved = localStorage.getItem(key);
-          var mode =
-            saved === 'light' || saved === 'dark' || saved === 'glass'
-              ? saved
-              : 'glass';
+          var mode = saved === 'dark' || saved === 'glass' ? saved : 'glass';
+          if (saved !== mode) {
+            localStorage.setItem(key, mode);
+          }
           var root = document.documentElement;
           root.setAttribute('data-theme', mode);
           if (mode === 'dark') {

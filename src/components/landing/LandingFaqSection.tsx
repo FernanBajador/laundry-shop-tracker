@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { HelpCircle, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import {
-  AppleReveal,
-  AppleStaggerGrid,
-  AppleStaggerItem,
+  AppleScrollCard,
+  AppleScrollRevealRow,
 } from './AppleMotion';
 
 interface FaqItem {
@@ -59,33 +58,29 @@ export default function LandingFaqSection() {
     >
       <div className="mx-auto max-w-3xl">
         {/* Header */}
-        <AppleReveal className="text-center">
-          <span className="glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold text-[#007AFF]">
-            <HelpCircle className="h-3.5 w-3.5" />
-            <span>FAQ</span>
-          </span>
+        <AppleScrollRevealRow className="text-center">
           <h2
             id="faq-heading"
-            className="font-display mt-3.5 text-3xl font-extrabold tracking-[-0.025em] text-[#1D1D1F] sm:text-4xl"
+            className="font-display text-3xl font-extrabold tracking-[-0.025em] text-[#1D1D1F] sm:text-4xl"
           >
             Frequently Asked Questions
           </h2>
           <p className="mt-3 text-base leading-relaxed text-[#3A3A3C]">
             Everything you need to know about our per-kilo service.
           </p>
-        </AppleReveal>
+        </AppleScrollRevealRow>
 
-        {/* Accordion List */}
-        <AppleStaggerGrid staggerDelay={0.08} className="mt-10 space-y-3.5">
-          {FAQ_ITEMS.map((item) => {
+        {/* Accordion List — each FAQ row scrubs smoothly on its own ref */}
+        <div className="mt-10 space-y-3.5">
+          {FAQ_ITEMS.map((item, idx) => {
             const isOpen = openId === item.id;
             const panelId = `faq-panel-${item.id}`;
             const buttonId = `faq-button-${item.id}`;
 
             return (
-              <AppleStaggerItem key={item.id}>
+              <AppleScrollCard key={item.id} index={idx} className="w-full">
                 <div
-                  className={`glass-panel group overflow-hidden rounded-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#007AFF]/40 hover:shadow-[0_14px_32px_-12px_rgba(0,122,255,0.16)] dark:hover:border-[#0A84FF]/50 dark:hover:shadow-[0_14px_32px_-12px_rgba(10,132,255,0.24)] ${
+                  className={`glass-panel group w-full overflow-hidden rounded-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#007AFF]/40 hover:shadow-[0_14px_32px_-12px_rgba(0,122,255,0.16)] dark:hover:border-[#0A84FF]/50 dark:hover:shadow-[0_14px_32px_-12px_rgba(10,132,255,0.24)] ${
                     isOpen
                       ? 'border-[#007AFF]/30 ring-1 ring-[#007AFF]/25 dark:border-[#0A84FF]/40'
                       : ''
@@ -158,10 +153,10 @@ export default function LandingFaqSection() {
                     )}
                   </AnimatePresence>
                 </div>
-              </AppleStaggerItem>
+              </AppleScrollCard>
             );
           })}
-        </AppleStaggerGrid>
+        </div>
       </div>
     </section>
   );
