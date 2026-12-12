@@ -15,24 +15,26 @@
 :root,
 [data-theme="glass"] {
   color-scheme: light;
-  --canvas-bg: #F5F5F7;
-  --surface-bg: rgba(255, 255, 255, 0.65);
-  --surface-dense-bg: rgba(255, 255, 255, 0.78);
-  --surface-inner-bg: rgba(255, 255, 255, 0.72);
-  --surface-border: rgba(255, 255, 255, 0.60);
-  --surface-shadow: 0 12px 40px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.88);
-  --surface-backdrop: blur(24px) saturate(180%);
+  --canvas-bg: #F4F8FE;
+  --surface-bg: rgba(255, 255, 255, 0.62);
+  --surface-dense-bg: rgba(255, 255, 255, 0.68);
+  --surface-inner-bg: rgba(255, 255, 255, 0.75);
+  --surface-inner-border: rgba(255, 255, 255, 0.90);
+  --surface-inner-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --surface-border: rgba(255, 255, 255, 0.85);
+  --surface-shadow: 0 14px 38px -12px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --surface-backdrop: blur(36px) saturate(150%);
 
-  --nav-bg: rgba(255, 255, 255, 0.66);
-  --nav-border: rgba(255, 255, 255, 0.72);
-  --nav-shadow: 0 12px 40px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.88);
-  --nav-backdrop: blur(24px) saturate(180%);
+  --nav-bg: rgba(255, 255, 255, 0.64);
+  --nav-border: rgba(255, 255, 255, 0.85);
+  --nav-shadow: 0 14px 38px -12px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --nav-backdrop: blur(36px) saturate(150%);
 
-  --pill-bg: rgba(255, 255, 255, 0.68);
+  --pill-bg: rgba(255, 255, 255, 0.70);
   --pill-hover-bg: rgba(255, 255, 255, 0.92);
-  --pill-border: rgba(255, 255, 255, 0.72);
-  --pill-shadow: 0 4px 16px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --pill-backdrop: blur(16px) saturate(180%);
+  --pill-border: rgba(255, 255, 255, 0.88);
+  --pill-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --pill-backdrop: blur(18px) saturate(150%);
 
   --text-primary: #1D1D1F;
   --text-secondary: #3A3A3C;
@@ -50,13 +52,15 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --canvas-bg: #0B0F17;
+  --canvas-bg: #060B16;
   --surface-bg: rgba(15, 23, 42, 0.65);
-  --surface-dense-bg: rgba(22, 27, 38, 0.88);
-  --surface-inner-bg: #1E2534;
+  --surface-dense-bg: rgba(18, 25, 40, 0.80);
+  --surface-inner-bg: rgba(30, 39, 58, 0.76);
+  --surface-inner-border: rgba(255, 255, 255, 0.10);
+  --surface-inner-shadow: 0 4px 16px -6px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   --surface-border: rgba(255, 255, 255, 0.10);
   --surface-shadow: 0 16px 44px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --surface-backdrop: blur(24px) saturate(160%);
+  --surface-backdrop: blur(28px) saturate(160%);
 
   --nav-bg: rgba(22, 27, 38, 0.86);
   --nav-border: rgba(255, 255, 255, 0.09);
@@ -114,8 +118,8 @@
 @layer components {
   .glass-panel {
     background-color: var(--surface-bg);
-    backdrop-filter: var(--surface-backdrop);
     -webkit-backdrop-filter: var(--surface-backdrop);
+    backdrop-filter: var(--surface-backdrop);
     border: 1px solid var(--surface-border);
     box-shadow: var(--surface-shadow);
     transition:
@@ -129,10 +133,57 @@
     background-color: var(--surface-dense-bg);
   }
 
+  /* Nested sub-card inside an outer glass panel (crisp milky-white separation in Glass Mode) */
+  .glass-subcard {
+    background-color: var(--surface-inner-bg);
+    border: 1px solid var(--surface-inner-border);
+    box-shadow: var(--surface-inner-shadow);
+    transition:
+      background-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .glass-interactive {
+    transition:
+      background-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .glass-interactive:hover {
+      background-color: rgba(255, 255, 255, 0.74);
+      border-color: rgba(0, 122, 255, 0.40);
+      box-shadow:
+        0 18px 42px -12px rgba(0, 122, 255, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.98);
+    }
+
+    [data-theme="dark"] .glass-interactive:hover {
+      background-color: rgba(24, 34, 54, 0.78);
+      border-color: rgba(10, 132, 255, 0.45);
+      box-shadow:
+        0 18px 42px -12px rgba(10, 132, 255, 0.24),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .glass-subcard:hover {
+      background-color: rgba(255, 255, 255, 0.88);
+      border-color: rgba(0, 122, 255, 0.32);
+    }
+
+    [data-theme="dark"] .glass-subcard:hover {
+      background-color: rgba(36, 48, 72, 0.88);
+      border-color: rgba(10, 132, 255, 0.36);
+    }
+  }
+
   .nav-glass {
     background-color: var(--nav-bg);
-    backdrop-filter: var(--nav-backdrop);
     -webkit-backdrop-filter: var(--nav-backdrop);
+    backdrop-filter: var(--nav-backdrop);
     border: 1px solid var(--nav-border);
     box-shadow: var(--nav-shadow);
     transition:
@@ -143,8 +194,8 @@
 
   .glass-pill {
     background-color: var(--pill-bg);
-    backdrop-filter: var(--pill-backdrop);
     -webkit-backdrop-filter: var(--pill-backdrop);
+    backdrop-filter: var(--pill-backdrop);
     border: 1px solid var(--pill-border);
     box-shadow: var(--pill-shadow);
     transition:
@@ -538,8 +589,41 @@
   animation: shimmer-glide 1.6s infinite cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes glass-orb-drift-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(26px, 18px, 0) scale(1.05);
+  }
+}
+
+@keyframes glass-orb-drift-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-24px, -16px, 0) scale(1.04);
+  }
+}
+
+.glass-orb-drift-a {
+  animation: glass-orb-drift-a 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.glass-orb-drift-b {
+  animation: glass-orb-drift-b 26s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer::after {
+    animation: none;
+  }
+
+  .glass-orb-drift-a,
+  .glass-orb-drift-b {
     animation: none;
   }
 }

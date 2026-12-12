@@ -468,7 +468,7 @@ export default function AdminServicesPage() {
           ==================================================================== */}
           <section
             aria-label="Service Categories"
-            className="glass-panel glass-panel-dense mt-7 rounded-3xl p-5 sm:p-6"
+            className="glass-panel mt-7 rounded-3xl p-5 sm:p-6"
           >
             <div className="flex flex-col gap-3 border-b border-slate-200/70 pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
@@ -517,7 +517,7 @@ export default function AdminServicesPage() {
                 {categories.map((category) => (
                   <article
                     key={category.id}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white/80 p-4 transition hover:border-slate-300/90 hover:bg-white sm:p-5"
+                    className="glass-subcard flex flex-col justify-between rounded-2xl p-4 sm:p-5"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
@@ -672,7 +672,7 @@ export default function AdminServicesPage() {
                         key={service.id}
                         variants={FADE_UP_ITEM}
                         whileHover={hoverLift}
-                        className="glass-panel glass-panel-dense flex flex-col justify-between rounded-3xl p-6 transition-shadow hover:shadow-[0_18px_46px_rgba(15,23,42,0.10)]"
+                        className="glass-panel glass-interactive flex flex-col justify-between rounded-3xl p-6"
                       >
                         <div>
                           {/* Top Row: Category Pill + Status Badge */}

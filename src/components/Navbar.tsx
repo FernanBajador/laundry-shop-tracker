@@ -201,11 +201,11 @@ export default function Navbar() {
     theme === 'dark'
       ? {
           background:
-            'linear-gradient(to bottom, rgba(11, 15, 23, 0.99) 0%, rgba(11, 15, 23, 0.92) 52%, rgba(11, 15, 23, 0) 100%)',
+            'linear-gradient(to bottom, rgba(6, 11, 22, 0.98) 0%, rgba(6, 11, 22, 0.90) 52%, rgba(6, 11, 22, 0) 100%)',
         }
       : {
           background:
-            'linear-gradient(to bottom, rgba(245, 245, 247, 0.97) 0%, rgba(245, 245, 247, 0.84) 54%, rgba(245, 245, 247, 0) 100%)',
+            'linear-gradient(to bottom, rgba(244, 248, 254, 0.95) 0%, rgba(244, 248, 254, 0.80) 54%, rgba(244, 248, 254, 0) 100%)',
         };
 
   return (
