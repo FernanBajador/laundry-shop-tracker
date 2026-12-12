@@ -8,7 +8,7 @@
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- ============================================================================
--- 1. TABLES (7 Normalized 3NF Tables)
+-- 1. TABLES (8 Normalized 3NF Tables)
 -- ============================================================================
 
 -- 1) User Profiles (1:1 extension of auth.users)
@@ -670,7 +670,7 @@ FROM public.orders o;
 GRANT SELECT ON public.laundry_dashboard_summary TO authenticated;
 
 -- ============================================================================
--- 6. ROW LEVEL SECURITY (RLS) — ENABLED ON ALL 7 TABLES
+-- 6. ROW LEVEL SECURITY (RLS) — ENABLED ON ALL 8 TABLES
 -- ============================================================================
 
 ALTER TABLE public.profiles           ENABLE ROW LEVEL SECURITY;
