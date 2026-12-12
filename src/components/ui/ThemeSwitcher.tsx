@@ -42,12 +42,18 @@ export default function ThemeSwitcher({
   const { theme, setTheme } = useTheme();
   const prefersReducedMotion = useReducedMotion();
 
+  const isDark = theme === 'dark';
+
   return (
     <LayoutGroup id={`group-${layoutId}`}>
       <div
         role="radiogroup"
         aria-label="Theme mode"
-        className={`inline-flex shrink-0 items-center gap-0.5 rounded-full border border-slate-200/80 bg-slate-200/55 p-1 shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)] dark:border-white/10 dark:bg-[#0B0F17]/75 ${className}`}
+        className={`inline-flex shrink-0 items-center gap-0.5 rounded-full border p-1 transition-colors ${
+          isDark
+            ? 'border-white/10 bg-[#0B0F17]/80 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]'
+            : 'border-white/80 bg-slate-200/70 shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)]'
+        } ${className}`}
       >
         {THEME_OPTIONS.map((option) => {
           const Icon = option.icon;
@@ -66,8 +72,12 @@ export default function ThemeSwitcher({
                 showLabels ? 'flex-1 px-3 py-1.5 text-xs font-semibold' : 'h-7 w-7'
               } ${
                 isActive
-                  ? 'text-[#007AFF] dark:text-[#0A84FF]'
-                  : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#94A3B8] dark:hover:text-[#F5F5F7]'
+                  ? isDark
+                    ? 'text-[#0A84FF]'
+                    : 'text-[#007AFF]'
+                  : isDark
+                    ? 'text-[#94A3B8] hover:text-[#F5F5F7]'
+                    : 'text-[#6E6E73] hover:text-[#1D1D1F]'
               }`}
             >
               {isActive && (
@@ -76,7 +86,11 @@ export default function ThemeSwitcher({
                   transition={
                     prefersReducedMotion ? { duration: 0 } : SWITCHER_SPRING
                   }
-                  className="absolute inset-0 rounded-full bg-white shadow-[0_2px_8px_rgba(15,23,42,0.10)] ring-1 ring-black/[0.04] dark:bg-[#242E42] dark:shadow-[0_2px_10px_rgba(0,0,0,0.45)] dark:ring-white/12"
+                  className={`absolute inset-0 rounded-full ${
+                    isDark
+                      ? 'bg-[#242E42] shadow-[0_2px_10px_rgba(0,0,0,0.45)] ring-1 ring-white/12'
+                      : 'bg-white shadow-sm ring-1 ring-black/[0.04]'
+                  }`}
                 />
               )}
               <span className="relative z-10 inline-flex items-center gap-1.5">

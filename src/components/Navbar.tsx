@@ -432,7 +432,9 @@ export default function Navbar() {
               transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
               onClick={() => setMobileMenuOpen(false)}
               aria-hidden="true"
-              className="fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-xs md:hidden print:hidden"
+              className={`fixed inset-0 z-50 backdrop-blur-sm md:hidden print:hidden ${
+                theme === 'dark' ? 'bg-slate-950/55' : 'bg-sky-950/20'
+              }`}
             />
 
             <motion.aside
@@ -440,6 +442,7 @@ export default function Navbar() {
               role="dialog"
               aria-modal="true"
               aria-label="Navigation menu"
+              data-testid="mobile-nav-drawer"
               initial={
                 prefersReducedMotion ? { opacity: 0 } : { x: '104%', opacity: 0.9 }
               }
@@ -448,15 +451,27 @@ export default function Navbar() {
                 prefersReducedMotion ? { opacity: 0 } : { x: '104%', opacity: 0.9 }
               }
               transition={SPRING_SNAPPY}
-              className="nav-glass fixed inset-y-2.5 right-2.5 z-50 flex w-[min(320px,calc(100vw-20px))] flex-col justify-between overflow-y-auto rounded-3xl p-5 shadow-[0_24px_64px_rgba(15,23,42,0.22)] md:hidden print:hidden"
+              className={`fixed inset-y-2.5 right-2.5 z-50 flex w-[min(320px,calc(100vw-20px))] flex-col justify-between overflow-y-auto rounded-3xl p-5 backdrop-blur-2xl backdrop-saturate-150 transition-colors duration-200 md:hidden print:hidden ${
+                theme === 'dark'
+                  ? 'border border-white/10 bg-[#0B1220]/92 text-white shadow-[0_24px_64px_rgba(0,0,0,0.60)]'
+                  : 'border border-white/90 bg-white/82 text-slate-900 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.18)]'
+              }`}
             >
               <div className="min-w-0">
-                <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-4">
+                <div
+                  className={`flex items-center justify-between gap-2 border-b pb-4 ${
+                    theme === 'dark' ? 'border-white/10' : 'border-slate-200/80'
+                  }`}
+                >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white shadow-[0_6px_14px_rgba(0,122,255,0.28)]">
                       <Shirt className="h-4 w-4" />
                     </div>
-                    <span className="font-display truncate text-sm font-bold tracking-tight text-[#1D1D1F]">
+                    <span
+                      className={`font-display truncate text-sm font-bold tracking-tight ${
+                        theme === 'dark' ? 'text-white' : 'text-slate-900'
+                      }`}
+                    >
                       FreshPress
                     </span>
                   </div>
@@ -464,7 +479,11 @@ export default function Navbar() {
                     type="button"
                     onClick={() => setMobileMenuOpen(false)}
                     aria-label="Close navigation menu"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 transition hover:text-[#1D1D1F] active:scale-[0.97]"
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition active:scale-[0.97] ${
+                      theme === 'dark'
+                        ? 'border-white/12 bg-white/[0.08] text-slate-200 hover:bg-white/[0.14] hover:text-white'
+                        : 'border-slate-200/80 bg-white/70 text-slate-800 hover:bg-white hover:text-slate-900'
+                    }`}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -472,7 +491,11 @@ export default function Navbar() {
 
                 {/* Mobile 2-Mode Theme Switcher (Glass & Dark) */}
                 <div className="mt-4">
-                  <span className="mb-1.5 block text-[10.5px] font-semibold uppercase tracking-wider text-[#6E6E73]">
+                  <span
+                    className={`mb-1.5 block text-[10.5px] font-semibold uppercase tracking-wider ${
+                      theme === 'dark' ? 'text-slate-400' : 'text-slate-500'
+                    }`}
+                  >
                     Appearance
                   </span>
                   <ThemeSwitcher
@@ -483,12 +506,26 @@ export default function Navbar() {
                 </div>
 
                 {isGuestActive && (
-                  <div className="mt-4 flex items-center justify-between gap-2 rounded-2xl border border-amber-300/70 bg-amber-50/75 p-3">
+                  <div
+                    className={`mt-4 flex items-center justify-between gap-2 rounded-2xl border p-3 ${
+                      theme === 'dark'
+                        ? 'border-amber-400/25 bg-amber-500/12'
+                        : 'border-amber-300/75 bg-amber-50/85'
+                    }`}
+                  >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#1D1D1F]">
+                      <p
+                        className={`truncate text-sm font-semibold ${
+                          theme === 'dark' ? 'text-white' : 'text-slate-900'
+                        }`}
+                      >
                         Guest Preview
                       </p>
-                      <p className="truncate text-xs text-[#6E6E73]">
+                      <p
+                        className={`truncate text-xs ${
+                          theme === 'dark' ? 'text-slate-300' : 'text-slate-600'
+                        }`}
+                      >
                         Read-only exploration
                       </p>
                     </div>
@@ -506,21 +543,31 @@ export default function Navbar() {
                     aria-current={isProfileActive ? 'page' : undefined}
                     className={`mt-4 flex items-center justify-between gap-2 rounded-2xl border p-3 transition active:scale-[0.97] ${
                       isProfileActive
-                        ? 'border-[#007AFF]/35 bg-[#007AFF]/10 ring-2 ring-[#007AFF]/15'
-                        : 'border-white/70 bg-white/80 hover:bg-white'
+                        ? 'border-[#007AFF]/35 bg-[#007AFF]/12 ring-2 ring-[#007AFF]/15'
+                        : theme === 'dark'
+                          ? 'border-white/10 bg-white/[0.06] hover:bg-white/[0.10]'
+                          : 'border-slate-200/80 bg-white/70 hover:bg-white'
                     }`}
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#1D1D1F]">
+                      <p
+                        className={`truncate text-sm font-semibold ${
+                          theme === 'dark' ? 'text-white' : 'text-slate-900'
+                        }`}
+                      >
                         {displayName}
                       </p>
                       {user?.email && (
-                        <p className="truncate text-xs text-slate-500">
+                        <p
+                          className={`truncate text-xs ${
+                            theme === 'dark' ? 'text-slate-400' : 'text-slate-500'
+                          }`}
+                        >
                           {user.email}
                         </p>
                       )}
                     </div>
-                    <span className="shrink-0 inline-flex items-center rounded-full bg-[#007AFF]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#007AFF]">
+                    <span className="shrink-0 inline-flex items-center rounded-full bg-[#007AFF]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#007AFF] dark:bg-[#0A84FF]/20 dark:text-[#38BDF8]">
                       {isAdmin ? 'Admin' : 'Customer'}
                     </span>
                   </Link>
@@ -536,10 +583,14 @@ export default function Navbar() {
                         to={item.to}
                         onClick={() => handleNavClick(item.to)}
                         aria-current={active ? 'page' : undefined}
-                        className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition active:scale-[0.97] ${
+                        className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition active:scale-[0.97] ${
                           active
-                            ? 'bg-[#007AFF]/12 text-[#007AFF]'
-                            : 'text-slate-700 hover:bg-slate-900/[0.04] hover:text-[#1D1D1F]'
+                            ? theme === 'dark'
+                              ? 'border-[#0A84FF]/35 bg-[#0A84FF]/20 text-[#38BDF8]'
+                              : 'border-[#007AFF]/25 bg-[#007AFF]/12 text-[#007AFF]'
+                            : theme === 'dark'
+                              ? 'border-white/[0.07] bg-white/[0.04] text-slate-100 hover:bg-white/[0.09] hover:text-white'
+                              : 'border-slate-200/80 bg-white/70 text-slate-800 hover:bg-white hover:text-slate-900'
                         }`}
                       >
                         <Icon className="h-4 w-4 shrink-0" />
@@ -553,10 +604,14 @@ export default function Navbar() {
                       to="/profile"
                       onClick={() => setMobileMenuOpen(false)}
                       aria-current={isProfileActive ? 'page' : undefined}
-                      className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition active:scale-[0.97] ${
+                      className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition active:scale-[0.97] ${
                         isProfileActive
-                          ? 'bg-[#007AFF]/12 text-[#007AFF]'
-                          : 'text-slate-700 hover:bg-slate-900/[0.04] hover:text-[#1D1D1F]'
+                          ? theme === 'dark'
+                            ? 'border-[#0A84FF]/35 bg-[#0A84FF]/20 text-[#38BDF8]'
+                            : 'border-[#007AFF]/25 bg-[#007AFF]/12 text-[#007AFF]'
+                          : theme === 'dark'
+                            ? 'border-white/[0.07] bg-white/[0.04] text-slate-100 hover:bg-white/[0.09] hover:text-white'
+                            : 'border-slate-200/80 bg-white/70 text-slate-800 hover:bg-white hover:text-slate-900'
                       }`}
                     >
                       <UserIcon className="h-4 w-4 shrink-0" />
@@ -566,13 +621,21 @@ export default function Navbar() {
                 </div>
               </div>
 
-              <div className="mt-6 border-t border-slate-200/70 pt-4">
+              <div
+                className={`mt-6 border-t pt-4 ${
+                  theme === 'dark' ? 'border-white/10' : 'border-slate-200/80'
+                }`}
+              >
                 {isLoggedIn ? (
                   <button
                     type="button"
                     onClick={() => void handleLogout()}
                     disabled={signingOut}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200/90 bg-rose-50/90 px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
+                    className={`flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 ${
+                      theme === 'dark'
+                        ? 'border-rose-400/25 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
+                        : 'border-rose-200/90 bg-rose-50/90 text-rose-700 hover:bg-rose-100'
+                    }`}
                   >
                     {signingOut ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -594,15 +657,23 @@ export default function Navbar() {
                     <button
                       type="button"
                       onClick={handleGuestSignIn}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition active:scale-[0.97]"
+                      className={`flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition active:scale-[0.97] ${
+                        theme === 'dark'
+                          ? 'border-white/12 bg-white/[0.08] text-white hover:bg-white/[0.14]'
+                          : 'border-slate-200/80 bg-white/70 text-slate-800 hover:bg-white'
+                      }`}
                     >
-                      <LogIn className="h-4 w-4 text-[#007AFF]" />
+                      <LogIn className="h-4 w-4 text-[#007AFF] dark:text-[#0A84FF]" />
                       <span>Sign In</span>
                     </button>
                     <button
                       type="button"
                       onClick={handleExitGuest}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-[#6E6E73] transition hover:bg-slate-900/[0.04] hover:text-[#1D1D1F] active:scale-[0.97]"
+                      className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition active:scale-[0.97] ${
+                        theme === 'dark'
+                          ? 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
+                          : 'text-slate-600 hover:bg-slate-900/[0.05] hover:text-slate-900'
+                      }`}
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       <span>Exit Guest</span>
@@ -621,9 +692,13 @@ export default function Navbar() {
                     <Link
                       to="/register"
                       onClick={() => setMobileMenuOpen(false)}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white px-4 py-2.5 text-sm font-semibold text-[#1D1D1F] transition active:scale-[0.97]"
+                      className={`flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition active:scale-[0.97] ${
+                        theme === 'dark'
+                          ? 'border-white/12 bg-white/[0.08] text-white hover:bg-white/[0.14]'
+                          : 'border-slate-200/80 bg-white/70 text-slate-800 hover:bg-white'
+                      }`}
                     >
-                      <UserPlus className="h-4 w-4 text-[#007AFF]" />
+                      <UserPlus className="h-4 w-4 text-[#007AFF] dark:text-[#0A84FF]" />
                       <span>Create Account</span>
                     </Link>
                   </div>

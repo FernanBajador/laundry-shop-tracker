@@ -20,15 +20,12 @@ function readInitialTheme(): ThemeMode {
   if (typeof window === 'undefined') return DEFAULT_THEME;
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (isValidThemeMode(stored)) return stored;
-    if (stored !== null) {
-      window.localStorage.setItem(THEME_STORAGE_KEY, DEFAULT_THEME);
-    }
+    if (stored === 'dark') return 'dark';
+    if (stored === 'glass') return 'glass';
+    window.localStorage.setItem(THEME_STORAGE_KEY, DEFAULT_THEME);
   } catch {
     // Ignore storage access errors (private browsing / restricted storage)
   }
-  const attr = document.documentElement.getAttribute('data-theme');
-  if (isValidThemeMode(attr)) return attr;
   return DEFAULT_THEME;
 }
 
@@ -38,8 +35,14 @@ function applyThemeToDocument(mode: ThemeMode) {
   root.setAttribute('data-theme', mode);
   if (mode === 'dark') {
     root.classList.add('dark');
+    root.style.colorScheme = 'dark';
   } else {
     root.classList.remove('dark');
+    root.style.colorScheme = 'light';
+  }
+  const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+  if (colorSchemeMeta) {
+    colorSchemeMeta.setAttribute('content', mode === 'dark' ? 'dark' : 'light');
   }
 }
 

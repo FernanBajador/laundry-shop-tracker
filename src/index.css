@@ -13,7 +13,7 @@
    Modes: [data-theme="glass"] | [data-theme="dark"]
 ============================================================================ */
 :root,
-[data-theme="glass"] {
+html[data-theme="glass"] {
   color-scheme: light;
   --canvas-bg: #F4F8FE;
   --surface-bg: rgba(255, 255, 255, 0.62);
@@ -50,6 +50,7 @@
   --skeleton-highlight: rgba(255, 255, 255, 0.68);
 }
 
+html.dark,
 [data-theme="dark"] {
   color-scheme: dark;
   --canvas-bg: #060B16;

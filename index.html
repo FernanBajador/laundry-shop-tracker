@@ -3,13 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
     <title>FreshPress Laundry Shop — Pick-Up &amp; Order Tracker</title>
     <script>
       (function () {
         try {
           var key = 'freshpress-theme';
           var saved = localStorage.getItem(key);
-          var mode = saved === 'dark' || saved === 'glass' ? saved : 'glass';
+          var mode = saved === 'dark' ? 'dark' : 'glass';
           if (saved !== mode) {
             localStorage.setItem(key, mode);
           }
@@ -17,8 +18,14 @@
           root.setAttribute('data-theme', mode);
           if (mode === 'dark') {
             root.classList.add('dark');
+            root.style.colorScheme = 'dark';
           } else {
             root.classList.remove('dark');
+            root.style.colorScheme = 'light';
+          }
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) {
+            meta.setAttribute('content', mode === 'dark' ? 'dark' : 'light');
           }
         } catch (e) {}
       })();
