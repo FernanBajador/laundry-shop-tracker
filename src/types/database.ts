@@ -128,6 +128,8 @@ export type Order = {
   customer_id: string;
   service_mode: ServiceMode;
   pickup_address: string | null;
+  pickup_lat?: number | null;
+  pickup_lng?: number | null;
   pickup_date: string;
   status: OrderStatus;
   payment_method: PaymentMethod;
@@ -156,6 +158,8 @@ export type OrderInsert = {
   customer_id: string;
   service_mode?: ServiceMode;
   pickup_address?: string | null;
+  pickup_lat?: number | null;
+  pickup_lng?: number | null;
   pickup_date?: string;
   status?: OrderStatus;
   payment_method?: PaymentMethod;
@@ -184,6 +188,8 @@ export type OrderUpdate = {
   customer_id?: string;
   service_mode?: ServiceMode;
   pickup_address?: string | null;
+  pickup_lat?: number | null;
+  pickup_lng?: number | null;
   pickup_date?: string;
   status?: OrderStatus;
   payment_method?: PaymentMethod;

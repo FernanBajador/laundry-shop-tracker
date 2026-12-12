@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Loader2,
+  MapPin,
   Phone,
   Scale,
   Settings2,
@@ -17,6 +18,8 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
+import OrderLocationMap from '../maps/OrderLocationMap';
+import { isValidCoordinatePair } from '../maps/leafletConfig';
 import {
   ORDER_STATUSES,
   type Order,
@@ -562,6 +565,35 @@ export default function ManageOrderModal({
                     className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2 font-mono text-sm text-[#1D1D1F] transition focus:border-[#0071E3] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/30 focus:outline-none"
                   />
                 </div>
+
+                {order.service_mode === 'pickup_delivery' &&
+                  (order.pickup_address?.trim() ||
+                    isValidCoordinatePair(order.pickup_lat, order.pickup_lng)) && (
+                    <div className="mt-3.5 space-y-2.5 border-t border-slate-200/70 pt-3.5">
+                      {order.pickup_address?.trim() && (
+                        <div className="flex items-start gap-2 rounded-xl border border-slate-200/80 bg-white/85 px-3 py-2 text-xs text-[#3A3A3C]">
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
+                          <div className="min-w-0">
+                            <span className="block text-[10.5px] font-semibold uppercase tracking-wider text-[#6E6E73]">
+                              Pick-Up &amp; Delivery Address
+                            </span>
+                            <span className="mt-0.5 block break-words font-medium text-[#1D1D1F]">
+                              {order.pickup_address.trim()}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {isValidCoordinatePair(order.pickup_lat, order.pickup_lng) && (
+                        <OrderLocationMap
+                          lat={order.pickup_lat}
+                          lng={order.pickup_lng}
+                          address={order.pickup_address}
+                          title="Pinned Customer House Location"
+                        />
+                      )}
+                    </div>
+                  )}
               </div>
 
               {/* 3. Payment Status Toggle */}

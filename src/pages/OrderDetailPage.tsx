@@ -45,6 +45,8 @@ import ClaimStubModal, {
   type ClaimStubLineItem,
 } from '../components/orders/ClaimStubModal';
 import DeliveryConfirmationCard from '../components/orders/DeliveryConfirmationCard';
+import OrderLocationMap from '../components/maps/OrderLocationMap';
+import { isValidCoordinatePair } from '../components/maps/leafletConfig';
 import OrderPaymentsSection from '../components/orders/OrderPaymentsSection';
 import OrderReviewCard from '../components/orders/OrderReviewCard';
 import PageTransition from '../components/ui/PageTransition';
@@ -296,6 +298,8 @@ export default function OrderDetailPage() {
             customer_id,
             service_mode,
             pickup_address,
+            pickup_lat,
+            pickup_lng,
             pickup_date,
             status,
             payment_method,
@@ -430,6 +434,8 @@ export default function OrderDetailPage() {
         customer_id: row.customer_id,
         service_mode: row.service_mode,
         pickup_address: row.pickup_address,
+        pickup_lat: row.pickup_lat != null ? Number(row.pickup_lat) : null,
+        pickup_lng: row.pickup_lng != null ? Number(row.pickup_lng) : null,
         pickup_date: row.pickup_date,
         status: row.status,
         payment_method: row.payment_method,
@@ -1668,6 +1674,20 @@ export default function OrderDetailPage() {
                           )}
                         </div>
                       </div>
+
+                      {/* Pinned Pick-Up & Delivery Map Preview */}
+                      {order.service_mode === 'pickup_delivery' &&
+                        isValidCoordinatePair(
+                          order.pickup_lat,
+                          order.pickup_lng,
+                        ) && (
+                          <OrderLocationMap
+                            lat={order.pickup_lat}
+                            lng={order.pickup_lng}
+                            address={order.pickup_address}
+                            className="mt-4"
+                          />
+                        )}
 
                       {/* Special Garment Care Notes */}
                       <div className="mt-4 rounded-2xl border border-slate-200/75 bg-white/75 p-4 print:rounded-none print:border-slate-300 print:bg-white">

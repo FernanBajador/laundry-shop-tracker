@@ -52,6 +52,10 @@ CREATE TABLE IF NOT EXISTS public.orders (
     service_mode          TEXT NOT NULL DEFAULT 'pickup_delivery'
                           CHECK (service_mode IN ('pickup_delivery', 'walk_in')),
     pickup_address        TEXT,
+    pickup_lat            DOUBLE PRECISION
+                          CHECK (pickup_lat >= -90 AND pickup_lat <= 90),
+    pickup_lng            DOUBLE PRECISION
+                          CHECK (pickup_lng >= -180 AND pickup_lng <= 180),
     pickup_date           DATE NOT NULL DEFAULT CURRENT_DATE,
     status                TEXT NOT NULL DEFAULT 'pending'
                           CHECK (status IN (
@@ -88,8 +92,12 @@ CREATE TABLE IF NOT EXISTS public.orders (
     created_at                     TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Ensure GCash receipt, weigh-in verification, amount_paid & delivery confirmation columns exist on pre-existing databases
+-- Ensure pick-up coordinates, GCash receipt, weigh-in verification, amount_paid & delivery confirmation columns exist on pre-existing databases
 ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS pickup_lat                     DOUBLE PRECISION
+                                                            CHECK (pickup_lat >= -90 AND pickup_lat <= 90),
+    ADD COLUMN IF NOT EXISTS pickup_lng                     DOUBLE PRECISION
+                                                            CHECK (pickup_lng >= -180 AND pickup_lng <= 180),
     ADD COLUMN IF NOT EXISTS payment_receipt_url            TEXT,
     ADD COLUMN IF NOT EXISTS payment_reference              TEXT,
     ADD COLUMN IF NOT EXISTS weight_verified                BOOLEAN NOT NULL DEFAULT false,

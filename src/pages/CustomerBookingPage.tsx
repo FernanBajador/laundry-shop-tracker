@@ -42,6 +42,14 @@ import {
 import Navbar from '../components/Navbar';
 import GuestBanner from '../components/GuestBanner';
 import GuestPromptModal from '../components/GuestPromptModal';
+import LocationPickerModal, {
+  type PickedLocation,
+} from '../components/maps/LocationPickerModal';
+import OrderLocationMap from '../components/maps/OrderLocationMap';
+import {
+  formatCoordinates,
+  isValidCoordinatePair,
+} from '../components/maps/leafletConfig';
 import PageTransition from '../components/ui/PageTransition';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/ToastProvider';
@@ -159,6 +167,9 @@ export default function CustomerBookingPage() {
   // Checkout Form state
   const [serviceMode, setServiceMode] = useState<ServiceMode>('pickup_delivery');
   const [pickupAddress, setPickupAddress] = useState(profile?.default_address ?? '');
+  const [pickupLat, setPickupLat] = useState<number | null>(null);
+  const [pickupLng, setPickupLng] = useState<number | null>(null);
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
   const hasEditedAddressRef = useRef(false);
   const [pickupDate, setPickupDate] = useState(() => getTodayLocalISODate());
   const [preferredTime, setPreferredTime] = useState('09:00');
@@ -516,6 +527,24 @@ export default function CustomerBookingPage() {
     setReceiptError(null);
   };
 
+  const handleConfirmPickedLocation = (picked: PickedLocation) => {
+    setPickupLat(picked.lat);
+    setPickupLng(picked.lng);
+    hasEditedAddressRef.current = true;
+    setPickupAddress(picked.address);
+    setMapPickerOpen(false);
+    setSubmitError(null);
+    toast.success(
+      'Location Pinned',
+      'Pin saved. You can still edit the address box to add house or gate landmarks.',
+    );
+  };
+
+  const handleClearPinnedLocation = () => {
+    setPickupLat(null);
+    setPickupLng(null);
+  };
+
   const handleSelectReceiptFile = (file: File | null) => {
     setSubmitError(null);
     setReceiptError(null);
@@ -681,6 +710,16 @@ export default function CustomerBookingPage() {
         customer_id: user.id,
         service_mode: serviceMode,
         pickup_address: serviceMode === 'pickup_delivery' ? trimmedAddress : null,
+        pickup_lat:
+          serviceMode === 'pickup_delivery' &&
+          isValidCoordinatePair(pickupLat, pickupLng)
+            ? pickupLat
+            : null,
+        pickup_lng:
+          serviceMode === 'pickup_delivery' &&
+          isValidCoordinatePair(pickupLat, pickupLng)
+            ? pickupLng
+            : null,
         pickup_date: pickupDate,
         status: 'pending',
         payment_method: paymentMethod,
@@ -1381,43 +1420,62 @@ export default function CustomerBookingPage() {
                       transition={{ duration: 0.2, ease: APPLE_EASE }}
                       className="space-y-3.5"
                     >
-                      <div>
+                      <div className="space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <label
                             htmlFor="booking-pickup-address"
                             className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#6E6E73]"
                           >
                             <MapPin className="h-3.5 w-3.5 text-[#007AFF]" />
-                            Pick-Up Address <span className="text-rose-500">*</span>
+                            Pick-Up Address &amp; Landmark{' '}
+                            <span className="text-rose-500">*</span>
                           </label>
-                          {isGuest ? (
-                            <span className="text-[11px] font-medium text-[#6E6E73]">
-                              Preview field
-                            </span>
-                          ) : profile?.default_address?.trim() ? (
-                            pickupAddress.trim() !== profile.default_address.trim() && (
-                              <button
-                                type="button"
-                                disabled={submitting}
-                                onClick={() => {
-                                  setPickupAddress(profile.default_address ?? '');
-                                  hasEditedAddressRef.current = false;
-                                }}
-                                className="text-xs font-semibold text-[#007AFF] transition hover:text-[#0066D6] active:scale-[0.97]"
-                              >
-                                Use saved default
-                              </button>
-                            )
-                          ) : (
-                            <Link
-                              to="/profile"
-                              state={{ from: '/customer/book' }}
-                              className="text-xs font-semibold text-[#007AFF] transition hover:text-[#0066D6]"
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            {!isGuest &&
+                              (profile?.default_address?.trim() ? (
+                                pickupAddress.trim() !==
+                                  profile.default_address.trim() && (
+                                  <button
+                                    type="button"
+                                    disabled={submitting}
+                                    onClick={() => {
+                                      setPickupAddress(
+                                        profile.default_address ?? '',
+                                      );
+                                      hasEditedAddressRef.current = false;
+                                    }}
+                                    className="text-xs font-semibold text-[#007AFF] transition hover:text-[#0066D6] active:scale-[0.97]"
+                                  >
+                                    Use saved default
+                                  </button>
+                                )
+                              ) : (
+                                <Link
+                                  to="/profile"
+                                  state={{ from: '/customer/book' }}
+                                  className="text-xs font-semibold text-[#007AFF] transition hover:text-[#0066D6]"
+                                >
+                                  Set Default &rarr;
+                                </Link>
+                              ))}
+
+                            <button
+                              type="button"
+                              disabled={submitting}
+                              onClick={() => setMapPickerOpen(true)}
+                              className="glass-pill inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#007AFF] transition hover:bg-white active:scale-[0.97] disabled:opacity-50"
                             >
-                              Set Default Address &rarr;
-                            </Link>
-                          )}
+                              <MapPin className="h-3.5 w-3.5" />
+                              <span>
+                                {isValidCoordinatePair(pickupLat, pickupLng)
+                                  ? 'Adjust Pin'
+                                  : 'Pin on Map'}
+                              </span>
+                            </button>
+                          </div>
                         </div>
+
                         <textarea
                           id="booking-pickup-address"
                           rows={2}
@@ -1428,9 +1486,61 @@ export default function CustomerBookingPage() {
                             hasEditedAddressRef.current = true;
                             setPickupAddress(e.target.value);
                           }}
-                          placeholder="House/Unit No., Street, Barangay, City, Landmark"
-                          className="mt-1.5 block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3.5 py-2.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 focus:outline-none"
+                          placeholder="House/Unit No., Gate Color, Street, Barangay, Mati City"
+                          className="block w-full rounded-xl border border-slate-200/90 bg-white/90 px-3.5 py-2.5 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] transition focus:border-[#007AFF] focus:bg-white focus:ring-2 focus:ring-[#007AFF]/25 focus:outline-none"
                         />
+
+                        <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#6E6E73]">
+                          <MapPin className="h-3 w-3 shrink-0 text-[#007AFF]" />
+                          <span>
+                            Door-to-door service area: Mati City, Davao Oriental
+                          </span>
+                        </p>
+
+                        {isValidCoordinatePair(pickupLat, pickupLng) && (
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/85 bg-emerald-50/80 px-3 py-2 text-xs">
+                              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                  Location Pinned
+                                </span>
+                                <span className="font-sans text-[11px] font-medium text-[#3A3A3C] tabular-nums">
+                                  ({formatCoordinates(pickupLat, pickupLng as number)})
+                                </span>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={submitting}
+                                  onClick={() => setMapPickerOpen(true)}
+                                  className="text-[11px] font-semibold text-[#007AFF] transition hover:text-[#0066D6]"
+                                >
+                                  Adjust Pin
+                                </button>
+                                <span aria-hidden="true" className="text-slate-300">
+                                  &middot;
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={submitting}
+                                  onClick={handleClearPinnedLocation}
+                                  className="text-[11px] font-semibold text-rose-600 transition hover:text-rose-700"
+                                >
+                                  Clear Pin
+                                </button>
+                              </div>
+                            </div>
+
+                            <OrderLocationMap
+                              lat={pickupLat}
+                              lng={pickupLng}
+                              address={pickupAddress}
+                              title="Pinned House Preview"
+                              compact
+                            />
+                          </div>
+                        )}
                       </div>
 
                       {/* Pick-Up Date & Preferred Time */}
@@ -1972,6 +2082,16 @@ export default function CustomerBookingPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Interactive Door-to-Door Location Map Picker Modal */}
+      <LocationPickerModal
+        open={mapPickerOpen}
+        initialAddress={pickupAddress}
+        initialLat={pickupLat}
+        initialLng={pickupLng}
+        onConfirm={handleConfirmPickedLocation}
+        onClose={() => setMapPickerOpen(false)}
+      />
 
       {/* Guest Mode Auth Prompt Modal */}
       <GuestPromptModal

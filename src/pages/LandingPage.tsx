@@ -14,6 +14,7 @@ import {
   Droplets,
   Eye,
   LayoutDashboard,
+  MapPin,
   Shirt,
   Smartphone,
   Star,
@@ -90,7 +91,7 @@ const FALLBACK_TESTIMONIALS: readonly CustomerTestimonial[] = [
     quote:
       'Our rider arrived right on the 9:00 AM slot, and I watched every stage move from Washing to Folding on my phone. Clothes came back crisp, neatly packed, and smelled fresh.',
     author: 'Camille Mendoza',
-    roleOrArea: 'Brgy. Kapitolyo • Verified Customer',
+    roleOrArea: 'Brgy. Central, Mati City • Verified Customer',
     serviceTag: 'Wash & Fold • Pick-Up & Delivery',
   },
   {
@@ -99,7 +100,7 @@ const FALLBACK_TESTIMONIALS: readonly CustomerTestimonial[] = [
     quote:
       'Combining per-kg weekly laundry with two dry-cleaned blazers in one booking with clear PHP pricing saved me so much guesswork. Paying via GCash on delivery was seamless.',
     author: 'Marco Villanueva',
-    roleOrArea: 'Makati CBD • Weekly Subscriber',
+    roleOrArea: 'Brgy. Dahican, Mati City • Weekly Customer',
     serviceTag: 'Dry Cleaning • Same-Day Express',
   },
   {
@@ -108,7 +109,7 @@ const FALLBACK_TESTIMONIALS: readonly CustomerTestimonial[] = [
     quote:
       'Even our heavy king-size comforter and bedsheet bundles came back spotless and folded with a clear digital claim stub. Easily the most organized laundry tracker in town.',
     author: 'Patricia Soriano',
-    roleOrArea: 'Brgy. San Antonio • Household Member',
+    roleOrArea: 'Brgy. Matiao, Mati City • Household Member',
     serviceTag: 'Bulky Items • Pick-Up & Delivery',
   },
 ];
@@ -776,9 +777,15 @@ export default function LandingPage() {
                 delivery verification.
               </p>
 
-              <div className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[#2C2C2E]">
-                <Clock className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
-                <span>Mon &ndash; Sun: 8:00 AM &ndash; 8:00 PM</span>
+              <div className="mt-4 flex flex-col gap-1.5 text-xs font-semibold text-[#2C2C2E]">
+                <span className="inline-flex items-center gap-2">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
+                  <span>Service Area: Mati City, Davao Oriental</span>
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <Clock className="h-3.5 w-3.5 shrink-0 text-[#007AFF]" />
+                  <span>Mon &ndash; Sun: 8:00 AM &ndash; 8:00 PM</span>
+                </span>
               </div>
 
               <div className="mt-4 flex flex-wrap items-center gap-2">

@@ -544,6 +544,166 @@
   }
 }
 
+/* ============================================================================
+   Leaflet Map Integration — Theme-Matched Controls & Apple-Blue Pin Marker
+   ============================================================================ */
+.leaflet-container {
+  font-family: inherit;
+  z-index: 1;
+  isolation: isolate;
+  background-color: #EBF2F7;
+}
+
+:is(html.dark, [data-theme="dark"]) .leaflet-container {
+  background-color: #0F172A;
+}
+
+/* Apple Dark Maps CSS filter on OpenStreetMap Street tiles only (never Satellite, pins, or controls) */
+:is(html.dark, [data-theme="dark"]) .leaflet-container[data-map-style="street"] .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%) saturate(85%);
+}
+
+.leaflet-control-zoom {
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.12) !important;
+}
+
+.leaflet-control-zoom a {
+  background: rgba(255, 255, 255, 0.90) !important;
+  color: #1D1D1F !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-weight: 700 !important;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.leaflet-control-zoom a:hover {
+  background: #FFFFFF !important;
+  color: #007AFF !important;
+}
+
+[data-theme="dark"] .leaflet-control-zoom {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48) !important;
+}
+
+[data-theme="dark"] .leaflet-control-zoom a {
+  background: rgba(15, 23, 42, 0.88) !important;
+  color: #F8FAFC !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+
+[data-theme="dark"] .leaflet-control-zoom a:hover {
+  background: rgba(30, 41, 59, 0.96) !important;
+  color: #38BDF8 !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.78) !important;
+  color: #475569 !important;
+  font-size: 10px !important;
+  border-top-left-radius: 10px;
+  padding: 2px 7px !important;
+  backdrop-filter: blur(8px);
+}
+
+.leaflet-control-attribution a {
+  color: #007AFF !important;
+}
+
+[data-theme="dark"] .leaflet-control-attribution {
+  background: rgba(15, 23, 42, 0.76) !important;
+  color: #94A3B8 !important;
+}
+
+[data-theme="dark"] .leaflet-control-attribution a {
+  color: #38BDF8 !important;
+}
+
+@keyframes freshpress-pin-pulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.75);
+    opacity: 0.75;
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(2.15);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.15);
+    opacity: 0;
+  }
+}
+
+.freshpress-map-pin-icon {
+  width: 32px !important;
+  height: 32px !important;
+  background: transparent !important;
+  border: none !important;
+  overflow: visible !important;
+}
+
+.freshpress-map-pin-wrapper {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+.freshpress-map-pin-halo {
+  position: absolute;
+  left: 50%;
+  top: 29px;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: rgba(0, 122, 255, 0.38);
+  animation: freshpress-pin-pulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+[data-theme="dark"] .freshpress-map-pin-halo {
+  background: rgba(10, 132, 255, 0.55);
+}
+
+.freshpress-map-pin-teardrop {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: linear-gradient(145deg, #2B95FF 0%, #007AFF 62%, #0058CC 100%);
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 8px 20px rgba(0, 122, 255, 0.48), 0 2px 6px rgba(15, 23, 42, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: -6px;
+}
+
+.freshpress-map-pin-core {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  transform: rotate(45deg);
+  box-shadow: 0 1px 3px rgba(0, 88, 204, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .freshpress-map-pin-halo {
+    animation: none;
+    transform: translate(-50%, -50%) scale(1.25);
+    opacity: 0.35;
+  }
+}
+
 @media print {
   @page {
     margin: 12mm;
