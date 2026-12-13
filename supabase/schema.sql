@@ -755,11 +755,18 @@ CREATE POLICY "service_categories_delete_admin_only"
 -- ----------------------------------------------------------------------------
 -- 6.3 services Policies
 -- ----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "services_select_active_anon" ON public.services;
+CREATE POLICY "services_select_active_anon"
+    ON public.services
+    FOR SELECT
+    TO anon
+    USING (is_active = TRUE);
+
 DROP POLICY IF EXISTS "services_select_active_or_admin" ON public.services;
 CREATE POLICY "services_select_active_or_admin"
     ON public.services
     FOR SELECT
-    TO anon, authenticated
+    TO authenticated
     USING (is_active = TRUE OR public.is_admin());
 
 DROP POLICY IF EXISTS "services_insert_admin_only" ON public.services;
@@ -1129,8 +1136,13 @@ VALUES
 ON CONFLICT (category_id, name) DO NOTHING;
 
 -- ============================================================================
--- 8. EXPLICIT DATA API GRANTS FOR AUTHENTICATED ROLE
+-- 8. EXPLICIT DATA API GRANTS FOR ANON & AUTHENTICATED ROLES
 -- ============================================================================
+
+-- Public Landing Page read access for active services & categories (anon)
+GRANT USAGE ON SCHEMA public TO anon;
+GRANT SELECT ON public.service_categories TO anon;
+GRANT SELECT ON public.services TO anon;
 
 GRANT USAGE ON SCHEMA public TO authenticated;
 GRANT SELECT, UPDATE ON public.profiles TO authenticated;
