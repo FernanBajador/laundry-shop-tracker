@@ -10,6 +10,7 @@ import RegisterPage from './pages/RegisterPage';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminOrdersPage from './pages/AdminOrdersPage';
 import AdminServicesPage from './pages/AdminServicesPage';
+import AdminUsersPage from './pages/AdminUsersPage';
 import CustomerDashboard from './pages/CustomerDashboard';
 import CustomerBookingPage from './pages/CustomerBookingPage';
 import OrderDetailPage from './pages/OrderDetailPage';
@@ -80,6 +81,14 @@ export default function App() {
           element={
             <ProtectedRoute allowedRoles={['admin']}>
               <AdminServicesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/users"
+          element={
+            <ProtectedRoute allowedRoles="admin">
+              <AdminUsersPage />
             </ProtectedRoute>
           }
         />

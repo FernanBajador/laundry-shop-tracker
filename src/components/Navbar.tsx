@@ -19,6 +19,7 @@ import {
   Sparkles,
   User as UserIcon,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -36,6 +37,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: 'Overview', to: '/admin', icon: LayoutDashboard },
   { label: 'Order Queue', to: '/admin/orders', icon: ClipboardList },
   { label: 'Services', to: '/admin/services', icon: Sparkles },
+  { label: 'Users', to: '/admin/users', icon: Users },
 ];
 
 const CUSTOMER_NAV_ITEMS: NavItem[] = [
