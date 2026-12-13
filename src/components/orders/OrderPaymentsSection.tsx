@@ -16,7 +16,6 @@ import {
   Info,
   Loader2,
   Plus,
-  QrCode,
   Receipt,
   Scale,
   Smartphone,
@@ -25,6 +24,7 @@ import {
   Wallet,
   XCircle,
 } from 'lucide-react';
+import GcashQrCard from '../ui/GcashQrCard';
 import { useToast } from '../ui/ToastProvider';
 import { supabase } from '../../lib/supabase';
 import type {
@@ -34,7 +34,6 @@ import type {
 } from '../../types/database';
 import { APPLE_EASE } from '../../utils/motion';
 import {
-  GCASH_QR_SRC,
   ORDER_PAYMENT_STATUS_META,
   formatDateTime,
   formatFileSize,
@@ -95,7 +94,6 @@ export default function OrderPaymentsSection({
   );
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [qrImageError, setQrImageError] = useState(false);
   const [submittingBalance, setSubmittingBalance] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -632,28 +630,13 @@ export default function OrderPaymentsSection({
                       onSubmit={(e) => void handleSubmitGcashBalance(e)}
                       className="mt-4 space-y-4 rounded-2xl border border-[#007AFF]/20 bg-white/75 p-4 sm:p-5"
                     >
-                      {/* Centered QR inside permanent solid pure-white quiet-zone */}
+                      {/* Centered QR inside permanent solid pure-white quiet-zone (Click-to-Expand Lightbox) */}
                       <div className="flex flex-col items-center text-center">
-                        <div className="qr-safe-white w-full max-w-[190px] rounded-2xl bg-white p-3 shadow-md ring-1 ring-slate-200/70">
-                          {qrImageError ? (
-                            <div className="qr-safe-white flex aspect-square w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-3 text-center">
-                              <QrCode className="h-10 w-10 text-[#007AFF]" />
-                              <p className="mt-2 text-[11px] font-semibold text-[#1D1D1F]">
-                                GCash QR Code
-                              </p>
-                              <p className="mt-0.5 text-[10px] text-[#6E6E73]">
-                                /images/gcash-qr.png
-                              </p>
-                            </div>
-                          ) : (
-                            <img
-                              src={GCASH_QR_SRC}
-                              alt="FreshPress GCash QR Code"
-                              onError={() => setQrImageError(true)}
-                              className="aspect-square w-full rounded-xl bg-white object-contain"
-                            />
-                          )}
-                        </div>
+                        <GcashQrCard
+                          amountText={formatPHP(remainingBalance)}
+                          amountLabel="Remaining balance"
+                          maxWidthClassName="max-w-[190px]"
+                        />
                         <p className="mt-2.5 text-xs text-[#3A3A3C]">
                           Scan &amp; pay remaining balance:{' '}
                           <span className="font-sans font-extrabold text-[#007AFF] tabular-nums">

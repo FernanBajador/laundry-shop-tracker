@@ -50,6 +50,7 @@ import {
   formatCoordinates,
   isValidCoordinatePair,
 } from '../components/maps/leafletConfig';
+import GcashQrCard from '../components/ui/GcashQrCard';
 import PageTransition from '../components/ui/PageTransition';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/ToastProvider';
@@ -67,7 +68,6 @@ import type {
   ServiceMode,
 } from '../types/database';
 import {
-  GCASH_QR_SRC,
   encodeSpecialInstructions,
   formatFileSize,
   formatKg,
@@ -179,7 +179,6 @@ export default function CustomerBookingPage() {
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [isDraggingReceipt, setIsDraggingReceipt] = useState(false);
-  const [qrImageError, setQrImageError] = useState(false);
   const receiptInputRef = useRef<HTMLInputElement | null>(null);
   const [careNotes, setCareNotes] = useState('');
 
@@ -1754,28 +1753,13 @@ export default function CustomerBookingPage() {
                           </span>
                         </div>
 
-                        {/* Centered Solid Pure-White QR Quiet Zone (Always Pure White Across All Themes) */}
+                        {/* Centered Solid Pure-White QR Quiet Zone (Click-to-Expand Lightbox) */}
                         <div className="flex flex-col items-center text-center">
-                          <div className="qr-safe-white w-full max-w-[200px] rounded-2xl bg-white p-3 shadow-md ring-1 ring-slate-200/70">
-                            {qrImageError ? (
-                              <div className="qr-safe-white flex aspect-square w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white p-3 text-center">
-                                <QrCode className="h-10 w-10 text-[#007AFF]" />
-                                <p className="mt-2 text-[11px] font-semibold text-[#1D1D1F]">
-                                  GCash QR Code
-                                </p>
-                                <p className="mt-0.5 text-[10px] leading-snug text-[#6E6E73]">
-                                  Place QR image at /images/gcash-qr.png
-                                </p>
-                              </div>
-                            ) : (
-                              <img
-                                src={GCASH_QR_SRC}
-                                alt="FreshPress GCash QR Code"
-                                onError={() => setQrImageError(true)}
-                                className="aspect-square w-full rounded-xl bg-white object-contain"
-                              />
-                            )}
-                          </div>
+                          <GcashQrCard
+                            amountText={formatPHP(grandTotal)}
+                            amountLabel="Exact total to pay"
+                            maxWidthClassName="max-w-[200px]"
+                          />
 
                           <p className="mt-2.5 text-xs text-[#3A3A3C]">
                             Scan &amp; pay exact total:{' '}

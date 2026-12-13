@@ -954,7 +954,7 @@ CREATE POLICY "order_status_logs_delete_admin_only"
     USING (public.is_admin());
 
 -- ----------------------------------------------------------------------------
--- 6.7 order_reviews Policies
+-- 6.  order_reviews Policies
 -- ----------------------------------------------------------------------------
 DROP POLICY IF EXISTS "order_reviews_select_own_or_admin" ON public.order_reviews;
 CREATE POLICY "order_reviews_select_own_or_admin"
