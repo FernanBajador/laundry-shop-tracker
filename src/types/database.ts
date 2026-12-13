@@ -50,6 +50,9 @@ export type Profile = {
   phone: string | null;
   default_address: string | null;
   role: UserRole;
+  is_blocked: boolean;
+  blocked_at: string | null;
+  blocked_reason: string | null;
   created_at: string;
 };
 
@@ -59,6 +62,9 @@ export type ProfileInsert = {
   phone?: string | null;
   default_address?: string | null;
   role?: UserRole;
+  is_blocked?: boolean;
+  blocked_at?: string | null;
+  blocked_reason?: string | null;
   created_at?: string;
 };
 
@@ -68,6 +74,9 @@ export type ProfileUpdate = {
   phone?: string | null;
   default_address?: string | null;
   role?: UserRole;
+  is_blocked?: boolean;
+  blocked_at?: string | null;
+  blocked_reason?: string | null;
   created_at?: string;
 };
 
@@ -509,6 +518,24 @@ export type Database = {
       is_admin: {
         Args: Record<PropertyKey, never>;
         Returns: boolean;
+      };
+      is_blocked_user: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
+      admin_set_user_blocked: {
+        Args: {
+          p_target_user_id: string;
+          p_blocked: boolean;
+          p_reason?: string | null;
+        };
+        Returns: Record<string, unknown>;
+      };
+      admin_delete_user: {
+        Args: {
+          p_target_user_id: string;
+        };
+        Returns: Record<string, unknown>;
       };
       customer_confirm_or_dispute_delivery: {
         Args: {

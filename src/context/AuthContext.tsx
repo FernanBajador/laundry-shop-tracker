@@ -44,7 +44,8 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-const PROFILE_COLUMNS = 'id, full_name, phone, default_address, role, created_at';
+const PROFILE_COLUMNS =
+  'id, full_name, phone, default_address, role, is_blocked, blocked_at, blocked_reason, created_at';
 const GUEST_MODE_STORAGE_KEY = 'freshpress_guest_mode';
 
 function readStoredGuestMode(): boolean {

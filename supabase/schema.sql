@@ -1156,3 +1156,194 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.order_payments TO authenticated;
 GRANT SELECT ON public.laundry_dashboard_summary TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.customer_confirm_or_dispute_delivery(UUID, BOOLEAN, TEXT) TO authenticated;
+
+
+-- ============================================================================
+-- 9. ADMIN USER MODERATION: BLOCK / UNBLOCK & SAFE PERMANENT DELETE
+--    Synced with live Supabase migration (is_blocked, blocked_at, blocked_reason,
+--    is_blocked_user(), updated RLS policies, admin_set_user_blocked,
+--    and admin_delete_user)
+-- ============================================================================
+
+ALTER TABLE public.profiles
+    ADD COLUMN IF NOT EXISTS is_blocked     BOOLEAN     NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS blocked_at     TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS blocked_reason TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_profiles_is_blocked
+    ON public.profiles (is_blocked);
+
+CREATE OR REPLACE FUNCTION public.is_blocked_user()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.profiles
+        WHERE id = auth.uid()
+          AND is_blocked = TRUE
+    );
+$$;
+
+-- Enforce blocked-user write lockout at the RLS layer
+DROP POLICY IF EXISTS "profiles_update_own_or_admin" ON public.profiles;
+CREATE POLICY "profiles_update_own_or_admin"
+    ON public.profiles
+    FOR UPDATE
+    TO authenticated
+    USING (public.is_admin() OR (auth.uid() = id AND is_blocked = FALSE))
+    WITH CHECK (public.is_admin() OR (auth.uid() = id AND role = 'customer' AND is_blocked = FALSE));
+
+DROP POLICY IF EXISTS "orders_insert_own_or_admin" ON public.orders;
+CREATE POLICY "orders_insert_own_or_admin"
+    ON public.orders
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        public.is_admin()
+        OR (
+            NOT public.is_blocked_user()
+            AND auth.uid() = customer_id
+            AND status = 'pending'
+            AND payment_status = 'Unpaid'
+            AND amount_paid = 0
+        )
+    );
+
+DROP POLICY IF EXISTS "orders_update_own_pending_or_admin" ON public.orders;
+CREATE POLICY "orders_update_own_pending_or_admin"
+    ON public.orders
+    FOR UPDATE
+    TO authenticated
+    USING (
+        public.is_admin()
+        OR (NOT public.is_blocked_user() AND auth.uid() = customer_id AND status = 'pending')
+    )
+    WITH CHECK (
+        public.is_admin()
+        OR (
+            NOT public.is_blocked_user()
+            AND auth.uid() = customer_id
+            AND status IN ('pending', 'cancelled')
+            AND payment_status = 'Unpaid'
+        )
+    );
+
+DROP POLICY IF EXISTS "order_payments_insert_own_pending_or_admin" ON public.order_payments;
+CREATE POLICY "order_payments_insert_own_pending_or_admin"
+    ON public.order_payments
+    FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        public.is_admin()
+        OR (
+            NOT public.is_blocked_user()
+            AND submitted_by = auth.uid()
+            AND status = 'Pending'
+            AND payment_type IN ('Initial', 'Balance Adjustment')
+            AND EXISTS (
+                SELECT 1
+                FROM public.orders o
+                WHERE o.id = order_payments.order_id
+                  AND o.customer_id = auth.uid()
+            )
+        )
+    );
+
+-- Admin RPC: Block or unblock a user account (with self-lockout guard)
+CREATE OR REPLACE FUNCTION public.admin_set_user_blocked(
+    p_target_user_id UUID,
+    p_blocked        BOOLEAN,
+    p_reason         TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_uid    UUID := auth.uid();
+    v_target public.profiles%ROWTYPE;
+    v_reason TEXT;
+    v_now    TIMESTAMPTZ := NOW();
+BEGIN
+    IF v_uid IS NULL OR NOT public.is_admin() THEN
+        RAISE EXCEPTION 'Unauthorized: Admin privileges required.';
+    END IF;
+
+    IF p_target_user_id = v_uid THEN
+        RAISE EXCEPTION 'You cannot block your own administrator account.';
+    END IF;
+
+    SELECT * INTO v_target FROM public.profiles WHERE id = p_target_user_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'User profile not found.';
+    END IF;
+
+    v_reason := CASE
+        WHEN p_blocked THEN COALESCE(NULLIF(TRIM(COALESCE(p_reason, '')), ''), 'Blocked by administrator.')
+        ELSE NULL
+    END;
+
+    UPDATE public.profiles
+    SET is_blocked     = p_blocked,
+        blocked_at     = CASE WHEN p_blocked THEN v_now ELSE NULL END,
+        blocked_reason = v_reason
+    WHERE id = p_target_user_id;
+
+    RETURN jsonb_build_object(
+        'user_id', p_target_user_id,
+        'is_blocked', p_blocked,
+        'blocked_at', CASE WHEN p_blocked THEN v_now ELSE NULL END,
+        'blocked_reason', v_reason
+    );
+END;
+$$;
+
+-- Admin RPC: Safely delete a user with no order/audit/payment history
+CREATE OR REPLACE FUNCTION public.admin_delete_user(
+    p_target_user_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+BEGIN
+    IF v_uid IS NULL OR NOT public.is_admin() THEN
+        RAISE EXCEPTION 'Unauthorized: Admin privileges required.';
+    END IF;
+
+    IF p_target_user_id = v_uid THEN
+        RAISE EXCEPTION 'You cannot delete your own administrator account.';
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = p_target_user_id) THEN
+        RAISE EXCEPTION 'User account not found.';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM public.orders WHERE customer_id = p_target_user_id)
+       OR EXISTS (SELECT 1 FROM public.order_status_logs WHERE updated_by = p_target_user_id)
+       OR EXISTS (SELECT 1 FROM public.order_payments WHERE submitted_by = p_target_user_id)
+    THEN
+        RAISE EXCEPTION 'Cannot delete this user because they have existing laundry orders or payment records. Please Block the account instead to preserve order history.';
+    END IF;
+
+    -- Deleting from auth.users cascades cleanly to public.profiles (ON DELETE CASCADE)
+    DELETE FROM auth.users WHERE id = p_target_user_id;
+
+    RETURN jsonb_build_object(
+        'deleted_user_id', p_target_user_id,
+        'deleted', TRUE
+    );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.is_blocked_user() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_set_user_blocked(UUID, BOOLEAN, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_delete_user(UUID) TO authenticated;
