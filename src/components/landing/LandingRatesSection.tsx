@@ -24,7 +24,7 @@ interface LandingServiceCard {
   pricePerUnit: number;
   description: string;
   features: readonly string[];
-  featured: boolean;
+  isExpress: boolean;
   icon: typeof Shirt;
 }
 
@@ -41,6 +41,68 @@ interface RawServiceRow {
   price_per_unit: number | string;
   is_active: boolean;
   service_categories: RawServiceCategory | RawServiceCategory[] | null;
+}
+
+const LANDING_RATES_OFFSET_KEY = 'freshpress_landing_rates_offset';
+const CARDS_PER_PAGE = 3;
+
+/**
+ * Module-level batch start cached for the current browser page load so React 19
+ * <StrictMode> double-mounts in development never double-advance the rotation,
+ * while every real browser page refresh advances to the next 3 active services.
+ */
+let cachedPageBatchStart: number | null = null;
+
+function resolvePageBatchStart(totalCount: number): number {
+  if (totalCount <= 0) return 0;
+
+  if (cachedPageBatchStart !== null) {
+    return ((cachedPageBatchStart % totalCount) + totalCount) % totalCount;
+  }
+
+  let storedOffset = 0;
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(LANDING_RATES_OFFSET_KEY);
+      if (raw !== null) {
+        const parsed = Number.parseInt(raw, 10);
+        if (Number.isFinite(parsed) && parsed >= 0) {
+          storedOffset = parsed;
+        }
+      }
+    } catch {
+      // Ignore storage access errors (e.g., restricted privacy modes)
+    }
+  }
+
+  const startIndex = storedOffset % totalCount;
+  cachedPageBatchStart = startIndex;
+
+  if (typeof window !== 'undefined') {
+    try {
+      const nextOffset =
+        totalCount <= CARDS_PER_PAGE
+          ? 0
+          : (startIndex + CARDS_PER_PAGE) % totalCount;
+      window.localStorage.setItem(LANDING_RATES_OFFSET_KEY, String(nextOffset));
+    } catch {
+      // Ignore storage write errors
+    }
+  }
+
+  return startIndex;
+}
+
+function selectRotatedBatch(rows: RawServiceRow[]): RawServiceRow[] {
+  if (rows.length === 0) return [];
+
+  const startIndex = resolvePageBatchStart(rows.length);
+  const count = Math.min(CARDS_PER_PAGE, rows.length);
+
+  return Array.from(
+    { length: count },
+    (_, i) => rows[(startIndex + i) % rows.length],
+  );
 }
 
 /**
@@ -60,7 +122,7 @@ const OFFLINE_FALLBACK_SERVICES: readonly LandingServiceCard[] = [
       'Premium detergent & fabric softener included',
       '24–48 hour doorstep return window',
     ],
-    featured: false,
+    isExpress: false,
     icon: Shirt,
   },
   {
@@ -76,7 +138,7 @@ const OFFLINE_FALLBACK_SERVICES: readonly LandingServiceCard[] = [
       'Same-day doorstep pick-up & delivery',
       'Live 6-stage tracking updates end to end',
     ],
-    featured: true,
+    isExpress: true,
     icon: Zap,
   },
   {
@@ -92,7 +154,7 @@ const OFFLINE_FALLBACK_SERVICES: readonly LandingServiceCard[] = [
       'Thorough multi-cycle tumble drying',
       'Protective breathable storage wrap',
     ],
-    featured: false,
+    isExpress: false,
     icon: BedDouble,
   },
 ];
@@ -193,16 +255,12 @@ function buildServiceMeta(
   };
 }
 
-function mapLiveServicesToCards(rows: RawServiceRow[]): LandingServiceCard[] {
-  let assignedPopular = false;
+function mapBatchToCards(rows: RawServiceRow[]): LandingServiceCard[] {
+  const batch = selectRotatedBatch(rows);
 
-  return rows.map((row) => {
+  return batch.map((row) => {
     const cat = extractCategory(row.service_categories);
     const meta = buildServiceMeta(row.name, cat.name, cat.description);
-    const featured = meta.isExpress && !assignedPopular;
-    if (featured) {
-      assignedPopular = true;
-    }
 
     return {
       id: row.id,
@@ -212,7 +270,7 @@ function mapLiveServicesToCards(rows: RawServiceRow[]): LandingServiceCard[] {
       pricePerUnit: Number(row.price_per_unit),
       description: meta.description,
       features: meta.features,
-      featured,
+      isExpress: meta.isExpress,
       icon: meta.icon,
     };
   });
@@ -243,13 +301,14 @@ export default function LandingRatesSection({
           'id, name, unit_type, price_per_unit, is_active, service_categories(id, name, description)',
         )
         .eq('is_active', true)
-        .order('price_per_unit', { ascending: true });
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true });
 
       if (!isMountedRef.current) return;
 
       if (!error && Array.isArray(data)) {
         hasLoadedLiveRef.current = true;
-        setCards(mapLiveServicesToCards(data as unknown as RawServiceRow[]));
+        setCards(mapBatchToCards(data as unknown as RawServiceRow[]));
       } else if (!hasLoadedLiveRef.current) {
         // Network/API failure on first load only — never overwrite live DB prices
         setCards(OFFLINE_FALLBACK_SERVICES);
@@ -310,8 +369,8 @@ export default function LandingRatesSection({
         </p>
       </AppleScrollRevealRow>
 
-      {/* Pricing Grid — AppleScrollRevealRow stays ALWAYS mounted so useScroll ref never misses initial hydration */}
-      <AppleScrollRevealRow className="mt-8 grid grid-cols-1 gap-5 sm:mt-12 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
+      {/* Strict 3-Column Pricing Grid — AppleScrollRevealRow stays ALWAYS mounted so useScroll ref never misses initial hydration */}
+      <AppleScrollRevealRow className="mt-8 grid grid-cols-1 gap-5 sm:mt-12 sm:gap-6 md:grid-cols-3">
         {(progress) =>
           loading ? (
             [0, 1, 2].map((idx) => (
@@ -351,28 +410,30 @@ export default function LandingRatesSection({
           ) : (
             cards.map((service, idx) => {
               const Icon = service.icon;
+              const isHighlighted = cards.length === 3 ? idx === 1 : idx === 0;
+
               return (
                 <AppleScrollCard
                   key={service.id}
-                  index={idx % 3}
-                  progress={idx < 3 ? progress : undefined}
+                  index={idx}
+                  progress={progress}
                   className="flex min-w-0"
                 >
                   <AppleGlassCard
                     as="article"
-                    highlightSweep={service.featured}
+                    highlightSweep={isHighlighted}
                     className={`flex h-full w-full min-w-0 flex-col justify-between rounded-3xl p-5 sm:p-7 ${
-                      service.featured
+                      isHighlighted
                         ? 'ring-1 ring-[#007AFF]/40 shadow-[0_18px_46px_rgba(0,122,255,0.12)]'
                         : ''
                     }`}
                   >
                     <div>
-                      {/* Top Icon + Live Category Pill (& Dynamic Most Popular Badge on Express) */}
+                      {/* Top Icon + Live Category Pill (+ Most Popular Badge when Express is in batch) */}
                       <div className="flex items-start justify-between gap-3">
                         <div
                           className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-hover:-rotate-3 ${
-                            service.featured
+                            isHighlighted
                               ? 'bg-gradient-to-b from-[#1A8BFF] to-[#007AFF] text-white shadow-[0_6px_16px_rgba(0,122,255,0.28)]'
                               : 'bg-[#007AFF]/10 text-[#007AFF] group-hover:bg-[#007AFF]/16 dark:group-hover:bg-[#0A84FF]/20'
                           }`}
@@ -381,7 +442,7 @@ export default function LandingRatesSection({
                         </div>
 
                         <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
-                          {service.featured && (
+                          {service.isExpress && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-[#007AFF] px-2.5 py-1 text-[11px] font-semibold text-white shadow-[0_4px_12px_rgba(0,122,255,0.28)] transition-transform duration-300 group-hover:scale-105">
                               <Sparkles className="h-3 w-3 shrink-0" />
                               <span>Most Popular</span>
@@ -436,7 +497,7 @@ export default function LandingRatesSection({
                       <Link
                         to={bookRoute}
                         className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-semibold transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] ${
-                          service.featured
+                          isHighlighted
                             ? 'btn-apple-blue hover:-translate-y-0.5 hover:brightness-105 hover:shadow-[0_12px_28px_-6px_rgba(0,122,255,0.45)] group-hover:shadow-[0_12px_28px_-6px_rgba(0,122,255,0.38)]'
                             : 'glass-pill text-[#1D1D1F] group-hover:border-[#007AFF]/40 group-hover:text-[#007AFF] dark:group-hover:border-[#0A84FF]/50 dark:group-hover:text-[#0A84FF] hover:-translate-y-0.5 hover:border-[#007AFF]/50 hover:bg-white hover:shadow-[0_10px_24px_-8px_rgba(0,122,255,0.18)] dark:hover:border-[#0A84FF]/60 dark:hover:shadow-[0_10px_24px_-8px_rgba(10,132,255,0.26)]'
                         }`}
